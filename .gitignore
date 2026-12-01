@@ -1,0 +1,45 @@
+# Gradle & Kotlin Multiplatform build outputs
+.gradle/
+build/
+.kotlin/
+kotlin-js-store/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android / AGP & signing artifacts
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.jks
+*.keystore
+captures/
+.cxx/
+.externalNativeBuild/
+
+# Logs & diagnostics
+*.hprof
+*.log
+hs_err_pid*.log
+replay_pid*.log
+
+# IDE files (Android Studio / IntelliJ IDEA / VS Code)
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+.navigation/
+.vscode/
+
+# Local secrets & environment files
+.env
+.env.local
+
+# OS & temporary files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
