@@ -18,7 +18,7 @@
   * **Acceptance Criteria Covered:** `FR-1.3-01`, `BR-1.3-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.3-02: Implement Ktor `/rest/ping` client, log redaction, and Subsonic/TLS error mapping**
+- [x] **T-1.3-02: Implement Ktor `/rest/ping` client, log redaction, and Subsonic/TLS error mapping**
   * **Commit unit:** Single commit after `T-1.3-01`.
   * **Tests First:**
     * Add saved JSON fixtures `ping_success.json`, `ping_error_40.json`, `ping_error_50.json` under `shared/src/commonTest/resources/fixtures/`.
