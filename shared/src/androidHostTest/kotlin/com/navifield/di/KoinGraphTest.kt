@@ -5,8 +5,14 @@ import androidx.test.core.app.ApplicationProvider
 import com.navifield.data.local.NavifieldDatabase
 import com.navifield.data.local.dao.SchemaMetaDao
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.repository.AppPreferencesRepository
+import com.navifield.domain.repository.AuthRepository
+import com.navifield.domain.repository.DisconnectCleaner
+import com.navifield.domain.repository.PostAuthSyncTrigger
+import com.navifield.domain.repository.SecretStore
 import org.junit.After
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,11 +55,21 @@ class KoinGraphTest {
         val dispatchers = koin.get<AppDispatchers>()
         val database = koin.get<NavifieldDatabase>().also { resolvedDatabase = it }
         val dao = koin.get<SchemaMetaDao>()
+        val secretStore = koin.get<SecretStore>()
+        val preferences = koin.get<AppPreferencesRepository>()
+        val syncTrigger = koin.get<PostAuthSyncTrigger>()
+        val authRepository = koin.get<AuthRepository>()
+        val cleaners = koin.getAll<DisconnectCleaner>()
 
         assertNotNull(dispatchers.io)
         assertNotNull(dispatchers.default)
         assertNotNull(dispatchers.main)
         assertNotNull(database)
         assertNotNull(dao)
+        assertNotNull(secretStore)
+        assertNotNull(preferences)
+        assertNotNull(syncTrigger)
+        assertNotNull(authRepository)
+        assertTrue(cleaners.isNotEmpty())
     }
 }

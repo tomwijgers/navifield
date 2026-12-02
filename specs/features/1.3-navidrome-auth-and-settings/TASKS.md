@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-1.3-01: Implement pure-Kotlin `ServerUrlValidator`, MD5 `SubsonicAuthSigner`, and JSON DTOs**
+- [x] **T-1.3-01: Implement pure-Kotlin `ServerUrlValidator`, MD5 `SubsonicAuthSigner`, and JSON DTOs**
   * **Commit unit:** Single commit on branch `feat/1.3-navidrome-auth-and-settings` (chained from `1.2`).
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/domain/auth/ServerUrlValidatorTest.kt` testing `https://`, LAN/Tailscale `http://`, custom ports, base paths, trailing slash trimming, and rejection of missing schemes (`192.168.1.10:4533`) or malformed URLs with `DomainError.InvalidUrl`.
@@ -18,7 +18,7 @@
   * **Acceptance Criteria Covered:** `FR-1.3-01`, `BR-1.3-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.3-02: Implement Ktor `/rest/ping` client, log redaction, and Subsonic/TLS error mapping**
+- [x] **T-1.3-02: Implement Ktor `/rest/ping` client, log redaction, and Subsonic/TLS error mapping**
   * **Commit unit:** Single commit after `T-1.3-01`.
   * **Tests First:**
     * Add saved JSON fixtures `ping_success.json`, `ping_error_40.json`, `ping_error_50.json` under `shared/src/commonTest/resources/fixtures/`.
@@ -29,7 +29,7 @@
   * **Acceptance Criteria Covered:** `FR-1.3-02`, `BR-1.3-02`, `BR-1.3-04`, `AC-1.3-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.3-03: Implement `SecretStore` (AES-256-GCM + DataStore), `AppPreferencesRepository`, `AndroidDisconnectCleaner`, and `AuthRepository`**
+- [x] **T-1.3-03: Implement `SecretStore` (AES-256-GCM + DataStore), `AppPreferencesRepository`, `AndroidDisconnectCleaner`, and `AuthRepository`**
   * **Commit unit:** Single commit after `T-1.3-02`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/security/DataStoreSecretStoreTest.kt` verifying round-trip encrypted save/read/clear for Navidrome password and Gemini key, ciphertext differs from plaintext in DataStore, and corrupted ciphertext / Keystore invalidation recovers by returning `null` and clearing entry without throwing.
@@ -42,7 +42,7 @@
   * **Acceptance Criteria Covered:** `FR-1.3-03`, `FR-1.3-05`, `BR-1.3-03`, `AC-1.3-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.3-04: Build Onboarding & Settings ViewModels, screens, and wire into `NavifieldApp` + `MainActivity`**
+- [x] **T-1.3-04: Build Onboarding & Settings ViewModels, screens, and wire into `NavifieldApp` + `MainActivity`**
   * **Commit unit:** Single commit after `T-1.3-03`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/onboarding/OnboardingViewModelTest.kt` and `SettingsViewModelTest.kt` (using `Turbine` + fakes) testing validation hints, `isEditMode` pre-fill, Test Connection inline latency/version display, Save & Sync (`PostAuthSyncTrigger` + navigation event), ThemeMode switch, and Disconnect confirmation (`clearAllSecrets` toggle).
@@ -56,7 +56,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-1.3-01` through `T-1.3-04` completed with one commit per task.
-- [ ] Confirmed zero `EncryptedSharedPreferences` usage and zero secret/salt/token logging.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-1.3-01` through `T-1.3-04` completed with one commit per task.
+- [x] Confirmed zero `EncryptedSharedPreferences` usage and zero secret/salt/token logging.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
