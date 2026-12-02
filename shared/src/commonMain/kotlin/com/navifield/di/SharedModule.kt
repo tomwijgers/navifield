@@ -30,7 +30,10 @@ import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PostAuthSyncTrigger
+import com.navifield.ui.home.HomeViewModel
+import com.navifield.ui.library.LibraryViewModel
 import com.navifield.ui.onboarding.OnboardingViewModel
+import com.navifield.ui.search.SearchViewModel
 import com.navifield.ui.settings.SettingsViewModel
 import io.ktor.client.HttpClient
 import org.koin.core.module.Module
@@ -123,6 +126,26 @@ val sharedCoreModule: Module =
                 authRepository = get(),
                 preferencesRepository = get(),
                 catalogSyncRepository = get(),
+                dispatchers = get(),
+            )
+        }
+        viewModel {
+            HomeViewModel(
+                catalogQueryRepository = get(),
+                catalogSyncRepository = get(),
+                connectivityObserver = get(),
+                dispatchers = get(),
+            )
+        }
+        viewModel {
+            SearchViewModel(
+                catalogQueryRepository = get(),
+                dispatchers = get(),
+            )
+        }
+        viewModel {
+            LibraryViewModel(
+                catalogQueryRepository = get(),
                 dispatchers = get(),
             )
         }

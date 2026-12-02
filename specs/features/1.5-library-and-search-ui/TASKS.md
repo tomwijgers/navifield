@@ -21,7 +21,7 @@
   * **Acceptance Criteria Covered:** `FR-1.5-01`, `FR-1.5-02`, `BR-1.5-01`, `BR-1.5-03`, `AC-1.5-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.5-02: Implement `HomeViewModel`, `SearchViewModel` (150ms debounce), and `LibraryViewModel`**
+- [x] **T-1.5-02: Implement `HomeViewModel`, `SearchViewModel` (150ms debounce), and `LibraryViewModel`**
   * **Commit unit:** Single commit after `T-1.5-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/home/HomeViewModelTest.kt` testing `Recently Added` / `Server Playlists` state, `SyncStatus` updates, and `onSyncNow()`.
