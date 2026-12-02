@@ -1,0 +1,125 @@
+package com.navifield.data.local.dao
+
+import androidx.room.ColumnInfo
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import com.navifield.data.local.entity.AlbumEntity
+import com.navifield.data.local.entity.ArtistEntity
+import com.navifield.data.local.entity.GenreEntity
+import com.navifield.data.local.entity.ServerPlaylistEntity
+import com.navifield.data.local.entity.ServerPlaylistTrackEntity
+import com.navifield.data.local.entity.SyncStateEntity
+import com.navifield.data.local.entity.TrackEntity
+import kotlinx.datetime.Instant
+
+data class AlbumSyncSnapshot(
+    @ColumnInfo(name = "id")
+    val id: String,
+    @ColumnInfo(name = "song_count")
+    val songCount: Int,
+    @ColumnInfo(name = "created_at_ms")
+    val createdAt: Instant?,
+)
+
+@Dao
+interface CatalogDao {
+    @Upsert
+    suspend fun upsertArtists(artists: List<ArtistEntity>)
+
+    @Upsert
+    suspend fun upsertAlbums(albums: List<AlbumEntity>)
+
+    @Upsert
+    suspend fun upsertTracks(tracks: List<TrackEntity>)
+
+    @Upsert
+    suspend fun upsertGenres(genres: List<GenreEntity>)
+
+    @Upsert
+    suspend fun upsertPlaylists(playlists: List<ServerPlaylistEntity>)
+
+    @Upsert
+    suspend fun upsertPlaylistTracks(tracks: List<ServerPlaylistTrackEntity>)
+
+    @Upsert
+    suspend fun upsertSyncState(syncState: SyncStateEntity)
+
+    @Query("SELECT id, song_count, created_at_ms FROM albums")
+    suspend fun selectAlbumSyncSnapshots(): List<AlbumSyncSnapshot>
+
+    @Query("SELECT id FROM artists")
+    suspend fun selectAllArtistIds(): List<String>
+
+    @Query("SELECT id FROM albums")
+    suspend fun selectAllAlbumIds(): List<String>
+
+    @Query("SELECT id FROM tracks")
+    suspend fun selectAllTrackIds(): List<String>
+
+    @Query("SELECT name FROM genres")
+    suspend fun selectAllGenreNames(): List<String>
+
+    @Query("SELECT id FROM server_playlists")
+    suspend fun selectAllPlaylistIds(): List<String>
+
+    @Query("SELECT * FROM server_playlists WHERE id = :playlistId LIMIT 1")
+    suspend fun getPlaylistById(playlistId: String): ServerPlaylistEntity?
+
+    @Query("SELECT track_id FROM server_playlist_tracks WHERE playlist_id = :playlistId ORDER BY position ASC")
+    suspend fun selectPlaylistTrackIds(playlistId: String): List<String>
+
+    @Query("DELETE FROM artists WHERE id IN (:ids)")
+    suspend fun deleteArtistsByIds(ids: List<String>)
+
+    @Query("DELETE FROM albums WHERE id IN (:ids)")
+    suspend fun deleteAlbumsByIds(ids: List<String>)
+
+    @Query("DELETE FROM tracks WHERE id IN (:ids)")
+    suspend fun deleteTracksByIds(ids: List<String>)
+
+    @Query("DELETE FROM genres WHERE name IN (:names)")
+    suspend fun deleteGenresByNames(names: List<String>)
+
+    @Query("DELETE FROM server_playlists WHERE id IN (:ids)")
+    suspend fun deletePlaylistsByIds(ids: List<String>)
+
+    @Query("DELETE FROM server_playlist_tracks WHERE playlist_id = :playlistId")
+    suspend fun deletePlaylistTracks(playlistId: String)
+
+    @Query("UPDATE artists SET is_starred = 0")
+    suspend fun clearAllArtistStars()
+
+    @Query("UPDATE artists SET is_starred = 1 WHERE id IN (:ids)")
+    suspend fun markArtistsStarred(ids: List<String>)
+
+    @Query("UPDATE albums SET is_starred = 0")
+    suspend fun clearAllAlbumStars()
+
+    @Query("UPDATE albums SET is_starred = 1 WHERE id IN (:ids)")
+    suspend fun markAlbumsStarred(ids: List<String>)
+
+    @Query("UPDATE tracks SET is_starred = 0")
+    suspend fun clearAllTrackStars()
+
+    @Query("UPDATE tracks SET is_starred = 1 WHERE id IN (:ids)")
+    suspend fun markTracksStarred(ids: List<String>)
+
+    @Query("SELECT * FROM sync_state WHERE id = :id LIMIT 1")
+    suspend fun getSyncState(id: Int = SyncStateEntity.SINGLETON_ID): SyncStateEntity?
+
+    @Query("SELECT COUNT(*) FROM artists")
+    suspend fun countArtists(): Int
+
+    @Query("SELECT COUNT(*) FROM albums")
+    suspend fun countAlbums(): Int
+
+    @Query("SELECT COUNT(*) FROM tracks")
+    suspend fun countTracks(): Int
+
+    @Query("SELECT COUNT(*) FROM server_playlists")
+    suspend fun countPlaylists(): Int
+
+    @Query("SELECT COUNT(*) FROM genres")
+    suspend fun countGenres(): Int
+}

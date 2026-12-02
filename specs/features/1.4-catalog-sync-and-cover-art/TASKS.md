@@ -19,7 +19,7 @@
   * **Acceptance Criteria Covered:** `FR-1.4-01`, `AC-1.4-01` (DTO/mapper layer).
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.4-02: Upgrade `NavifieldDatabase` to v2 with catalog entities, DAOs (`@Upsert`), and migration `1 -> 2`**
+- [x] **T-1.4-02: Upgrade `NavifieldDatabase` to v2 with catalog entities, DAOs (`@Upsert`), and migration `1 -> 2`**
   * **Commit unit:** Single commit after `T-1.4-01`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/local/CatalogDatabaseMigrationAndUpsertTest.kt` (Robolectric + Room) verifying:

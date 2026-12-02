@@ -67,7 +67,7 @@ class NavifieldDatabaseTest {
                         stmt.getInt(0)
                     }
                 }
-            assertEquals(1, userVersion)
+            assertEquals(NavifieldDatabase.CURRENT_VERSION, userVersion)
         }
 
     @Test

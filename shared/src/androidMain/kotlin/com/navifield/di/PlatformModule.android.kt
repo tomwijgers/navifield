@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.navifield.data.local.NavifieldDatabase
 import com.navifield.data.local.createNavifieldDatabase
+import com.navifield.data.local.dao.CatalogDao
 import com.navifield.data.local.dao.SchemaMetaDao
 import com.navifield.data.preferences.createPreferencesDataStore
 import com.navifield.data.repository.AndroidDisconnectCleaner
@@ -32,6 +33,7 @@ actual fun platformModule(): Module =
             )
         }
         single<SchemaMetaDao> { get<NavifieldDatabase>().schemaMetaDao() }
+        single<CatalogDao> { get<NavifieldDatabase>().catalogDao() }
         single<DataStore<Preferences>>(PREFERENCES_DATASTORE_QUALIFIER) {
             createPreferencesDataStore(context = androidContext(), fileName = APP_PREFERENCES_FILE)
         }
