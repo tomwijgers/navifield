@@ -14,6 +14,12 @@ import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
 import com.navifield.ui.components.LoadingState
+import com.navifield.ui.detail.AlbumDetailScreen
+import com.navifield.ui.detail.AlbumDetailViewModel
+import com.navifield.ui.detail.ArtistDetailScreen
+import com.navifield.ui.detail.ArtistDetailViewModel
+import com.navifield.ui.detail.PlaylistDetailScreen
+import com.navifield.ui.detail.PlaylistDetailViewModel
 import com.navifield.ui.home.HomeScreen
 import com.navifield.ui.home.HomeViewModel
 import com.navifield.ui.library.LibraryScreen
@@ -143,6 +149,32 @@ fun NavifieldRoot(
                 onNavigateBack = onNavigateBack,
                 onEditServer = onEditServer,
                 onDisconnected = onDisconnected,
+            )
+        },
+        albumDetailContent = { albumId, onNavigateBack, onOpenArtist ->
+            val viewModel: AlbumDetailViewModel =
+                koinViewModel(key = "album_$albumId") { parametersOf(albumId) }
+            AlbumDetailScreen(
+                viewModel = viewModel,
+                onNavigateBack = onNavigateBack,
+                onOpenArtist = onOpenArtist,
+            )
+        },
+        artistDetailContent = { artistId, onNavigateBack, onOpenAlbum ->
+            val viewModel: ArtistDetailViewModel =
+                koinViewModel(key = "artist_$artistId") { parametersOf(artistId) }
+            ArtistDetailScreen(
+                viewModel = viewModel,
+                onNavigateBack = onNavigateBack,
+                onOpenAlbum = onOpenAlbum,
+            )
+        },
+        playlistDetailContent = { playlistId, onNavigateBack ->
+            val viewModel: PlaylistDetailViewModel =
+                koinViewModel(key = "playlist_$playlistId") { parametersOf(playlistId) }
+            PlaylistDetailScreen(
+                viewModel = viewModel,
+                onNavigateBack = onNavigateBack,
             )
         },
     )

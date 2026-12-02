@@ -32,6 +32,9 @@ import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PostAuthSyncTrigger
+import com.navifield.ui.detail.AlbumDetailViewModel
+import com.navifield.ui.detail.ArtistDetailViewModel
+import com.navifield.ui.detail.PlaylistDetailViewModel
 import com.navifield.ui.home.HomeViewModel
 import com.navifield.ui.library.LibraryViewModel
 import com.navifield.ui.onboarding.OnboardingViewModel
@@ -153,6 +156,30 @@ val sharedCoreModule: Module =
         viewModel {
             LibraryViewModel(
                 catalogQueryRepository = get(),
+                dispatchers = get(),
+            )
+        }
+        viewModel { (albumId: String) ->
+            AlbumDetailViewModel(
+                albumId = albumId,
+                catalogDetailRepository = get(),
+                connectivityObserver = get(),
+                dispatchers = get(),
+            )
+        }
+        viewModel { (artistId: String) ->
+            ArtistDetailViewModel(
+                artistId = artistId,
+                catalogDetailRepository = get(),
+                connectivityObserver = get(),
+                dispatchers = get(),
+            )
+        }
+        viewModel { (playlistId: String) ->
+            PlaylistDetailViewModel(
+                playlistId = playlistId,
+                catalogDetailRepository = get(),
+                connectivityObserver = get(),
                 dispatchers = get(),
             )
         }

@@ -16,6 +16,9 @@ import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.domain.repository.SecretStore
+import com.navifield.ui.detail.AlbumDetailViewModel
+import com.navifield.ui.detail.ArtistDetailViewModel
+import com.navifield.ui.detail.PlaylistDetailViewModel
 import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -26,6 +29,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.parameter.parametersOf
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -72,6 +76,9 @@ class KoinGraphTest {
         val imageLoader = koin.get<ImageLoader>()
         val authRepository = koin.get<AuthRepository>()
         val cleaners = koin.getAll<DisconnectCleaner>()
+        val albumVm = koin.get<AlbumDetailViewModel> { parametersOf("al-1") }
+        val artistVm = koin.get<ArtistDetailViewModel> { parametersOf("ar-1") }
+        val playlistVm = koin.get<PlaylistDetailViewModel> { parametersOf("pl-1") }
 
         assertNotNull(dispatchers.io)
         assertNotNull(dispatchers.default)
@@ -89,6 +96,9 @@ class KoinGraphTest {
         assertNotNull(imageLoader)
         assertNotNull(authRepository)
         assertTrue(cleaners.size >= 2)
+        assertNotNull(albumVm)
+        assertNotNull(artistVm)
+        assertNotNull(playlistVm)
         imageLoader.shutdown()
     }
 }

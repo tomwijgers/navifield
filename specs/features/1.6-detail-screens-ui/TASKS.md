@@ -34,7 +34,7 @@
   * **Acceptance Criteria Covered:** `FR-1.6-04`, `BR-1.6-02`, `BR-1.6-03`, `AC-1.6-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.6-03: Implement Detail ViewModels, Album/Artist/Playlist Detail screens, and wire routes in `NavifieldApp`**
+- [x] **T-1.6-03: Implement Detail ViewModels, Album/Artist/Playlist Detail screens, and wire routes in `NavifieldApp`**
   * **Commit unit:** Single commit after `T-1.6-02`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/detail/DetailViewModelsTest.kt` testing `AlbumDetailViewModel`, `ArtistDetailViewModel`, and `PlaylistDetailViewModel` loading, live updates, `isOffline` propagation, and `NotFound` state on `null` emission.
