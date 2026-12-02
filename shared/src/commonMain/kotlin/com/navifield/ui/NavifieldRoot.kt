@@ -2,9 +2,13 @@ package com.navifield.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.navifield.domain.model.ServerConfig
@@ -13,6 +17,7 @@ import com.navifield.domain.model.ThemeMode
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
+import com.navifield.domain.repository.SecretStore
 import com.navifield.ui.components.LoadingState
 import com.navifield.ui.detail.AlbumDetailScreen
 import com.navifield.ui.detail.AlbumDetailViewModel
@@ -38,6 +43,7 @@ import org.koin.core.parameter.parametersOf
 
 private data class RootAppState(
     val serverConfig: ServerConfig?,
+    val hasStoredPassword: Boolean,
     val themeMode: ThemeMode,
     val isOffline: Boolean,
     val isSyncing: Boolean,
@@ -51,14 +57,18 @@ private data class RootAppState(
 @Composable
 fun NavifieldRoot(
     preferencesRepository: AppPreferencesRepository = koinInject(),
+    secretStore: SecretStore = koinInject(),
     connectivityObserver: ConnectivityObserver = koinInject(),
     catalogSyncRepository: CatalogSyncRepository = koinInject(),
 ) {
+    var authRefreshToken by remember { mutableIntStateOf(0) }
     val initialState by produceState<RootAppState?>(
         initialValue = null,
         preferencesRepository,
+        secretStore,
         connectivityObserver,
         catalogSyncRepository,
+        authRefreshToken,
     ) {
         combine(
             preferencesRepository.observeServerConfig(),
@@ -66,6 +76,7 @@ fun NavifieldRoot(
             connectivityObserver.observeIsOnline(),
             catalogSyncRepository.observeSyncStatus(),
         ) { config, theme, isOnline, syncStatus ->
+            val hasPassword = config != null && !secretStore.getNavidromePassword().isNullOrEmpty()
             val progress =
                 (syncStatus as? SyncStatus.Syncing)?.let { syncing ->
                     val total = syncing.totalAlbums
@@ -77,6 +88,7 @@ fun NavifieldRoot(
                 }
             RootAppState(
                 serverConfig = config,
+                hasStoredPassword = hasPassword,
                 themeMode = theme,
                 isOffline = !isOnline,
                 isSyncing = syncStatus is SyncStatus.Syncing,
@@ -88,18 +100,23 @@ fun NavifieldRoot(
     val state = initialState
     if (state == null) {
         NavifieldTheme(themeMode = ThemeMode.DARK) {
-            Box(
+            Surface(
                 modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
+                color = NavifieldTheme.colors.surfacePrimary,
             ) {
-                LoadingState()
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LoadingState()
+                }
             }
         }
         return
     }
 
     NavifieldApp(
-        isServerConfigured = state.serverConfig != null,
+        isServerConfigured = state.serverConfig != null && state.hasStoredPassword,
         themeMode = state.themeMode,
         isOffline = state.isOffline,
         isSyncing = state.isSyncing,
@@ -111,7 +128,10 @@ fun NavifieldRoot(
                 }
             OnboardingScreen(
                 viewModel = onboardingViewModel,
-                onConnected = onConnected,
+                onConnected = {
+                    authRefreshToken++
+                    onConnected()
+                },
                 onNavigateBack = onNavigateBack,
             )
         },

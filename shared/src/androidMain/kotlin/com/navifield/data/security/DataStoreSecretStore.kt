@@ -10,6 +10,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.util.Base64
 
 /**
@@ -71,11 +72,25 @@ class DataStoreSecretStore(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: GeneralSecurityException) {
-            dataStore.edit { it.remove(key) }
+            clearIfUnchanged(key, encoded)
+            null
+        } catch (_: ProviderException) {
+            clearIfUnchanged(key, encoded)
             null
         } catch (_: IllegalArgumentException) {
-            dataStore.edit { it.remove(key) }
+            clearIfUnchanged(key, encoded)
             null
+        }
+    }
+
+    private suspend fun clearIfUnchanged(
+        key: Preferences.Key<String>,
+        expectedEncoded: String,
+    ) {
+        dataStore.edit { prefs ->
+            if (prefs[key] == expectedEncoded) {
+                prefs.remove(key)
+            }
         }
     }
 

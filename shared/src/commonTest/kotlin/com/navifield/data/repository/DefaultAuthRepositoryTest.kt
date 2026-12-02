@@ -79,6 +79,85 @@ class DefaultAuthRepositoryTest {
             assertEquals(2, cleanerInvocations)
         }
 
+    @Test
+    fun disconnectRunsAllCleanersBeforeClearingConfigAndServerSwitchTriggersCleaners() =
+        runTest {
+            val secretStore = FakeSecretStore()
+            val events = mutableListOf<String>()
+            val preferences =
+                object : AppPreferencesRepository {
+                    private val serverConfig = MutableStateFlow<ServerConfig?>(null)
+                    private val themeMode = MutableStateFlow(ThemeMode.DARK)
+
+                    override fun observeServerConfig(): Flow<ServerConfig?> = serverConfig
+
+                    override suspend fun saveServerConfig(config: ServerConfig) {
+                        events += "saveConfig:${config.baseUrl}:${config.username}"
+                        serverConfig.value = config
+                    }
+
+                    override suspend fun clearServerConfig() {
+                        events += "clearConfig"
+                        serverConfig.value = null
+                    }
+
+                    override fun observeThemeMode(): Flow<ThemeMode> = themeMode
+
+                    override suspend fun setThemeMode(mode: ThemeMode) {
+                        themeMode.value = mode
+                    }
+                }
+            val cleaner1 =
+                DisconnectCleaner {
+                    events += "cleaner1"
+                    throw IllegalStateException("cleaner1 transient failure")
+                }
+            val cleaner2 =
+                DisconnectCleaner {
+                    events += "cleaner2"
+                }
+            val engine =
+                MockEngine {
+                    respond(
+                        content = loadFixture("ping_success.json"),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val api =
+                NavidromeAuthApi(
+                    httpClient = HttpClientFactory.create(engine = engine),
+                    authSigner = DefaultSubsonicAuthSigner(SaltGenerator { "fixedsalt" }),
+                )
+            val repository =
+                DefaultAuthRepository(
+                    authApi = api,
+                    secretStore = secretStore,
+                    preferencesRepository = preferences,
+                    disconnectCleaners = listOf(cleaner1, cleaner2),
+                )
+
+            val config1 = ServerConfig(baseUrl = "https://a.example.com", username = "alex")
+            repository.saveConnection(config1, "pw1")
+            // First save should not run disconnect cleaners
+            assertEquals(listOf("saveConfig:https://a.example.com:alex"), events)
+
+            // Switching server URL runs cleaners before saving new config
+            events.clear()
+            val config2 = ServerConfig(baseUrl = "https://b.example.com", username = "alex")
+            repository.saveConnection(config2, "pw2")
+            assertEquals(
+                listOf("cleaner1", "cleaner2", "saveConfig:https://b.example.com:alex"),
+                events,
+            )
+
+            // Disconnect runs all cleaners (even if cleaner1 throws) BEFORE clearServerConfig
+            events.clear()
+            repository.disconnect(clearAllSecrets = false)
+            assertEquals(listOf("cleaner1", "cleaner2", "clearConfig"), events)
+            assertNull(repository.observeServerConfig().first())
+        }
+
     private class FakeSecretStore : SecretStore {
         private var navidromePassword: String? = null
         private var geminiApiKey: String? = null

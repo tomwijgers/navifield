@@ -8,7 +8,11 @@ import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.SecretStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.withContext
 
 /**
  * Default [AuthRepository] coordinating `/rest/ping`, encrypted password persistence, and disconnect cleanup.
@@ -29,18 +33,38 @@ class DefaultAuthRepository(
         config: ServerConfig,
         password: String,
     ) {
-        secretStore.saveNavidromePassword(password)
-        preferencesRepository.saveServerConfig(config)
+        withContext(NonCancellable) {
+            val previous = preferencesRepository.observeServerConfig().firstOrNull()
+            if (previous != null && (previous.baseUrl != config.baseUrl || previous.username != config.username)) {
+                runDisconnectCleanersSafely()
+            }
+            secretStore.saveNavidromePassword(password)
+            preferencesRepository.saveServerConfig(config)
+        }
     }
 
     override suspend fun disconnect(clearAllSecrets: Boolean) {
-        if (clearAllSecrets) {
-            secretStore.clearAll()
-        } else {
-            secretStore.clearNavidromePassword()
+        withContext(NonCancellable) {
+            runDisconnectCleanersSafely()
+            if (clearAllSecrets) {
+                secretStore.clearAll()
+            } else {
+                secretStore.clearNavidromePassword()
+            }
+            preferencesRepository.clearServerConfig()
         }
-        preferencesRepository.clearServerConfig()
-        disconnectCleaners.forEach { cleaner -> cleaner.clearLocalData() }
+    }
+
+    private suspend fun runDisconnectCleanersSafely() {
+        for (cleaner in disconnectCleaners) {
+            try {
+                cleaner.clearLocalData()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Continue executing remaining cleaners so local data/secrets are never left behind.
+            }
+        }
     }
 
     override fun observeServerConfig(): Flow<ServerConfig?> = preferencesRepository.observeServerConfig()

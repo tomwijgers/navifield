@@ -1,8 +1,13 @@
 package com.navifield.data.security
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
 import java.security.KeyStore
+import java.security.ProviderException
+import java.security.UnrecoverableKeyException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -29,7 +34,44 @@ interface AeadCipher {
 class AndroidKeystoreAead(
     private val keyAlias: String = KEY_ALIAS,
 ) : AeadCipher {
-    override fun encrypt(plaintext: ByteArray): ByteArray {
+    private val keyLock = Any()
+
+    override fun encrypt(plaintext: ByteArray): ByteArray =
+        try {
+            encryptWithCurrentKey(plaintext)
+        } catch (_: GeneralSecurityException) {
+            deleteKeyAlias()
+            encryptWithCurrentKey(plaintext)
+        } catch (_: ProviderException) {
+            deleteKeyAlias()
+            encryptWithCurrentKey(plaintext)
+        }
+
+    override fun decrypt(payload: ByteArray): ByteArray {
+        require(payload.size > GCM_IV_LENGTH) { "Encrypted payload too short" }
+        val iv = payload.copyOfRange(0, GCM_IV_LENGTH)
+        val ciphertext = payload.copyOfRange(GCM_IV_LENGTH, payload.size)
+        return try {
+            val secretKey = getOrCreateSecretKey()
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, iv))
+            cipher.doFinal(ciphertext)
+        } catch (e: UnrecoverableKeyException) {
+            deleteKeyAlias()
+            throw e
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            deleteKeyAlias()
+            throw e
+        } catch (e: InvalidKeyException) {
+            deleteKeyAlias()
+            throw e
+        } catch (e: ProviderException) {
+            deleteKeyAlias()
+            throw e
+        }
+    }
+
+    private fun encryptWithCurrentKey(plaintext: ByteArray): ByteArray {
         val secretKey = getOrCreateSecretKey()
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, secretKey)
@@ -39,32 +81,34 @@ class AndroidKeystoreAead(
         return iv + ciphertext
     }
 
-    override fun decrypt(payload: ByteArray): ByteArray {
-        require(payload.size > GCM_IV_LENGTH) { "Encrypted payload too short" }
-        val secretKey = getOrCreateSecretKey()
-        val iv = payload.copyOfRange(0, GCM_IV_LENGTH)
-        val ciphertext = payload.copyOfRange(GCM_IV_LENGTH, payload.size)
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, iv))
-        return cipher.doFinal(ciphertext)
-    }
+    private fun getOrCreateSecretKey(): SecretKey =
+        synchronized(keyLock) {
+            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE_PROVIDER).apply { load(null) }
+            val existing = keyStore.getKey(keyAlias, null) as? SecretKey
+            if (existing != null) return existing
 
-    private fun getOrCreateSecretKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE_PROVIDER).apply { load(null) }
-        val existing = keyStore.getKey(keyAlias, null) as? SecretKey
-        if (existing != null) return existing
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE_PROVIDER)
+            val spec =
+                KeyGenParameterSpec.Builder(
+                    keyAlias,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build()
+            generator.init(spec)
+            generator.generateKey()
+        }
 
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE_PROVIDER)
-        val spec =
-            KeyGenParameterSpec.Builder(
-                keyAlias,
-                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-            )
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build()
-        generator.init(spec)
-        return generator.generateKey()
+    private fun deleteKeyAlias() {
+        synchronized(keyLock) {
+            runCatching {
+                val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE_PROVIDER).apply { load(null) }
+                if (keyStore.containsAlias(keyAlias)) {
+                    keyStore.deleteEntry(keyAlias)
+                }
+            }
+        }
     }
 }

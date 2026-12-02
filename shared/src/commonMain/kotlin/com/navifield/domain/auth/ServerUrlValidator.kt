@@ -38,11 +38,14 @@ object ServerUrlValidator {
         if (!isValidAuthority(authority)) {
             return AppResult.Failure(DomainError.InvalidUrl(trimmed))
         }
-        if (rawPath.contains('?') || rawPath.contains('#')) {
+        if (rawPath.contains('?') || rawPath.contains('#') || rawPath.contains('\\')) {
             return AppResult.Failure(DomainError.InvalidUrl(trimmed))
         }
 
         val normalizedPath = rawPath.trimEnd('/')
+        if (normalizedPath.contains("//")) {
+            return AppResult.Failure(DomainError.InvalidUrl(trimmed))
+        }
         return AppResult.Success("$scheme://$authority$normalizedPath")
     }
 
@@ -52,6 +55,10 @@ object ServerUrlValidator {
                 val closeBracket = authority.indexOf(']')
                 if (closeBracket <= 1) return false
                 val ipv6Host = authority.substring(0, closeBracket + 1)
+                val inner = ipv6Host.substring(1, ipv6Host.length - 1)
+                if (!inner.contains(':') || inner.any { ch -> !ch.isDigit() && ch !in 'a'..'f' && ch !in 'A'..'F' && ch != ':' && ch != '.' }) {
+                    return false
+                }
                 val afterBracket = authority.substring(closeBracket + 1)
                 val port =
                     when {
@@ -70,13 +77,26 @@ object ServerUrlValidator {
                 }
             }
 
-        if (host.isEmpty() || host.startsWith('.') || host.endsWith('.')) {
-            return false
+        if (!host.startsWith("[")) {
+            if (host.isEmpty() || host.startsWith('.') || host.endsWith('.') || host.contains("..")) {
+                return false
+            }
+            val labels = host.split('.')
+            if (labels.any { label -> !isValidHostLabel(label) }) {
+                return false
+            }
         }
         if (portStr != null) {
+            if (portStr.isEmpty() || !portStr.all { it.isDigit() }) return false
             val port = portStr.toIntOrNull() ?: return false
             if (port !in 1..65535) return false
         }
         return true
+    }
+
+    private fun isValidHostLabel(label: String): Boolean {
+        if (label.isEmpty() || label.length > 63) return false
+        if (label.startsWith('-') || label.endsWith('-')) return false
+        return label.all { ch -> ch in 'a'..'z' || ch in 'A'..'Z' || ch in '0'..'9' || ch == '-' }
     }
 }

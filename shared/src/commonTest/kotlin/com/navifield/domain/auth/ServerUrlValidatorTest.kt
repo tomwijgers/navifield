@@ -36,7 +36,14 @@ class ServerUrlValidatorTest {
                 "http://user:pass@music.lan:4533",
                 "https://music .lan",
                 "http://music.lan:abc",
+                "http://music.lan:+4533",
+                "http://music.lan:-1",
                 "http://music.lan:70000",
+                "https://foo..bar",
+                "https://foo!bar",
+                "https://[xyz]",
+                "https://host\\evil",
+                "https://host///music/",
             )
 
         for (raw in invalidInputs) {

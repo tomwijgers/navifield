@@ -19,7 +19,7 @@
   * **Acceptance Criteria Covered:** `FR-1.7-01`, `BR-1.7-01`, `AC-1.7-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.7-02: Harden auth/disconnect lifecycle, Keystore/DataStore recovery, URL validation, and HTTP/TLS error mapping**
+- [x] **T-1.7-02: Harden auth/disconnect lifecycle, Keystore/DataStore recovery, URL validation, and HTTP/TLS error mapping**
   * **Commit unit:** Single commit after `T-1.7-01`.
   * **Tests First:**
     * Update `DefaultAuthRepositoryTest.kt`, `AndroidDisconnectCleanerTest.kt`, `DataStoreSecretStoreTest.kt`, `OnboardingViewModelTest.kt`, `NavidromeAuthApiTest.kt`, `SubsonicTlsErrorMappingTest.kt`, and `ServerUrlValidatorTest.kt` covering cleaner-before-clear ordering, server-switch cleanup, Keystore `ProviderException` & DataStore file corruption recovery, HTTP `401`/`403` & HTML `200` mapping, `CertPathValidatorException` sanitization, and strict URL validation.

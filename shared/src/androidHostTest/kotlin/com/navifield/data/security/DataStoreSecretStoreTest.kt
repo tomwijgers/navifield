@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.security.ProviderException
 import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -79,6 +80,19 @@ class DataStoreSecretStoreTest {
             }
             assertNull(storeAfterReset.getGeminiApiKey())
             assertNull(dataStore.data.first()[stringPreferencesKey("encrypted_gemini_api_key")])
+
+            // Simulate ProviderException from hardware Keystore
+            val providerFailCipher =
+                object : AeadCipher {
+                    override fun encrypt(plaintext: ByteArray): ByteArray = originalKey.encrypt(plaintext)
+
+                    override fun decrypt(payload: ByteArray): ByteArray =
+                        throw ProviderException("Keystore operation failed")
+                }
+            val storeWithProviderFail = DataStoreSecretStore(dataStore = dataStore, aeadCipher = providerFailCipher)
+            storeWithProviderFail.saveNavidromePassword("pass-to-fail")
+            assertNull(storeWithProviderFail.getNavidromePassword())
+            assertNull(dataStore.data.first()[stringPreferencesKey("encrypted_navidrome_password")])
         }
 
     private fun createTempDataStore(fileName: String): DataStore<Preferences> =

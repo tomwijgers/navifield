@@ -23,7 +23,6 @@ class AndroidDisconnectCleaner(
             database.clearAllTables()
             File(appContext.filesDir, "offline_verified").deleteRecursively()
             File(appContext.cacheDir, "lookahead_verified").deleteRecursively()
-            File(appContext.cacheDir, "cover_art").deleteRecursively()
             Unit
         }
 }
