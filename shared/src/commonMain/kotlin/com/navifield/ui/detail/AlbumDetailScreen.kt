@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,7 +22,6 @@ import androidx.compose.ui.text.style.TextAlign
 import com.navifield.domain.model.CoverArtSizeBucket
 import com.navifield.domain.model.Track
 import com.navifield.ui.components.CoverArtImage
-import com.navifield.ui.components.TrackRow
 import com.navifield.ui.components.formatDurationSec
 import com.navifield.ui.theme.NavifieldTheme
 
@@ -133,6 +131,7 @@ fun AlbumDetailScreenContent(
                             )
                             TextButton(
                                 onClick = { onOpenArtist(album.artistId) },
+                                enabled = album.artistId.isNotBlank(),
                                 modifier =
                                     Modifier.sizeIn(
                                         minWidth = spacing.minTouchTarget,
@@ -164,43 +163,26 @@ fun AlbumDetailScreenContent(
                             item(key = "disc_header_$disc") {
                                 DetailSectionHeader(title = "Disc $disc")
                             }
-                            val discTracks = tracksByDisc[disc].orEmpty()
-                            itemsIndexed(
-                                items = discTracks,
-                                key = { index, track -> "disc_${disc}_${index}_${track.id}" },
-                            ) { index, track ->
-                                TrackRow(
-                                    track = track,
-                                    trackNumberLabel =
-                                        (track.trackNumber.takeIf { it > 0 } ?: (index + 1)).toString(),
-                                    isOffline = state.isOffline,
-                                    isLocallyAvailable = false,
-                                    onClick = onTrackClick?.let { callback -> { callback(track) } },
-                                    onToggleFavorite =
-                                        onToggleTrackFavorite?.let { callback -> { callback(track) } },
-                                    onOverflowClick =
-                                        onTrackOverflowClick?.let { callback -> { callback(track) } },
-                                )
-                            }
-                        }
-                    } else {
-                        itemsIndexed(
-                            items = detail.tracks,
-                            key = { index, track -> "${index}_${track.id}" },
-                        ) { index, track ->
-                            TrackRow(
-                                track = track,
-                                trackNumberLabel =
-                                    (track.trackNumber.takeIf { it > 0 } ?: (index + 1)).toString(),
+                            detailTrackItems(
+                                tracks = tracksByDisc[disc].orEmpty(),
+                                keyPrefix = "disc_$disc",
+                                useTrackNumberLabel = true,
                                 isOffline = state.isOffline,
-                                isLocallyAvailable = false,
-                                onClick = onTrackClick?.let { callback -> { callback(track) } },
-                                onToggleFavorite =
-                                    onToggleTrackFavorite?.let { callback -> { callback(track) } },
-                                onOverflowClick =
-                                    onTrackOverflowClick?.let { callback -> { callback(track) } },
+                                onTrackClick = onTrackClick,
+                                onToggleTrackFavorite = onToggleTrackFavorite,
+                                onTrackOverflowClick = onTrackOverflowClick,
                             )
                         }
+                    } else {
+                        detailTrackItems(
+                            tracks = detail.tracks,
+                            keyPrefix = "album_track",
+                            useTrackNumberLabel = true,
+                            isOffline = state.isOffline,
+                            onTrackClick = onTrackClick,
+                            onToggleTrackFavorite = onToggleTrackFavorite,
+                            onTrackOverflowClick = onTrackOverflowClick,
+                        )
                     }
                 }
             }

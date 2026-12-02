@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Download
@@ -22,8 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.navifield.domain.model.Track
 import com.navifield.ui.components.EmptyState
 import com.navifield.ui.components.LoadingState
+import com.navifield.ui.components.TrackRow
 import com.navifield.ui.theme.NavifieldTheme
 
 /**
@@ -209,5 +213,39 @@ internal fun DetailNotFoundState(
                 onAction = onNavigateBack,
             )
         }
+    }
+}
+
+/**
+ * Emits indexed [TrackRow] items with composite keys so duplicate track IDs (e.g. playlists) never collide.
+ */
+internal fun LazyListScope.detailTrackItems(
+    tracks: List<Track>,
+    keyPrefix: String,
+    useTrackNumberLabel: Boolean,
+    isOffline: Boolean,
+    onTrackClick: ((Track) -> Unit)?,
+    onToggleTrackFavorite: ((Track) -> Unit)?,
+    onTrackOverflowClick: ((Track) -> Unit)?,
+) {
+    itemsIndexed(
+        items = tracks,
+        key = { index, track -> "${keyPrefix}_${index}_${track.id}" },
+    ) { index, track ->
+        val label =
+            if (useTrackNumberLabel) {
+                (track.trackNumber.takeIf { it > 0 } ?: (index + 1)).toString()
+            } else {
+                (index + 1).toString()
+            }
+        TrackRow(
+            track = track,
+            trackNumberLabel = label,
+            isOffline = isOffline,
+            isLocallyAvailable = false,
+            onClick = onTrackClick?.let { callback -> { callback(track) } },
+            onToggleFavorite = onToggleTrackFavorite?.let { callback -> { callback(track) } },
+            onOverflowClick = onTrackOverflowClick?.let { callback -> { callback(track) } },
+        )
     }
 }

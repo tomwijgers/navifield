@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,7 +21,6 @@ import com.navifield.domain.model.CoverArtSizeBucket
 import com.navifield.domain.model.Track
 import com.navifield.ui.components.OriginPill
 import com.navifield.ui.components.PlaylistCollageArt
-import com.navifield.ui.components.TrackRow
 import com.navifield.ui.components.formatDurationSec
 import com.navifield.ui.theme.NavifieldTheme
 
@@ -133,22 +131,15 @@ fun PlaylistDetailScreenContent(
                         }
                     }
 
-                    itemsIndexed(
-                        items = detail.tracks,
-                        key = { index, track -> "${index}_${track.id}" },
-                    ) { index, track ->
-                        TrackRow(
-                            track = track,
-                            trackNumberLabel = (index + 1).toString(),
-                            isOffline = state.isOffline,
-                            isLocallyAvailable = false,
-                            onClick = onTrackClick?.let { callback -> { callback(track) } },
-                            onToggleFavorite =
-                                onToggleTrackFavorite?.let { callback -> { callback(track) } },
-                            onOverflowClick =
-                                onTrackOverflowClick?.let { callback -> { callback(track) } },
-                        )
-                    }
+                    detailTrackItems(
+                        tracks = detail.tracks,
+                        keyPrefix = "playlist_track",
+                        useTrackNumberLabel = false,
+                        isOffline = state.isOffline,
+                        onTrackClick = onTrackClick,
+                        onToggleTrackFavorite = onToggleTrackFavorite,
+                        onTrackOverflowClick = onTrackOverflowClick,
+                    )
                 }
             }
         }

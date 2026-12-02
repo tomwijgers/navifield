@@ -51,7 +51,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-1.6-01` through `T-1.6-03` completed with one commit per task.
+- [x] All tasks `T-1.6-01` through `T-1.6-03` completed with one commit per task.
 - [ ] Verified Milestone 1 exit criteria in Airplane Mode (`Room` + `coverArtId` disk cache browsing/search/detail navigation).
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
