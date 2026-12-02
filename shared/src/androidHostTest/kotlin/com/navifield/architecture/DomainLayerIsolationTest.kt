@@ -11,6 +11,11 @@ class DomainLayerIsolationTest {
         "io.ktor.",
         "ktor.",
         "coil3.",
+        "org.koin.",
+        "com.navifield.data.",
+        "com.navifield.ui.",
+        "java.",
+        "javax.",
     )
 
     @Test

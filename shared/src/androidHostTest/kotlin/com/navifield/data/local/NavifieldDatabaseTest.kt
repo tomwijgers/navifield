@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.room.useReaderConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
+import com.navifield.data.dispatchers.DefaultAppDispatchers
 import com.navifield.data.local.entity.SchemaMetaEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -67,5 +68,22 @@ class NavifieldDatabaseTest {
                     }
                 }
             assertEquals(1, userVersion)
+        }
+
+    @Test
+    fun fileBackedDatabaseFactoryCreatesParentDirectoryAndPersistsRows() =
+        runTest {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val dbFile = context.getDatabasePath(NavifieldDatabase.DATABASE_NAME)
+            dbFile.parentFile?.deleteRecursively()
+
+            val fileDb = createNavifieldDatabase(context, DefaultAppDispatchers())
+            try {
+                fileDb.schemaMetaDao().upsert(SchemaMetaEntity(key = "persisted", value = "yes"))
+                assertEquals("yes", fileDb.schemaMetaDao().getByKey("persisted")?.value)
+            } finally {
+                fileDb.close()
+                dbFile.parentFile?.deleteRecursively()
+            }
         }
 }

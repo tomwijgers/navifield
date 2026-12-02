@@ -12,9 +12,11 @@ fun createNavifieldDatabase(
     context: Context,
     appDispatchers: AppDispatchers,
 ): NavifieldDatabase {
-    val dbFile = context.applicationContext.getDatabasePath(NavifieldDatabase.DATABASE_NAME)
+    val appContext = context.applicationContext
+    val dbFile = appContext.getDatabasePath(NavifieldDatabase.DATABASE_NAME)
+    dbFile.parentFile?.mkdirs()
     return Room.databaseBuilder<NavifieldDatabase>(
-        context = context.applicationContext,
+        context = appContext,
         name = dbFile.absolutePath,
     )
         .setDriver(BundledSQLiteDriver())

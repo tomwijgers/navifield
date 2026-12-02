@@ -72,4 +72,4 @@
 - [x] All tasks `T-1.1-01` through `T-1.1-04` completed with one commit per task.
 - [x] Confirmed zero framework imports (`android.*`, `androidx.*`, `ktor.*`, `coil3.*`, `room.*`) inside `shared/src/commonMain/kotlin/com/navifield/domain`.
 - [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
