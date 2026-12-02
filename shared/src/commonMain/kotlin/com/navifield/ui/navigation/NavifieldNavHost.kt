@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -33,15 +34,20 @@ fun NavifieldNavHost(
     var previousConfigured by remember { mutableStateOf(isServerConfigured) }
 
     LaunchedEffect(isServerConfigured) {
+        val currentDestination = navController.currentBackStackEntry?.destination
         if (previousConfigured && !isServerConfigured) {
-            navController.navigate(AppRoute.Onboarding(isEditMode = false)) {
-                popUpTo(0) { inclusive = true }
-                launchSingleTop = true
+            if (currentDestination?.hasRoute<AppRoute.Onboarding>() != true) {
+                navController.navigate(AppRoute.Onboarding(isEditMode = false)) {
+                    popUpTo(0) { inclusive = true }
+                    launchSingleTop = true
+                }
             }
         } else if (!previousConfigured && isServerConfigured) {
-            navController.navigate(AppRoute.Home) {
-                popUpTo(0) { inclusive = true }
-                launchSingleTop = true
+            if (currentDestination?.hasRoute<AppRoute.Home>() != true) {
+                navController.navigate(AppRoute.Home) {
+                    popUpTo(0) { inclusive = true }
+                    launchSingleTop = true
+                }
             }
         }
         previousConfigured = isServerConfigured

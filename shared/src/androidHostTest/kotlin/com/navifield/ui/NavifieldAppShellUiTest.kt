@@ -127,4 +127,33 @@ class NavifieldAppShellUiTest {
         configured = false
         composeRule.onNodeWithText("OnboardingScreen edit=false").assertIsDisplayed()
     }
+
+    @Test
+    fun onboardingConnectTransitionsToHomeAndSupportsTabSwitching() {
+        var configured by mutableStateOf(false)
+
+        composeRule.setContent {
+            NavifieldApp(
+                isServerConfigured = configured,
+                themeMode = ThemeMode.DARK,
+                onboardingContent = { _, onConnected, _ ->
+                    Button(
+                        onClick = {
+                            configured = true
+                            onConnected()
+                        },
+                    ) {
+                        Text("Complete Setup")
+                    }
+                },
+                homeContent = { _, _, _ -> Text("HomeAfterConnect") },
+                searchContent = { _, _, _ -> Text("SearchAfterConnect") },
+            )
+        }
+
+        composeRule.onNodeWithText("Complete Setup").performClick()
+        composeRule.onNodeWithText("HomeAfterConnect").assertIsDisplayed()
+        composeRule.onNodeWithText("Search").performClick()
+        composeRule.onNodeWithText("SearchAfterConnect").assertIsDisplayed()
+    }
 }

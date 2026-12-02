@@ -52,4 +52,4 @@
 - [x] All tasks `T-1.2-01` through `T-1.2-03` completed with one commit per task.
 - [x] Confirmed zero raw hex colors or arbitrary `.dp` literals in `commonMain/ui` outside theme token definitions.
 - [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
