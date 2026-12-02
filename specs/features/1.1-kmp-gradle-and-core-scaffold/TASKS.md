@@ -53,7 +53,7 @@
   * **Acceptance Criteria Covered:** `FR-1.1-03`, `AC-1.1-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.1-04: Wire Koin DI, `NavifieldApplication`, `AndroidManifest.xml`, and `network_security_config.xml`**
+- [x] **T-1.1-04: Wire Koin DI, `NavifieldApplication`, `AndroidManifest.xml`, and `network_security_config.xml`**
   * **Commit unit:** Single commit after `T-1.1-03`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/di/KoinGraphTest.kt` verifying `sharedCoreModule` + `platformModule()` resolve `AppDispatchers`, `NavifieldDatabase`, and `SchemaMetaDao` cleanly without missing bindings.
@@ -69,7 +69,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-1.1-01` through `T-1.1-04` completed with one commit per task.
-- [ ] Confirmed zero framework imports (`android.*`, `androidx.*`, `ktor.*`, `coil3.*`, `room.*`) inside `shared/src/commonMain/kotlin/com/navifield/domain`.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
+- [x] All tasks `T-1.1-01` through `T-1.1-04` completed with one commit per task.
+- [x] Confirmed zero framework imports (`android.*`, `androidx.*`, `ktor.*`, `coil3.*`, `room.*`) inside `shared/src/commonMain/kotlin/com/navifield/domain`.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
 - [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
