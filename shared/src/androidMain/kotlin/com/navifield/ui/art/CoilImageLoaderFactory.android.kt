@@ -13,20 +13,23 @@ const val COVER_ART_CACHE_DIR = "cover_art"
 const val COVER_ART_MAX_DISK_BYTES = 250L * 1024L * 1024L
 
 /**
- * Creates Coil 3 [ImageLoader] configured with [CoverArtInterceptor] and an isolated 250 MB LRU disk cache.
+ * Creates Coil 3 [ImageLoader] configured with [CoverArtKeyer], [CoverArtFetcher.Factory],
+ * and an isolated 250 MB LRU disk cache.
  */
 object CoilImageLoaderFactory {
     fun create(
         context: Context,
         httpClient: HttpClient,
-        coverArtInterceptor: CoverArtInterceptor,
+        coverArtKeyer: CoverArtKeyer,
+        coverArtFetcherFactory: CoverArtFetcher.Factory,
         extraDecoderFactory: Decoder.Factory? = null,
     ): ImageLoader {
         val cacheDir = File(context.applicationContext.cacheDir, COVER_ART_CACHE_DIR)
         return ImageLoader.Builder(context.applicationContext)
             .components {
                 extraDecoderFactory?.let { add(it) }
-                add(coverArtInterceptor)
+                add(coverArtKeyer)
+                add(coverArtFetcherFactory)
                 add(KtorNetworkFetcherFactory(httpClient = { httpClient }))
             }
             .diskCache {

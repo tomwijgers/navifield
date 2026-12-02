@@ -28,7 +28,7 @@
   * **Acceptance Criteria Covered:** `FR-1.7-02`, `BR-1.7-02`, `AC-1.7-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.7-03: Replace `CoverArtInterceptor` with disk-first Coil `Keyer`/`Fetcher` and overhaul `AndroidConnectivityObserver`**
+- [x] **T-1.7-03: Replace `CoverArtInterceptor` with disk-first Coil `Keyer`/`Fetcher` and overhaul `AndroidConnectivityObserver`**
   * **Commit unit:** Single commit after `T-1.7-02`.
   * **Tests First:**
     * Update `CoverArtCacheKeyTest.kt`: verify `buildUrl` is called zero times on memory/disk hits and offline cache misses return `ErrorResult` with zero HTTP/network calls.

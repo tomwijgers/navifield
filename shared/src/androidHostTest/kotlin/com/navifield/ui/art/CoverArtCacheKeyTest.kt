@@ -66,6 +66,7 @@ class CoverArtCacheKeyTest {
 
             val pngBytes = createSamplePngBytes()
             var httpCalls = 0
+            var buildUrlCalls = 0
             var saltIndex = 0
             val engine =
                 MockEngine {
@@ -98,6 +99,7 @@ class CoverArtCacheKeyTest {
                         coverArtId: String,
                         sizeBucket: CoverArtSizeBucket,
                     ): String {
+                        buildUrlCalls++
                         saltIndex++
                         return "https://music.example.com/rest/getCoverArt?id=$coverArtId&size=${sizeBucket.px}&s=salt$saltIndex&t=tok$saltIndex"
                     }
@@ -108,13 +110,21 @@ class CoverArtCacheKeyTest {
                     ): String = "cover_${coverArtId}_${sizeBucket.px}"
                 }
 
-            val interceptor = CoverArtInterceptor(urlBuilder, connectivityObserver)
+            val httpClient = HttpClientFactory.create(engine)
+            val keyer = CoverArtKeyer(urlBuilder)
+            val fetcherFactory =
+                CoverArtFetcher.Factory(
+                    coverArtUrlBuilder = urlBuilder,
+                    connectivityObserver = connectivityObserver,
+                    httpClient = httpClient,
+                )
             // Robolectric's ImageDecoder shadow lacks ByteBuffer peer support; inject BitmapFactoryDecoder ahead of it in host tests.
             val loader =
                 CoilImageLoaderFactory.create(
                     context = context,
-                    httpClient = HttpClientFactory.create(engine),
-                    coverArtInterceptor = interceptor,
+                    httpClient = httpClient,
+                    coverArtKeyer = keyer,
+                    coverArtFetcherFactory = fetcherFactory,
                     extraDecoderFactory = BitmapFactoryDecoder.Factory(),
                 ).also { createdImages += it }
 
@@ -134,8 +144,15 @@ class CoverArtCacheKeyTest {
                 result1 is SuccessResult,
             )
             assertEquals(1, httpCalls)
+            assertEquals(1, buildUrlCalls)
 
-            // Evict memory cache and go offline -> second fetch MUST resolve from disk cache without hitting network
+            // Memory cache hit MUST execute zero buildUrl or HTTP calls
+            val memoryHitResult = loader.execute(request1)
+            assertTrue(memoryHitResult is SuccessResult)
+            assertEquals(1, httpCalls)
+            assertEquals(1, buildUrlCalls)
+
+            // Evict memory cache and go offline -> second fetch MUST resolve from disk cache without hitting network or buildUrl
             loader.memoryCache?.clear()
             onlineFlow.value = false
 
@@ -149,10 +166,21 @@ class CoverArtCacheKeyTest {
                 result2 is SuccessResult,
             )
             assertEquals(1, httpCalls)
+            assertEquals(1, buildUrlCalls)
 
             val success2 = result2 as SuccessResult
             assertEquals("cover_al-77_512", success2.memoryCacheKey?.key)
             assertEquals("cover_al-77_512", success2.diskCacheKey)
+
+            // Offline disk-cache MISS MUST short-circuit locally with zero HTTP/buildUrl calls
+            val missRequest =
+                ImageRequest.Builder(context)
+                    .data(CoverArtRequest("uncached-99", CoverArtSizeBucket.CARD))
+                    .build()
+            val missResult = loader.execute(missRequest)
+            assertTrue("Expected ErrorResult on offline miss", missResult is ErrorResult)
+            assertEquals(1, httpCalls)
+            assertEquals(1, buildUrlCalls)
 
             // Verify CoverArtCacheManager clears memory & disk cache on disconnect
             val cacheManager =
