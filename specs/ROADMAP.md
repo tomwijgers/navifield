@@ -6,7 +6,7 @@
 
 This roadmap defines the delivery milestones and PR-sized feature specifications for Navifield. Each feature lives under `specs/features/<milestone>.<number>-<feature-name>/` with its own `SPEC.md` (followed by `PLAN.md` and `TASKS.md` before implementation) and is scoped to fit inside a single focused PR (~350–850 LOC + tests).
 
-> **Traceability Note:** The original monolithic specification (`specs/core-mvp/SPEC.md`) was decomposed into 20 PR-sized feature specs across 5 milestones to align with incremental SDD execution, clean code review boundaries, and confirmed architectural decisions.
+> **Traceability Note:** The original monolithic specification (`specs/core-mvp/SPEC.md`) was decomposed into 20 PR-sized feature specs across 5 milestones (plus Feature `1.7` hardening Milestone 1 from adversarial review) to align with incremental SDD execution, clean code review boundaries, and confirmed architectural decisions.
 
 ---
 
@@ -22,6 +22,7 @@ This roadmap defines the delivery milestones and PR-sized feature specifications
 | `1.4` | [`1.4-catalog-sync-and-cover-art`](./features/1.4-catalog-sync-and-cover-art/SPEC.md) | M/L | P0 | `1.1`, `1.3` | Subsonic DTOs/client, Room catalog schema, full & incremental sync engine, Coil 3 `coverArtId` 250 MB disk cache, connectivity observer |
 | `1.5` | [`1.5-library-and-search-ui`](./features/1.5-library-and-search-ui/SPEC.md) | M | P0 | `1.2`, `1.4` | **Your Library** filters/sorts, **Search** + genre chips, base **Home** screen, global **Offline Banner** & **Sync Progress Bar** |
 | `1.6` | [`1.6-detail-screens-ui`](./features/1.6-detail-screens-ui/SPEC.md) | M | P0 | `1.2`, `1.4`, `1.5` | **Album Detail**, **Artist Detail**, and **Playlist Detail** screens, reusable `TrackRow` with accessible slots & offline dimming |
+| `1.7` | [`1.7-milestone-1-hardening-and-fixes`](./features/1.7-milestone-1-hardening-and-fixes/SPEC.md) | M/L | P0 | `1.1`–`1.6` | Milestone 1 hardening: sync/disconnect lifecycle safety, disk-first Coil cover art fetcher, Keystore/DataStore resilience, HTTP/TLS error mapping, connectivity reliability, theme/edge-to-edge & UI accessibility fixes |
 
 **Milestone 1 Exit Criteria:** User can connect to a Navidrome server (HTTPS or LAN HTTP), sync their full library and cover art, and browse/search/filter albums, artists, tracks, playlists, and starred items in Airplane Mode.
 
