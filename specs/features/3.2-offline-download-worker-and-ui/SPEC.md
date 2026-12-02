@@ -5,7 +5,7 @@
 **Feature ID:** `3.2`  
 **Est. PR Size:** M/L  
 **Priority:** P1  
-**Status:** Draft v1.0  
+**Status:** Ready v1.1  
 **Dependencies:** `1.6`, `2.3`, `3.1`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
@@ -13,14 +13,15 @@
 
 * **Goal:** Allow users to explicitly download tracks, albums, and playlists into permanent verified offline storage via a background `WorkManager` queue and monitor progress, verification status, retries, and removals in the UI.
 * **In Scope:**
-  * Reference-counted `DownloadPin` Room table (`TRACK`, `ALBUM`, `PLAYLIST` pins referencing `Track` IDs).
-  * `WorkManager` background download orchestrator (`OfflineDownloadWorker`) with foreground progress notification, bounded concurrency (max 2 parallel downloads), and **"Wi-Fi only explicit downloads"** Settings toggle (`WAITING_FOR_WIFI` state).
-  * `OfflineDownloadManager` interface for enqueueing, retrying, cancelling, and removing track, album, or playlist downloads.
+  * Reference-counted `DownloadPin` Room table (`TRACK`, `ALBUM`, `PLAYLIST` pins referencing `Track` IDs) and `DownloadJob` queue state table.
+  * `WorkManager` background download orchestrator (`OfflineDownloadWorker`) with foreground progress notification, bounded concurrency (max 2 parallel downloads), and **"Wi-Fi only explicit downloads"** Settings toggle (`WAITING_FOR_WIFI` state) in `PlaybackSettingsRepository`.
+  * `OfflineDownloadManager` interface for enqueueing, retrying, cancelling, and removing track, album, or playlist downloads, plus `PlaylistTrackIdResolver` (supporting server playlists in `3.2` and local playlists in `4.1`).
   * Download & delete actions on Track `⋮` overflow menus, Album Detail (`1.6`), Playlist Detail (`1.6`), and Now Playing (`2.3`).
-  * Real-time status badges across track rows, album/playlist headers, and Mini-Player:
-    * `StatusDownloading` (`#FBBF24`, progress indicator)
-    * `StatusOfflineVerified` (`#1DB954`, checkmark icon)
-    * `StatusVerificationFailed` (`#F87171`, warning icon + one-tap **Retry**)
+  * Real-time status badges across track rows, album/playlist headers, and Mini-Player using `NavifieldTheme.colors`:
+    * `StatusDownloading` (progress indicator)
+    * `StatusOfflineVerified` (checkmark icon)
+    * `StatusVerificationFailed` (warning icon + one-tap **Retry**)
+  * Wiring `RoomCatalogQueryRepository` (`1.5`) so `LibraryFilter.DOWNLOADED` and `offlineOnly` join `local_media_registry` (`tier = PERMANENT`) to display verified offline downloads.
 * **Out of Scope:**
   * Stale downloaded track detection on catalog sync & Settings Storage Management UI (`3.3`), and automatic 5-track queue lookahead caching (`3.4`).
 
@@ -39,8 +40,26 @@
 ## 4. Data Contracts & Interfaces
 
 ```kotlin
+package com.navifield.domain.model
+
+enum class DownloadPinType { TRACK, ALBUM, PLAYLIST }
+
+data class DownloadPin(
+    val pinType: DownloadPinType,
+    val ownerId: String,
+    val trackId: String
+)
+
 enum class DownloadUiStatus {
     NOT_DOWNLOADED, QUEUED, WAITING_FOR_WIFI, DOWNLOADING, VERIFIED, FAILED, STALE_UPDATING
+}
+```
+
+```kotlin
+package com.navifield.domain.repository
+
+interface PlaylistTrackIdResolver {
+    suspend fun getTrackIdsForPlaylist(playlistId: String): List<String>
 }
 
 interface OfflineDownloadManager {
@@ -53,8 +72,14 @@ interface OfflineDownloadManager {
     suspend fun removeAlbumDownload(albumId: String)
     suspend fun removePlaylistDownload(playlistId: String)
     fun observeTrackStatus(trackId: String): Flow<DownloadUiStatus>
+    fun observeTrackProgress(trackId: String): Flow<Float?>
+    fun observeAllTrackStatuses(): Flow<Map<String, DownloadUiStatus>>
 }
 ```
+
+* Extend `PlaybackSettingsRepository` with:
+  * `fun observeWifiOnlyExplicitDownloads(): Flow<Boolean>`
+  * `suspend fun setWifiOnlyExplicitDownloads(enabled: Boolean)`
 
 ## 5. Edge Cases & Error States
 
@@ -67,5 +92,5 @@ interface OfflineDownloadManager {
 
 ## 6. Acceptance Criteria
 
-1. **AC-3.2-01 (Maps to FR-3.2-01, FR-3.2-02, FR-3.2-03, BR-3.2-02):** Given an album download in Original or Transcoded mode, when all tracks pass verification, then every track displays `StatusOfflineVerified` (`#1DB954` + check icon) and plays in Airplane Mode; any simulated truncated track deletes `.part` and displays `StatusVerificationFailed` with Retry.
+1. **AC-3.2-01 (Maps to FR-3.2-01, FR-3.2-02, FR-3.2-03, BR-3.2-02):** Given an album download in Original or Transcoded mode, when all tracks pass verification, then every track displays `StatusOfflineVerified` (`NavifieldTheme.colors.statusOfflineVerified` + check icon) and plays in Airplane Mode; any simulated truncated track deletes `.part` and displays `StatusVerificationFailed` with Retry.
 2. **AC-3.2-02 (Maps to FR-3.2-04, BR-3.2-01):** Given a track pinned by both Album A and Playlist P, when `removePlaylistDownload(P)` runs, then the track file remains on disk; when `removeAlbumDownload(A)` also runs, the file is deleted.

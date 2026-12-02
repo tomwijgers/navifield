@@ -5,7 +5,7 @@
 **Feature ID:** `2.3`  
 **Est. PR Size:** M/L  
 **Priority:** P0  
-**Status:** Draft v1.0  
+**Status:** Ready v1.1  
 **Dependencies:** `1.2`, `1.6`, `2.1`, `2.2`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
@@ -15,7 +15,7 @@
 * **In Scope:**
   * **Floating Mini-Player:** Anchored above the 3-tab bottom bar (`8.dp` rounded, `SurfaceInteractive`, `2.dp` top edge progress indicator, `40.dp` cover art, track title + artist, verification badge slot, Heart button slot, Play/Pause button). Hidden when queue is empty.
   * **Full-Screen Now Playing View:** Expandable modal sheet with `12.dp`-rounded hero artwork, track title/artist, Heart button slot, seekable scrubber with `LabelMono` (`tnum`) elapsed/remaining timestamps, transport controls (Shuffle, Previous, Play/Pause FAB in `AccentPrimary`, Next, Repeat `OFF`/`ALL`/`ONE`), active stream quality pill (`FLAC 980 kbps` or `OPUS 192 kbps`), and bottom actions for **Queue** and **Download Offline** (wired in `3.2`).
-  * **Queue Bottom Sheet:** Displays **Now Playing** and **Manual Up Next** with drag-handle reordering (`index > currentIndex`) and swipe-to-remove (plus extension slots for Infinite Play toggle & Auto-Queued section in `4.2`).
+  * **Queue Bottom Sheet:** Displays **Now Playing** and **Manual Up Next** with drag-handle reordering (`index > currentIndex`) and swipe-to-remove (plus extension slots for **Save Queue as Local Playlist** `4.1`, **Infinite Play** toggle `4.2`, and **Auto-Queued** section `4.2`).
   * Wiring **Play**, **Shuffle**, **Play Next**, and **Add to Queue** on Album/Artist/Playlist Detail screens (`1.6`), Search, and Track `⋮` overflow menus.
 * **Out of Scope:**
   * Listening telemetry/scrobbling/Favorites API wiring (`2.4`, `2.5`), offline download button actions (`3.2`), and local playlists/Infinite Play (`4.1`, `4.2`).
@@ -31,12 +31,15 @@
 
 * **BR-2.3-01 (Tabular Timestamps & Accessibility):** All Now Playing timestamps must use `LabelMono` (`tnum`), and all transport buttons, drag handles (`"Reorder track"`), and track overflow triggers must enforce `>= 48.dp x 48.dp` touch bounds and `contentDescription` labels.
 * **BR-2.3-02 (Smooth Scrub Preview):** While dragging the Now Playing seekbar, the UI previews the target timestamp smoothly without spamming `seekTo()` on every drag frame, committing `PlaybackController.seekTo()` on drag release.
+* **BR-2.3-03 (Unwired Slot Semantics):** Consistent with `BR-1.6-03`, Milestone 2 unwired callbacks (`Heart` before `2.5`, `Download Offline` before `3.2`) are nullable and render disabled cleanly until wired, while Queue extension slots (`Save Queue`, `Infinite Play`, `Auto-Queued`) are optional parameters.
 
 ## 4. Data Contracts & Interfaces
 
 Consumes `PlaybackController` (`2.1`) and `QueueRepository` (`2.2`):
 
 ```kotlin
+package com.navifield.ui.player
+
 data class PlayerUiState(
     val currentTrack: Track?,
     val status: PlaybackStatus,
@@ -44,7 +47,9 @@ data class PlayerUiState(
     val durationMs: Long,
     val qualityLabel: String?,
     val shuffleEnabled: Boolean,
-    val repeatMode: RepeatMode
+    val repeatMode: RepeatMode,
+    val verificationBadgeState: VerificationBadgeState = VerificationBadgeState.NONE,
+    val isFavorite: Boolean = false
 )
 ```
 

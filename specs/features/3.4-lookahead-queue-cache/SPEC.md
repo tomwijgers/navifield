@@ -5,20 +5,20 @@
 **Feature ID:** `3.4`  
 **Est. PR Size:** M  
 **Priority:** P1  
-**Status:** Draft v1.0  
-**Dependencies:** `2.2`, `2.3`, `3.1`  
+**Status:** Ready v1.1  
+**Dependencies:** `2.2`, `2.3`, `3.1`, `3.3`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
 ## 1. Overview & Scope
 
 * **Goal:** Automatically pre-fetch, integrity-verify, and temporarily cache up to the next **5 upcoming tracks** in the active playback queue inside an isolated cache directory so playback survives transient dead zones.
 * **In Scope:**
-  * `LookaheadCacheCoordinator` observing `PlaybackQueueState` (`currentIndex` and upcoming `QueueItem`s).
+  * `LookaheadCacheCoordinator` observing `PlaybackQueueState` (`currentIndex` and upcoming `QueueItem`s) and implementing `LookaheadCacheCleaner` (`3.3`).
   * Pre-fetching up to the next 5 tracks (`currentIndex + 1 .. currentIndex + 5`) into `cache/lookahead_verified/` through `VerifiedStorageEngine` (`3.1`).
   * Sliding-window eviction removing any lookahead files outside `[currentIndex .. currentIndex + 5]` whenever the queue advances, is reordered, or is replaced.
-  * Transport policy: runs on **both Wi-Fi and Cellular by default** (using **Cellular streaming quality** when on cellular and **Offline quality** when on Wi-Fi), with a Settings toggle **"Wi-Fi only lookahead caching"**.
-  * Visual indicator (`StatusLookaheadCached`, `#38BDF8` + bolt/cache icon) in Queue, Mini-Player, and track rows when cached solely in lookahead storage.
-  * Settings **"Clear Lookahead Cache"** action (wired into `StorageUsageSummary` in `3.3`).
+  * Transport policy via `ConnectivityObserver.observeTransport()` (`1.4`): runs on **both Wi-Fi and Cellular by default** (using **Cellular streaming quality** when on cellular and **Offline quality** when on Wi-Fi), with a Settings toggle **"Wi-Fi only lookahead caching"** in `PlaybackSettingsRepository`.
+  * Visual indicator (`VerificationBadgeState.LOOKAHEAD_CACHED` using `NavifieldTheme.colors.statusLookaheadCached` + bolt/cache icon) in Queue, Mini-Player, and track rows when cached solely in lookahead storage.
+  * Wiring Settings **"Clear Lookahead Cache"** action (`3.3`) via `LookaheadCacheCleaner`.
 * **Out of Scope:**
   * Permanent offline downloads (`3.2`) and Infinite Play track generation (`4.2`, though newly appended infinite tracks immediately enter the lookahead window as the queue advances).
 
@@ -28,7 +28,7 @@
 * **FR-3.4-02 (Sliding Window Eviction):** Whenever `currentIndex` advances, items are reordered/removed, or the queue is replaced, any files in `cache/lookahead_verified/` whose `trackId` is no longer in the active `[currentIndex .. currentIndex + 5]` window (or active track) are evicted automatically.
 * **FR-3.4-03 (Permanent Download De-duplication & Protection):** Lookahead caching skips any track already verified in `files/offline_verified/`, and lookahead eviction never deletes or modifies files in `files/offline_verified/`.
 * **FR-3.4-04 (Cellular vs Wi-Fi Policy):** By default, lookahead runs on both Wi-Fi and Cellular (selecting the user's Cellular transcode quality preset when on cellular to avoid excessive mobile data usage); enabling **"Wi-Fi only lookahead caching"** in Settings suspends new lookahead downloads on cellular without evicting already-cached tracks.
-* **FR-3.4-05 (Visual Indicator & Manual Clear):** Tracks present in `cache/lookahead_verified/` (and not permanently downloaded) display `StatusLookaheadCached` (`#38BDF8` + bolt icon with `"Temporarily cached for lookahead"` `contentDescription`); users can clear the entire lookahead cache from Settings.
+* **FR-3.4-05 (Visual Indicator & Manual Clear):** Tracks present in `cache/lookahead_verified/` (and not permanently downloaded) display `StatusLookaheadCached` (bolt icon with `"Temporarily cached for lookahead"` `contentDescription`); users can clear the entire lookahead cache from Settings.
 
 ## 3. Domain Rules & Business Logic
 
@@ -39,12 +39,18 @@
 ## 4. Data Contracts & Interfaces
 
 ```kotlin
-interface LookaheadCacheCoordinator {
+package com.navifield.domain.storage
+
+interface LookaheadCacheCoordinator : LookaheadCacheCleaner {
     fun startObserving()
     suspend fun reconcileWindow(queue: List<QueueItem>, currentIndex: Int, repeatMode: RepeatMode)
-    suspend fun clearAllLookaheadCache()
+    fun observeLookaheadTrackIds(): Flow<Set<String>>
 }
 ```
+
+* Extend `PlaybackSettingsRepository` with:
+  * `fun observeWifiOnlyLookahead(): Flow<Boolean>`
+  * `suspend fun setWifiOnlyLookahead(enabled: Boolean)`
 
 ## 5. Edge Cases & Error States
 

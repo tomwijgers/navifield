@@ -5,7 +5,7 @@
 **Feature ID:** `5.2`  
 **Est. PR Size:** M  
 **Priority:** P3 (Lowest Priority)  
-**Status:** Draft v1.0  
+**Status:** Ready v1.1  
 **Dependencies:** `2.4`, `4.1`, `4.2`, `5.1`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
@@ -16,19 +16,19 @@
   * **Single-Shot Deterministic Candidate Pre-Filtering** (`CatalogCandidateSelector`) for large libraries (> 1,000 tracks):
     * Scores and selects a bounded candidate pool (up to 300 `TrackCandidateSummary` records) plus `ListeningTasteSummary` from Room using prompt keyword/genre/era matching, top played artists/genres (`completedPlayCount`), and down-weighting heavily skipped tracks (`skipCount`), before sending a single `generateContent` request (`5.1`).
   * **AI-Powered Infinite Queue Continuation:** `GeminiInfiniteProvider` implementing `InfiniteTrackProvider` (`4.2`) when BYOK is configured and online, anchored on the last 5 queue tracks, falling back silently to `DeterministicInfiniteProvider` (`4.2`) if offline, unconfigured, or failing (`401`/`403`/`429`).
-  * **Manual "Extend Playlist":** Button on any `LOCAL` or `LOCAL_AI` playlist Detail view requesting 10 new compatible tracks anchored on the playlist's last 5 tracks (excluding tracks already in the playlist).
+  * **Manual "Extend Playlist":** Button on any `LOCAL` or `LOCAL_AI` playlist Detail view requesting 10 new compatible tracks anchored on the playlist's last 5 tracks (excluding tracks already in the playlist) and appending them via `LocalPlaylistRepository.addTracks(...)`.
 * **Out of Scope:**
   * Multi-turn tool calling against Room (explicitly excluded in favor of single-shot deterministic pre-filtering), AI Playlist Generator modal UI & Home "AI Mixes" shelf (`5.3`), and syncing AI playlists back to Navidrome.
 
 ## 2. User Flows & Functional Requirements
 
 * **FR-5.2-01 (Single-Shot Large-Library Candidate Pre-Filtering):** Before calling Gemini, `CatalogCandidateSelector` builds a bounded candidate list (`<= 300` compact `TrackCandidateSummary` records) and a `ListeningTasteSummary` deterministically from Room so even 10,000+ track libraries fit within single-prompt token budgets.
-* **FR-5.2-02 (Manual "Extend Playlist"):** On any local playlist detail screen (when BYOK is configured and online), tapping **"Extend Playlist"** passes the playlist's last 5 tracks + candidate pool to Gemini, validates/deduplicates up to 10 returned tracks against existing playlist items, and appends them to the local playlist (`4.1`).
+* **FR-5.2-02 (Manual "Extend Playlist"):** On any local playlist detail screen (when BYOK is configured and online), tapping **"Extend Playlist"** passes the playlist's last 5 tracks + candidate pool to Gemini, validates/deduplicates up to 10 returned tracks against existing playlist items, appends them via `LocalPlaylistRepository.addTracks(...)`, and returns them.
 * **FR-5.2-03 (Seamless Infinite Queue Integration):** When Infinite Play triggers (`4.2`) with a valid BYOK key and internet connection, `GeminiInfiniteProvider` supplies 10 continuation tracks anchored on the last 5 queue tracks; on any error, rate limit, or offline state, it falls back silently to `DeterministicInfiniteProvider` without interrupting playback.
 
 ## 3. Domain Rules & Business Logic
 
-* **BR-5.2-01 (Candidate Pool Token Bound & Skip Penalty):** `CatalogCandidateSelector` must cap candidate count (`<= 300` tracks), penalize/exclude tracks with high skip-to-play ratios unless explicitly matched by prompt artist/title, and remain 100% deterministic in unit tests (`commonTest`) for a fixed Room snapshot and prompt.
+* **BR-5.2-01 (Candidate Pool Token Bound, Skip Penalty & Determinism):** `CatalogCandidateSelector` must cap candidate count (`<= 300` tracks), penalize/exclude tracks with high skip-to-play ratios unless explicitly matched by prompt artist/title, break ties deterministically (`score DESC, completedPlays DESC, id ASC`), and remain 100% deterministic in unit tests (`commonTest`) for a fixed Room snapshot and prompt.
 * **BR-5.2-02 (Strict Local-Only Persistence):** Playlists extended via **"Extend Playlist"** live exclusively in Room (`4.1`) and never write to Navidrome.
 
 ## 4. Data Contracts & Interfaces
@@ -36,6 +36,8 @@
 Uses `TrackCandidateSummary` and `ListeningTasteSummary` defined in `5.1`:
 
 ```kotlin
+package com.navifield.domain.ai
+
 interface CatalogCandidateSelector {
     suspend fun selectForPrompt(
         prompt: String,
@@ -50,7 +52,7 @@ interface CatalogCandidateSelector {
 }
 
 interface PlaylistExtensionUseCase {
-    suspend fun extendLocalPlaylist(playlistId: String, count: Int = 10): Result<List<Track>>
+    suspend fun extendLocalPlaylist(playlistId: String, count: Int = 10): AppResult<List<Track>>
 }
 ```
 

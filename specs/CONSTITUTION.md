@@ -1,6 +1,6 @@
 # Project Constitution: Navifield
 
-**Version:** 1.1  
+**Version:** 1.2  
 **Last Updated:** 2026-12-02
 
 This document defines the immutable architectural rules, technology stack, coding standards, and operational guardrails for **Navifield**. All AI agents and developers must strictly adhere to these rules when generating specifications, plans, tasks, and code.
@@ -22,6 +22,10 @@ This document defines the immutable architectural rules, technology stack, codin
   * Required Android permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` (Android 14+), and `POST_NOTIFICATIONS` (Android 13+ runtime permission for playback/download notifications).
   * Cleartext HTTP traffic for self-hosted LAN/Tailscale Navidrome servers is explicitly permitted via Android `network_security_config.xml` (HTTPS is still preferred and encouraged whenever configured).
 * **Workspace / Module Structure:** Two-module Gradle KMP architecture (`:shared` + `:androidApp`):
+  * **Canonical Package & Android Identifiers:**
+    * Root Kotlin package: `com.navifield` (`com.navifield.domain`, `com.navifield.data`, `com.navifield.ui`)
+    * `:shared` Android namespace: `com.navifield.shared` (configured with `com.android.library` + Kotlin Multiplatform `androidTarget()`, AGP 8.x + Kotlin 2.2+)
+    * `:androidApp` Android namespace & `applicationId`: `com.navifield.app`
   * `:shared` (KMP library module):
     * `commonMain/domain` — Pure Kotlin models, repository/service interfaces (including `SecretStore`), use cases, verification rules, and typed `DomainError` definitions. Zero framework imports.
     * `commonMain/data` — Navidrome (OpenSubsonic) Ktor client, Gemini REST Ktor client, Room KMP database/DAOs, atomic file/cache storage managers, offline retry queues (scrobbles/favorites), and playback telemetry recorders.
@@ -30,7 +34,7 @@ This document defines the immutable architectural rules, technology stack, codin
   * `:androidApp` (thin Android application module) — `Application` entry point (Koin & Coil initialization), `MainActivity`, AndroidManifest permissions/service declarations, and `network_security_config.xml`.
 * **Dependency Injection:** Koin (`koin-core`, `koin-compose-viewmodel`) with interface-first bindings (`domain` interfaces bound to `data` / `androidMain` implementations).
 * **Networking & Serialization:** Ktor Client (`ktor-client-core`, `ktor-client-okhttp` on Android) + `kotlinx.serialization` JSON (`ignoreUnknownKeys = true`).
-* **Image Loading & Cover Art Caching:** Coil 3 (`coil-compose`, `coil-network-ktor3`) with a custom cache key derived strictly from `coverArtId` (never the full request URL, because per-request salted auth parameters `t`/`s` change on every call and would cause 100% cache misses and break offline album art). Disk cache is isolated in `cache/cover_art/` with a 250 MB LRU cap.
+* **Image Loading & Cover Art Caching:** Coil 3 (`coil-compose`, `coil-network-ktor3`) with custom cache keys (`memoryCacheKey` and `diskCacheKey`) derived strictly from `coverArtId` + canonical size bucket (`cover_${coverArtId}_${sizeBucket}`, never the full request URL, because per-request salted auth parameters `t`/`s` change on every call and would cause 100% cache misses and break offline album art). Disk cache is isolated in `cache/cover_art/` with a 250 MB LRU cap.
 * **Concurrency & Time:** Kotlin Coroutines + `Flow` (`StateFlow` for UI state, `SharedFlow` for one-off events) and `kotlinx-datetime` (`Instant` in UTC for all persisted timestamps).
 * **Local Persistence & Encrypted Secret Storage:**
   * Room KMP (`androidx.room`) for catalog metadata, server & local playlists, listening telemetry, offline scrobble/favorite retry queues, persisted playback queue, and verified download/cache registry records.
@@ -73,12 +77,23 @@ This document defines the immutable architectural rules, technology stack, codin
 ```kotlin
 sealed interface DomainError {
     data object NetworkUnavailable : DomainError
+    data class TlsError(val message: String) : DomainError
     data object Unauthorized : DomainError
     data class InvalidUrl(val rawUrl: String) : DomainError
     data class InsufficientStorage(val requiredBytes: Long, val availableBytes: Long) : DomainError
     data class VerificationFailed(val trackId: String, val reason: String) : DomainError
     data class ServerError(val code: Int, val message: String) : DomainError
     data class AiUnavailable(val reason: String) : DomainError
+}
+
+/**
+ * Canonical fallible return type for repository and service operations.
+ * All fallible domain operations MUST return AppResult<T> rather than kotlin.Result<T>
+ * because DomainError is a typed sealed interface, not a Throwable.
+ */
+sealed interface AppResult<out T> {
+    data class Success<T>(val value: T) : AppResult<T>
+    data class Failure(val error: DomainError) : AppResult<Nothing>
 }
 
 sealed interface DownloadVerificationMode {
@@ -99,8 +114,8 @@ interface SecretStore {
 
 ## 6. Commands & Verification Gates
 
-* **Unit Tests (Common & Android):** `./gradlew testDebugUnitTest` (runs `:shared` and `:androidApp` unit test tasks finalized in Feature 1.1)
-* **Static Analysis / Lint:** `./gradlew :androidApp:lintDebug :shared:lintDebug` (finalized in Feature 1.1 to match the KMP Android library plugin task names)
+* **Unit Tests (Common & Android):** `./gradlew testDebugUnitTest` (runs `:shared` and `:androidApp` unit test tasks)
+* **Static Analysis / Lint:** `./gradlew :androidApp:lintDebug :shared:lintDebug` (matches `:shared` `com.android.library` + `androidTarget()` and `:androidApp` lint tasks)
 * **Build Verification:** `./gradlew :androidApp:assembleDebug`
 
 ## 7. Security, Privacy & Agent Workflow Rules

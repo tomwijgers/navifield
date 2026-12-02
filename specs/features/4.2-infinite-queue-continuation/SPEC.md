@@ -5,7 +5,7 @@
 **Feature ID:** `4.2`  
 **Est. PR Size:** M  
 **Priority:** P2  
-**Status:** Draft v1.0  
+**Status:** Ready v1.1  
 **Dependencies:** `2.2`, `2.3`, `2.4`, `3.4`, `4.1`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
@@ -14,10 +14,10 @@
 * **Goal:** Automatically append compatible continuation tracks behind the scenes when a playback queue nears its end without mutating Navidrome server playlists, using deterministic local similarity and `/rest/getSimilarSongs2`.
 * **In Scope:**
   * Per-queue **Infinite Play** toggle in the Queue Bottom Sheet (enabled by default when starting playback from playlists, albums, or mixes; pauses automatically when `RepeatMode != OFF`).
-  * `InfiniteQueueCoordinator` observing `PlaybackQueueState`: when remaining unplayed tracks (`queue.lastIndex - currentIndex`) drop to **`<= 3`**, automatically selects/fetches a batch of **10 candidate tracks** and appends them with `QueueItemSource.AUTO_INFINITE`.
-  * Pluggable `InfiniteTrackProvider` interface + `DeterministicInfiniteProvider` implementation:
+  * `InfiniteQueueCoordinator` observing `PlaybackQueueState`: when remaining unplayed tracks (`queue.lastIndex - currentIndex`) drop to **`<= 3`**, automatically selects/fetches a batch of **10 candidate tracks** and appends them via `QueueRepository.appendTracks(..., QueueItemSource.AUTO_INFINITE)`.
+  * Pluggable `InfiniteTrackProvider` interface + `DeterministicInfiniteProvider` implementation (bound in Koin here, extended/wrapped by `GeminiInfiniteProvider` in `5.2`):
     * Anchored on the last 5 tracks in the queue, excluding all `trackId`s currently in the queue or recently played in the session.
-    * When online: blends Navidrome `/rest/getSimilarSongs2` recommendations with local catalog matching (genre, artist, high `completedPlayCount`, low `skipCount`).
+    * When online: blends `NavidromeSimilarSongsApi` (`/rest/getSimilarSongs2`) recommendations with local catalog matching (genre, artist, high `completedPlayCount`, low `skipCount`).
     * When offline: skips network calls immediately and selects compatible tracks from locally verified (`PERMANENT` / `LOOKAHEAD`) tracks first, falling back to local catalog metadata if needed.
   * Queue Bottom Sheet **Auto-Queued** section (`AccentSecondary` badge + `"Auto-queued track"` `contentDescription`).
   * Seamless handoff to `LookaheadCacheCoordinator` (`3.4`) so newly appended tracks enter the 5-track lookahead window automatically.
@@ -40,17 +40,24 @@
 ## 4. Data Contracts & Interfaces
 
 ```kotlin
+package com.navifield.domain.queue
+
+interface NavidromeSimilarSongsApi {
+    suspend fun getSimilarSongIds(seedTrackId: String, count: Int = 20): AppResult<List<String>>
+}
+
 interface InfiniteTrackProvider {
     suspend fun nextTracks(
         seedTracks: List<Track>,
         excludedTrackIds: Set<String>,
         count: Int = 10,
         isOnline: Boolean
-    ): Result<List<Track>>
+    ): AppResult<List<Track>>
 }
 
 interface InfiniteQueueCoordinator {
     fun startObserving()
+    fun observeInfinitePlayEnabled(): Flow<Boolean>
     suspend fun setInfinitePlayEnabled(enabled: Boolean)
 }
 ```

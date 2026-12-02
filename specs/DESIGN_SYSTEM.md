@@ -1,6 +1,6 @@
 # Design System & UI Guidelines: Navifield
 
-**Version:** 1.1  
+**Version:** 1.2  
 **Governed By:** `CONSTITUTION`
 
 This document defines the visual tokens, spacing scale, typography, layout structure, component states, and accessibility standards for **Navifield**. Navifield adopts a dark-first, high-contrast, Spotify-inspired media interface optimized for one-handed browsing, persistent playback control, and clear offline/verification status indicators.
@@ -22,12 +22,12 @@ This document defines the visual tokens, spacing scale, typography, layout struc
 
 ### Domain Status & Offline Verification Palette
 
-| Semantic Token | Domain State | Badge / Icon Fill | Foreground / Contrast Pair |
-| :--- | :--- | :--- | :--- |
-| `StatusOfflineVerified` | Permanently downloaded & integrity-verified | `#1DB954` | `#121212` (Checkmark badge) |
-| `StatusLookaheadCached` | Temporarily cached in 5-track lookahead buffer | `#38BDF8` | `#121212` (Bolt / cache dot) |
-| `StatusDownloading` | Download or verification in progress | `#FBBF24` | `#121212` (Circular progress) |
-| `StatusVerificationFailed` | Corrupt or incomplete download rejected | `#F87171` | `#121212` (Warning icon) |
+| Semantic Token | Domain State | Dark Mode (Fill / Foreground) | Light Mode (Fill / Foreground) | Iconography |
+| :--- | :--- | :--- | :--- | :--- |
+| `StatusOfflineVerified` | Permanently downloaded & integrity-verified | `#1DB954` / `#121212` | `#15803D` / `#FFFFFF` | Checkmark badge |
+| `StatusLookaheadCached` | Temporarily cached in 5-track lookahead buffer | `#38BDF8` / `#121212` | `#0284C7` / `#FFFFFF` | Bolt / cache dot |
+| `StatusDownloading` | Download or verification in progress | `#FBBF24` / `#121212` | `#B45309` / `#FFFFFF` | Circular progress |
+| `StatusVerificationFailed` | Corrupt or incomplete download rejected | `#F87171` / `#121212` | `#DC2626` / `#FFFFFF` | Warning icon |
 
 ## 2. Spacing & Layout Scale
 
@@ -48,7 +48,7 @@ All text styles default to `FontFamily.SansSerif` for consistent cross-device le
 
 * `DisplayHeader`: Screen and playlist hero titles (`Bold`, `24.sp`–`28.sp`, max 2 lines with ellipsis).
 * `TitleSection`: Home shelf headers such as "Recently Played" or "Made For You" (`Bold`, `18.sp`).
-* `TitleTrack`: Track row primary title (`Medium`, `15.sp`, single line ellipsis; turns `AccentPrimary` when actively playing).
+* `TitleTrack`: Track row primary title (`Medium`, `15.sp`, single line ellipsis at standard font scale `<= 1.3x`, expanding up to 2 lines with ellipsis when system font scale exceeds `1.3x` up to 200% so track titles remain legible without overlapping duration or overflow controls; turns `AccentPrimary` when actively playing).
 * `BodySubtitle`: Artist name, album subtitle, and queue source label (`Normal`, `13.sp`, `TextSecondary`).
 * `LabelMono`: Track durations, elapsed/remaining scrubber times, and bitrate/codec badges (`Medium`, `12.sp`, `fontFeatureSettings = "tnum"` mandatory so tabular figures never jitter during playback).
 

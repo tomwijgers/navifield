@@ -1,7 +1,7 @@
 # Navifield SDD Roadmap & Feature Index
 
 **Project:** Navifield  
-**Version:** 1.1  
+**Version:** 1.2  
 **Governed By:** [CONSTITUTION.md](./CONSTITUTION.md), [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)
 
 This roadmap defines the delivery milestones and PR-sized feature specifications for Navifield. Each feature lives under `specs/features/<milestone>.<number>-<feature-name>/` with its own `SPEC.md` (followed by `PLAN.md` and `TASKS.md` before implementation) and is scoped to fit inside a single focused PR (~350–850 LOC + tests).
@@ -52,7 +52,7 @@ This roadmap defines the delivery milestones and PR-sized feature specifications
 | `3.1` | [`3.1-verified-download-engine`](./features/3.1-verified-download-engine/SPEC.md) | M/L | P1 | `1.3`, `1.4`, `2.1` | Isolated `files/offline_verified/` & `cache/lookahead_verified/` with same-mount `.staging/` `.part` files, raw/transcoded verification, disk-space reserves, `PlaybackSourceResolver` |
 | `3.2` | [`3.2-offline-download-worker-and-ui`](./features/3.2-offline-download-worker-and-ui/SPEC.md) | M/L | P1 | `1.6`, `2.3`, `3.1` | Reference-counted `DownloadPin`s, `WorkManager` `OfflineDownloadWorker` + Wi-Fi-only toggle, track/album/playlist triggers, status badges & Retry |
 | `3.3` | [`3.3-stale-download-sync-and-storage-ui`](./features/3.3-stale-download-sync-and-storage-ui/SPEC.md) | S/M | P1 | `1.4`, `3.1`, `3.2` | Stale track detection on sync with zero-downtime replacement, Settings Storage & Cache usage breakdown & bulk cleanup actions |
-| `3.4` | [`3.4-lookahead-queue-cache`](./features/3.4-lookahead-queue-cache/SPEC.md) | M | P1 | `2.2`, `2.3`, `3.1` | Automatic pre-fetching of next 5 queue tracks in `cache/lookahead_verified/`, sliding window eviction, Wi-Fi & Cellular default with Wi-Fi-only toggle |
+| `3.4` | [`3.4-lookahead-queue-cache`](./features/3.4-lookahead-queue-cache/SPEC.md) | M | P1 | `2.2`, `2.3`, `3.1`, `3.3` | Automatic pre-fetching of next 5 queue tracks in `cache/lookahead_verified/`, sliding window eviction, Wi-Fi & Cellular default with Wi-Fi-only toggle |
 
 **Milestone 3 Exit Criteria:** Both explicit downloads and automatic 5-track lookahead files pass strict verification before promotion, survive Airplane Mode, never delete permanent downloads during cache eviction, and reject/discard truncated transfers cleanly.
 

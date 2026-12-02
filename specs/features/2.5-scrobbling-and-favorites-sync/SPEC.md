@@ -5,7 +5,7 @@
 **Feature ID:** `2.5`  
 **Est. PR Size:** M  
 **Priority:** P0  
-**Status:** Draft v1.0  
+**Status:** Ready v1.1  
 **Dependencies:** `1.4`, `2.3`, `2.4`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
@@ -14,7 +14,7 @@
 * **Goal:** Sync Navidrome playback scrobbles (`/rest/scrobble`) and user Favorites (`/rest/star`, `/rest/unstar`) optimistically with Room-backed offline retry queues and Settings controls.
 * **In Scope:**
   * Navidrome Scrobbling (`/rest/scrobble?id=<id>&submission=false|true&time=<epochMs>`): Settings toggle (enabled by default), submits "now playing" and completed scrobble when online, or persists `PendingScrobble` in Room (showing pending count in Settings) and flushes chronologically on reconnect.
-  * Favorites (`FavoritesRepository`): optimistic Room `isStarred` toggle on Tracks and Albums + `/rest/star` or `/rest/unstar` when online, or coalesced `PendingStarMutation` offline queue flushed on reconnect and merged before `getStarred2` during catalog sync (`1.4`).
+  * Favorites (`FavoritesRepository`): optimistic Room `isStarred` toggle on Tracks and Albums + `/rest/star` or `/rest/unstar` when online, or coalesced `PendingStarMutation` offline queue flushed on reconnect and merged via `PreSyncFavoritesHook` (`1.4`) before `getStarred2` during catalog sync.
   * Wiring the **Heart/Favorite toggle** (`>= 48.dp x 48.dp`, `"Add to favorites"` / `"Remove from favorites"` `contentDescription`) across **Mini-Player**, **Now Playing**, **Album/Artist/Playlist Detail**, and **Home Favorites** carousel.
 * **Out of Scope:**
   * Local telemetry tracking (`2.4`) and client-local playlists (`4.1`).
@@ -28,22 +28,49 @@
 ## 3. Domain Rules & Business Logic
 
 * **BR-2.5-01 (Single Scrobble Per Play Session):** Consistent with `BR-2.4-02`, a single continuous track play session must enqueue at most one `PendingScrobble` submission.
-* **BR-2.5-02 (Coalesced Offline Star Queue):** If a user stars and unstars the same item multiple times while offline, `PendingStarMutation` must overwrite the pending operation per `(itemType, itemId)` rather than piling up redundant operations, and catalog sync (`1.4`) must apply/flush pending local mutations before overwriting `isStarred` from server `getStarred2`.
+* **BR-2.5-02 (Coalesced Offline Star Queue):** If a user stars and unstars the same item multiple times while offline, `PendingStarMutation` must overwrite the pending operation per `(itemType, itemId)` rather than piling up redundant operations, and catalog sync (`1.4` via `PreSyncFavoritesHook`) must apply/flush pending local mutations before overwriting `isStarred` from server `getStarred2`.
 
 ## 4. Data Contracts & Interfaces
 
 ```kotlin
+package com.navifield.domain.model
+
+import kotlinx.datetime.Instant
+
+enum class StarItemType { TRACK, ALBUM }
+
+data class PendingScrobble(
+    val id: Long,
+    val trackId: String,
+    val playedAt: Instant
+)
+
+data class PendingStarMutation(
+    val itemType: StarItemType,
+    val itemId: String,
+    val desiredStarred: Boolean,
+    val updatedAt: Instant
+)
+```
+
+```kotlin
+package com.navifield.domain.repository
+
 interface ScrobbleRepository {
     fun observePendingScrobbleCount(): Flow<Int>
+    fun observeScrobblingEnabled(): Flow<Boolean>
+    suspend fun setScrobblingEnabled(enabled: Boolean)
     suspend fun submitNowPlaying(trackId: String)
     suspend fun submitCompletedScrobble(trackId: String, timestamp: Instant)
-    suspend fun flushPendingScrobbles(): Result<Int>
+    suspend fun flushPendingScrobbles(): AppResult<Int>
 }
 
 interface FavoritesRepository {
-    suspend fun toggleTrackFavorite(trackId: String): Result<Boolean>
-    suspend fun toggleAlbumFavorite(albumId: String): Result<Boolean>
-    suspend fun flushPendingFavorites(): Result<Int>
+    fun observeFavoriteTracks(limit: Int = 20): Flow<List<Track>>
+    fun observeFavoriteAlbums(limit: Int = 20): Flow<List<Album>>
+    suspend fun toggleTrackFavorite(trackId: String): AppResult<Boolean>
+    suspend fun toggleAlbumFavorite(albumId: String): AppResult<Boolean>
+    suspend fun flushPendingFavorites(): AppResult<Int>
 }
 ```
 
@@ -53,7 +80,7 @@ interface FavoritesRepository {
 
 | Scenario | Trigger Condition | Expected Behavior |
 | :--- | :--- | :--- |
-| **Offline Star + Immediate Sync** | User stars Track A offline, then reconnects and triggers catalog sync. | Pending `STAR` mutation flushes before or merges over server `getStarred2` state so Track A does not flicker back to unstarred. |
+| **Offline Star + Immediate Sync** | User stars Track A offline, then reconnects and triggers catalog sync. | `PreSyncFavoritesHook` flushes pending `STAR` mutation (or merges over server `getStarred2` state if flush fails) so Track A does not flicker back to unstarred. |
 | **Scrobbling Disabled in Settings** | User turns off Navidrome scrobbling toggle. | Local telemetry (`2.4`) continues recording normally, while `/rest/scrobble` calls and `PendingScrobble` queueing are skipped. |
 | **Rapid Double-Tap on Heart Button** | User taps Heart twice quickly offline. | `PendingStarMutation` coalesces to the final state without duplicate API calls on reconnect. |
 

@@ -5,7 +5,7 @@
 **Feature ID:** `3.3`  
 **Est. PR Size:** S/M  
 **Priority:** P1  
-**Status:** Draft v1.0  
+**Status:** Ready v1.1  
 **Dependencies:** `1.4`, `3.1`, `3.2`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
@@ -13,19 +13,19 @@
 
 * **Goal:** Keep permanently downloaded audio files accurate when Navidrome tracks are re-tagged or replaced on the server, and provide a Settings Storage & Cache management UI for inspecting and reclaiming disk usage.
 * **In Scope:**
-  * Stale-file detection hooked into catalog sync (`1.4`): compares synced server metadata (`sizeBytes`, `durationSec`, `bitRateKbps`, `suffix`, `createdAt`, and optional `ETag`/`Last-Modified`) against verified permanent `LocalMediaRegistry` records; marks changed records `isStale = true` (`DownloadUiStatus.STALE_UPDATING`) and enqueues background replacement via `OfflineDownloadManager` (`3.2`).
+  * Stale-file detection hooked into catalog sync (`1.4` via `PostSyncDownloadReconciler`): compares synced server metadata (`sizeBytes`, `durationSec`, `bitRateKbps`, `suffix`, `createdAt`, and optional `eTag`/`lastModified`) against verified permanent `LocalMediaRecord` snapshot fields (`3.1`); marks changed records `isStale = true` (`DownloadUiStatus.STALE_UPDATING`) and enqueues background replacement via `OfflineDownloadManager` (`3.2`).
   * Zero-downtime atomic replacement: keeps the previous verified file in `files/offline_verified/` playable until the new staged `.part` file passes verification.
   * Settings **Storage & Cache** panel displaying exact byte usage (`StorageUsageSummary`) for:
     * Permanent Offline Downloads (`files/offline_verified/`, count + bytes)
     * Lookahead Cache (`cache/lookahead_verified/`)
     * Cover Art Cache (`cache/cover_art/`)
-  * Bulk cleanup actions: **"Remove All Offline Downloads"** (with confirmation dialog) and **"Clear Cover Art Cache"** (plus slot for **"Clear Lookahead Cache"** wired in `3.4`).
+  * Bulk cleanup actions: **"Remove All Offline Downloads"** (with confirmation dialog), **"Clear Cover Art Cache"**, and **"Clear Lookahead Cache"** slot via `LookaheadCacheCleaner` (no-op default in `3.3`, bound in `3.4`).
 * **Out of Scope:**
   * Core `WorkManager` download queue (`3.2`) and lookahead cache window coordinator (`3.4`).
 
 ## 2. User Flows & Functional Requirements
 
-* **FR-3.3-01 (Stale File Detection During Sync):** Whenever catalog sync (`1.4`) detects updated metadata (`sizeBytes`, `durationSec`, `bitRateKbps`, `suffix`, `createdAt`, or `ETag`/`Last-Modified`) for an already-downloaded track, the registry flags `isStale = true` and queues a background replacement download when network conditions permit.
+* **FR-3.3-01 (Stale File Detection During Sync):** Whenever catalog sync (`1.4`) detects updated metadata (`sizeBytes`, `durationSec`, `bitRateKbps`, `suffix`, `createdAt`, or `eTag`/`lastModified`) for an already-downloaded track, the registry flags `isStale = true` and queues a background replacement download when network conditions permit.
 * **FR-3.3-02 (Zero-Downtime Stale Replacement):** While a stale track is queued or downloading (`STALE_UPDATING`), the existing verified file remains playable offline; if replacement verification fails, `.part` is discarded and the existing verified file stays intact.
 * **FR-3.3-03 (Settings Storage Breakdown & Cleanup):** Users can open Settings **Storage & Cache** to view live byte usage for Permanent Offline, Lookahead Cache, and Cover Art Cache, remove all offline downloads (clearing `DownloadPin`s and `files/offline_verified/`), or clear the Cover Art Cache.
 
@@ -37,12 +37,22 @@
 ## 4. Data Contracts & Interfaces
 
 ```kotlin
+package com.navifield.domain.model
+
 data class StorageUsageSummary(
     val permanentOfflineBytes: Long,
     val permanentTrackCount: Int,
     val lookaheadCacheBytes: Long,
     val coverArtCacheBytes: Long
 )
+```
+
+```kotlin
+package com.navifield.domain.storage
+
+interface LookaheadCacheCleaner {
+    suspend fun clearLookaheadCache()
+}
 
 interface StorageManagementRepository {
     fun observeStorageUsage(): Flow<StorageUsageSummary>

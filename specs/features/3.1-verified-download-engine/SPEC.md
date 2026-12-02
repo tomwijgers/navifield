@@ -5,7 +5,7 @@
 **Feature ID:** `3.1`  
 **Est. PR Size:** M/L  
 **Priority:** P1  
-**Status:** Draft v1.0  
+**Status:** Ready v1.1  
 **Dependencies:** `1.3`, `1.4`, `2.1`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
@@ -16,13 +16,13 @@
   * Isolated app-private storage layout with **same-mount staging subdirectories**:
     * Permanent downloads: `files/offline_verified/` (staging in `files/offline_verified/.staging/<trackId>.part`)
     * Temporary lookahead cache: `cache/lookahead_verified/` (staging in `cache/lookahead_verified/.staging/<trackId>.part`)
-  * Offline quality configuration in Settings: **Original (Lossless/Raw)** (`/rest/download` or `/rest/stream?format=raw`) vs **Transcoded** (`/rest/stream?format=<codec>&maxBitRate=<kbps>`).
-  * Pre-promotion verification engine (`DownloadVerifier`):
+  * Offline quality configuration in `PlaybackSettingsRepository` (`2.1`) & Settings: **Original (Lossless/Raw)** (`/rest/download` or `/rest/stream?format=raw`) vs **Transcoded** (`/rest/stream?format=<codec>&maxBitRate=<kbps>`).
+  * Pre-promotion verification engine (`DownloadVerifier` using `DownloadVerificationMode` from `CONSTITUTION.md` §5):
     * Raw verification (`DownloadVerificationMode.ExactByteSize`)
     * Transcoded verification (`DownloadVerificationMode.TranscodedStream`) using Media3 `MetadataRetriever` (extractor-based) as primary container/duration inspector and platform `MediaMetadataRetriever` only as fallback.
-  * Disk-space reserve checks before initiating any download.
-  * Room registry (`LocalMediaRegistry`) tracking verified file path, storage tier (`PERMANENT` vs `LOOKAHEAD`), verification mode, verified byte size, quality label, and optional server `ETag` / `Last-Modified`.
-  * `PlaybackSourceResolver` implementing strict offline-first audio source resolution (`FR-3.1-04`) integrated into `NavifieldPlaybackService` (`2.1`).
+  * Disk-space reserve checks via `DiskSpaceProvider` before initiating any download.
+  * Room registry (`LocalMediaRegistry`) tracking verified file path, storage tier (`StorageTier` from `2.1`), verification mode, verified byte size, quality label, synced server metadata snapshot (`sizeBytes`, `durationSec`, `bitRateKbps`, `suffix`, `createdAt`), optional server `ETag` / `Last-Modified`, and `isStale` flag.
+  * `OfflineFirstPlaybackSourceResolver` implementing `PlaybackSourceResolver` (`2.1`) with strict offline-first audio source resolution (`FR-3.1-04`), replacing `RemoteOnlyPlaybackSourceResolver` inside `NavifieldPlaybackService` (`2.1`).
   * Offline playback handling when a user attempts to play an uncached track while offline (clear inline notice + skip to next locally verified track or pause cleanly).
 * **Out of Scope:**
   * Explicit user download queue UI / WorkManager scheduling (`3.2`), stale-file replacement & Settings storage UI (`3.3`), and automatic 5-track lookahead window orchestration (`3.4`).
@@ -36,7 +36,7 @@
   1. Verified Permanent Offline Download (`files/offline_verified/`)
   2. Verified Temporary Lookahead Cache (`cache/lookahead_verified/`)
   3. Live Navidrome Stream (if online)
-* **FR-3.1-05 (Offline Uncached Track Handling):** When offline and a track has neither a verified permanent file nor a verified lookahead file, the UI surfaces an inline "Unavailable offline" message and playback automatically advances to the next locally verified track in the queue (or pauses cleanly if none exist).
+* **FR-3.1-05 (Offline Uncached Track Handling):** When offline and a track has neither a verified permanent file nor a verified lookahead file, `PlaybackController` emits `PlaybackEvent.OfflineTrackUnavailable(trackId)`, the UI surfaces an inline "Unavailable offline" message, and playback automatically advances to the next locally verified track in the queue (or pauses cleanly if none exist).
 
 ## 3. Domain Rules & Business Logic
 
@@ -49,24 +49,59 @@
   2. `actualBytes > 0`,
   3. The file parses as a valid audio container/stream header via Media3 `MetadataRetriever` (fallback `MediaMetadataRetriever`), and
   4. Decoded audio duration is within **±2 seconds** of `track.durationSec` recorded in Room (for tracks with `durationSec > 0`).
-* **BR-3.1-03 (Disk-Space Reserve Guardrail):** Before starting a download, check usable app storage:
+* **BR-3.1-03 (Disk-Space Reserve Guardrail):** Before starting a download, check usable app storage via `DiskSpaceProvider`:
   * Permanent download requires `freeBytes >= 100 MB + expectedSizeBytes` (or `100 MB + estimatedTranscodeBytes`); otherwise abort with `DomainError.InsufficientStorage`.
   * Lookahead cache requires `freeBytes >= 250 MB`; otherwise skip silently.
 * **BR-3.1-04 (Startup Orphan Staging Sweep):** On app initialization, any leftover `.part` files in `.staging/` directories not belonging to an active download task are deleted automatically.
 
 ## 4. Data Contracts & Interfaces
 
-```kotlin
-enum class StorageTier { PERMANENT, LOOKAHEAD }
+Uses `StorageTier`, `ResolvedMediaSource`, and `PlaybackSourceResolver` defined in `2.1`, and `DownloadVerificationMode` defined in `CONSTITUTION.md` §5:
 
-sealed interface ResolvedMediaSource {
-    data class LocalFile(val filePath: String, val tier: StorageTier, val qualityLabel: String) : ResolvedMediaSource
-    data class RemoteStream(val url: String, val qualityLabel: String) : ResolvedMediaSource
-    data object UnavailableOffline : ResolvedMediaSource
+```kotlin
+package com.navifield.domain.model
+
+import kotlinx.datetime.Instant
+
+sealed interface DownloadVerificationMode {
+    data class ExactByteSize(val expectedBytes: Long) : DownloadVerificationMode
+    data class TranscodedStream(val expectedDurationSec: Int, val toleranceSec: Int = 2) : DownloadVerificationMode
+}
+
+data class VerifiedAudioMetadata(
+    val byteSize: Long,
+    val durationSec: Int?,
+    val mimeType: String?
+)
+
+data class LocalMediaRecord(
+    val trackId: String,
+    val tier: StorageTier,
+    val filePath: String,
+    val verifiedBytes: Long,
+    val qualityLabel: String,
+    val isRaw: Boolean,
+    val serverSizeBytes: Long,
+    val serverDurationSec: Int,
+    val serverBitRateKbps: Int?,
+    val serverSuffix: String?,
+    val serverCreatedAt: Instant?,
+    val eTag: String? = null,
+    val lastModified: String? = null,
+    val isStale: Boolean = false,
+    val verifiedAt: Instant
+)
+```
+
+```kotlin
+package com.navifield.domain.storage
+
+interface DiskSpaceProvider {
+    suspend fun usableBytes(directoryPath: String): Long
 }
 
 interface DownloadVerifier {
-    suspend fun verify(stagedFilePath: String, mode: DownloadVerificationMode): Result<VerifiedAudioMetadata>
+    suspend fun verify(stagedFilePath: String, mode: DownloadVerificationMode): AppResult<VerifiedAudioMetadata>
 }
 
 interface VerifiedStorageEngine {
@@ -75,12 +110,8 @@ interface VerifiedStorageEngine {
         tier: StorageTier,
         quality: StreamQualityConfig,
         onProgress: (Float) -> Unit = {}
-    ): Result<LocalMediaRecord>
+    ): AppResult<LocalMediaRecord>
     suspend fun deleteFile(trackId: String, tier: StorageTier)
-}
-
-interface PlaybackSourceResolver {
-    suspend fun resolve(track: Track, isOnline: Boolean): ResolvedMediaSource
 }
 ```
 
@@ -96,5 +127,5 @@ interface PlaybackSourceResolver {
 ## 6. Acceptance Criteria
 
 1. **AC-3.1-01 (Maps to FR-3.1-02, FR-3.1-03, BR-3.1-01):** Given `commonTest` unit tests for `DownloadVerificationMode.ExactByteSize`, when given matching bytes vs truncated/extra bytes vs `expectedBytes == 0`, then only exact matches pass and all others fail with `.part` deletion.
-2. **AC-3.1-02 (Maps to FR-3.1-02, FR-3.1-03, BR-3.1-02):** Given `androidUnitTest` / integration tests with valid and truncated/corrupt audio fixtures, when `DownloadVerifier` validates `TranscodedStream`, then valid audio within ±2s promotes atomically and corrupt/out-of-range files are rejected and deleted.
-3. **AC-3.1-03 (Maps to FR-3.1-04, FR-3.1-05):** Given a track existing in both permanent and lookahead storage, when `PlaybackSourceResolver.resolve()` runs, then it selects `PERMANENT` first; when offline with no local file, it returns `UnavailableOffline` and playback skips to the next verified queue item.
+2. **AC-3.1-02 (Maps to FR-3.1-02, FR-3.1-03, BR-3.1-02):** Given `androidUnitTest` integration tests with valid and truncated/corrupt audio fixtures, when `DownloadVerifier` validates `TranscodedStream`, then valid audio within ±2s promotes atomically and corrupt/out-of-range files are rejected and deleted.
+3. **AC-3.1-03 (Maps to FR-3.1-04, FR-3.1-05):** Given a track existing in both permanent and lookahead storage, when `OfflineFirstPlaybackSourceResolver.resolve()` runs, then it selects `PERMANENT` first; when offline with no local file, it returns `UnavailableOffline` and playback emits `OfflineTrackUnavailable` and skips to the next verified queue item.

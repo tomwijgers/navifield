@@ -5,7 +5,7 @@
 **Feature ID:** `2.2`  
 **Est. PR Size:** M  
 **Priority:** P0  
-**Status:** Draft v1.0  
+**Status:** Ready v1.1  
 **Dependencies:** `1.4`, `2.1`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
@@ -13,18 +13,18 @@
 
 * **Goal:** Build the pure-Kotlin queue state engine (`QueueRepository`) supporting reversible shuffle, repeat modes, queue reordering/mutation, and Room-backed queue/position persistence across cold restarts.
 * **In Scope:**
-  * `QueueRepository` & domain queue state machine (`QueueItem`, `QueueItemSource`, `RepeatMode`, `PlaybackQueueState`).
-  * Queue mutation operations: `setQueue`, `playNext` (inserts immediately after `currentIndex`), `addToQueue`, `moveItem`, `removeItem`, `setShuffle` (preserving original linear order and anchoring `currentIndex` on the active track), and `cycleRepeat` (`OFF -> ALL -> ONE`).
-  * Integration syncing queue mutations cleanly with `PlaybackController` (`2.1`).
+  * `QueueRepository` & domain queue state machine (`QueueItem`, `QueueItemSource`, `PlaybackQueueState`, `PersistedQueueSnapshot`, reusing `RepeatMode` from `2.1`).
+  * Queue mutation operations: `setQueue`, `playNext` (inserts immediately after `currentIndex`), `addToQueue`, `appendTracks` (bulk append for `4.2`), `moveItem`, `removeItem`, `skipToIndex`, `setShuffle` (preserving original linear order and anchoring `currentIndex` on the active track), and `cycleRepeat` (`OFF -> ALL -> ONE`).
+  * Integration syncing queue mutations cleanly with `PlaybackController` (`2.1`) and observing `PlaybackEvent.TrackIndexChanged` when ExoPlayer advances naturally.
   * Room entities & DAOs persisting queue entries, `currentIndex`, `shuffleEnabled`, `repeatMode`, and debounced `positionMs` across app restarts, plus cold-start restoration in `Paused` state.
 * **Out of Scope:**
   * Mini-Player, Now Playing, and Queue Bottom Sheet UI (`2.3`), lookahead window caching (`3.4`), and Infinite Play auto-extension (`4.2`).
 
 ## 2. User Flows & Functional Requirements
 
-* **FR-2.2-01 (Queue Initialization & Mutations):** Replacing the queue, inserting via **Play Next**, appending via **Add to Queue**, reordering upcoming items (`index > currentIndex`), and removing items update `PlaybackQueueState` deterministically and synchronize ExoPlayer's playlist without interrupting the currently playing audio.
-* **FR-2.2-02 (Reversible Shuffle & Repeat Modes):** Toggling Shuffle randomizes upcoming items while keeping the active track at `currentIndex` and restores the original linear order when toggled off; Repeat cycles cleanly across `OFF`, `ALL`, and `ONE`.
-* **FR-2.2-03 (Debounced Position & Queue Persistence):** Queue structure, active index, shuffle/repeat settings, and playback position are persisted in Room and restored into `PlaybackController` on cold start in `Paused` state.
+* **FR-2.2-01 (Queue Initialization & Mutations):** Replacing the queue, inserting via **Play Next**, appending via **Add to Queue**, bulk appending, reordering upcoming items (`index > currentIndex`), and removing items update `PlaybackQueueState` deterministically and synchronize ExoPlayer's playlist without interrupting the currently playing audio.
+* **FR-2.2-02 (Reversible Shuffle & Repeat Modes):** Toggling Shuffle randomizes upcoming items while keeping the active track at `currentIndex` and restores the original linear order when toggled off; Repeat cycles cleanly across `OFF`, `ALL`, and `ONE` and propagates to `PlaybackController.setRepeatMode(...)`.
+* **FR-2.2-03 (Debounced Position & Queue Persistence):** Queue structure, active index, shuffle/repeat settings, and playback position are persisted in Room and restored into `PlaybackController` (`autoPlay = false`) on cold start in `Paused` state.
 
 ## 3. Domain Rules & Business Logic
 
@@ -34,8 +34,10 @@
 
 ## 4. Data Contracts & Interfaces
 
+Uses `RepeatMode` from `2.1`:
+
 ```kotlin
-enum class RepeatMode { OFF, ALL, ONE }
+package com.navifield.domain.model
 
 enum class QueueItemSource { MANUAL, AUTO_INFINITE }
 
@@ -52,13 +54,25 @@ data class PlaybackQueueState(
     val repeatMode: RepeatMode
 )
 
+data class PersistedQueueSnapshot(
+    val state: PlaybackQueueState,
+    val positionMs: Long
+)
+```
+
+```kotlin
+package com.navifield.domain.repository
+
 interface QueueRepository {
     fun observeQueue(): Flow<PlaybackQueueState>
     suspend fun setQueue(tracks: List<Track>, startIndex: Int = 0, shuffle: Boolean = false)
     suspend fun playNext(track: Track)
     suspend fun addToQueue(track: Track)
+    suspend fun appendTracks(tracks: List<Track>, source: QueueItemSource = QueueItemSource.MANUAL)
     suspend fun moveItem(fromIndex: Int, toIndex: Int)
     suspend fun removeItem(queueEntryId: String)
+    suspend fun skipToIndex(index: Int)
+    suspend fun onExternalIndexChanged(newIndex: Int)
     suspend fun setShuffle(enabled: Boolean)
     suspend fun cycleRepeat(): RepeatMode
     suspend fun savePosition(positionMs: Long)
@@ -70,8 +84,8 @@ interface QueueRepository {
 
 | Scenario | Trigger Condition | Expected Behavior |
 | :--- | :--- | :--- |
-| **Cold Start After Process Death** | User killed app mid-album and reopens it. | Restores persisted queue, track metadata, and saved timestamp in `Paused` state without auto-playing unprompted. |
-| **Current Track Removed by Sync** | A persisted queue track was deleted on the Navidrome server during sync. | Gracefully drops missing track IDs during queue restoration; advances index or resets cleanly if queue becomes empty. |
+| **Cold Start After Process Death** | User killed app mid-album and reopens it. | Restores persisted queue, track metadata, and saved timestamp into `PlaybackController.syncQueue(..., autoPlay = false)` in `Paused` state without auto-playing unprompted. |
+| **Current Track Removed by Sync** | A persisted queue track was deleted on the Navidrome server during sync. | Gracefully drops missing track IDs during queue restoration; advances/clamps index or resets cleanly if queue becomes empty. |
 | **Removing Active Track vs Upcoming Track** | User removes an upcoming item (`index > currentIndex`). | Upcoming item is removed without interrupting current playback; removing active item advances cleanly to next track or stops if empty. |
 
 ## 6. Acceptance Criteria
