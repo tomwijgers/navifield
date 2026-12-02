@@ -84,14 +84,18 @@ class NavidromeCatalogApi(
         password: String,
         albumId: String,
     ): AppResult<AlbumWithTracks> =
-        executeEndpoint(
+        executeEndpointResult(
             config = config,
             password = password,
             endpoint = "getAlbum",
             extraParams = mapOf("id" to albumId),
         ) { payload ->
-            payload.album?.toAlbumWithTracks()
-                ?: error("Missing album payload for id=$albumId")
+            val album = payload.album
+            if (album == null) {
+                AppResult.Failure(DomainError.ServerError(code = -1, message = "Missing album payload for id=$albumId"))
+            } else {
+                AppResult.Success(album.toAlbumWithTracks())
+            }
         }
 
     suspend fun getGenres(
@@ -123,14 +127,18 @@ class NavidromeCatalogApi(
         password: String,
         playlistId: String,
     ): AppResult<PlaylistWithTracks> =
-        executeEndpoint(
+        executeEndpointResult(
             config = config,
             password = password,
             endpoint = "getPlaylist",
             extraParams = mapOf("id" to playlistId),
         ) { payload ->
-            payload.playlist?.toPlaylistWithTracks()
-                ?: error("Missing playlist payload for id=$playlistId")
+            val playlist = payload.playlist
+            if (playlist == null) {
+                AppResult.Failure(DomainError.ServerError(code = -1, message = "Missing playlist payload for id=$playlistId"))
+            } else {
+                AppResult.Success(playlist.toPlaylistWithTracks())
+            }
         }
 
     suspend fun getStarred2(
@@ -151,6 +159,22 @@ class NavidromeCatalogApi(
         endpoint: String,
         extraParams: Map<String, String> = emptyMap(),
         crossinline mapper: (SubsonicCatalogPayload) -> T,
+    ): AppResult<T> =
+        executeEndpointResult(
+            config = config,
+            password = password,
+            endpoint = endpoint,
+            extraParams = extraParams,
+        ) { payload ->
+            AppResult.Success(mapper(payload))
+        }
+
+    private suspend inline fun <T> executeEndpointResult(
+        config: ServerConfig,
+        password: String,
+        endpoint: String,
+        extraParams: Map<String, String> = emptyMap(),
+        crossinline mapper: (SubsonicCatalogPayload) -> AppResult<T>,
     ): AppResult<T> {
         val baseUrl = config.baseUrl.trimEnd('/')
         val signedParams = authSigner.signParams(username = config.username, password = password)
@@ -179,7 +203,7 @@ class NavidromeCatalogApi(
             if (payload.status != "ok") {
                 return AppResult.Failure(SubsonicErrorMapper.mapSubsonicError(payload.error))
             }
-            AppResult.Success(mapper(payload))
+            mapper(payload)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (throwable: Throwable) {

@@ -318,6 +318,9 @@ class DefaultCatalogSyncRepositoryTest {
             assertTrue(localStore.tracks.containsKey("tr-1"))
             assertTrue(localStore.albums.containsKey("al-prior"))
             assertTrue(localStore.tracks.containsKey("tr-prior"))
+
+            repo.clearLocalData()
+            assertEquals(SyncStatus.Idle, repo.observeSyncStatus().first())
         }
 
     private fun createRepo(

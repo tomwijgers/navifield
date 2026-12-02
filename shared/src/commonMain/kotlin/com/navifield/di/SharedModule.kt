@@ -35,6 +35,7 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 val PREFERENCES_DATASTORE_QUALIFIER = named("app_preferences_datastore")
@@ -64,7 +65,7 @@ val sharedCoreModule: Module =
                 catalogDao = get(),
             )
         }
-        single<CatalogSyncRepository> {
+        single {
             DefaultCatalogSyncRepository(
                 catalogApi = get(),
                 localStore = get(),
@@ -74,7 +75,7 @@ val sharedCoreModule: Module =
                 preSyncFavoritesHook = get(),
                 postSyncDownloadReconciler = get(),
             )
-        }
+        } binds arrayOf(CatalogSyncRepository::class, DisconnectCleaner::class)
         single<PostAuthSyncTrigger> {
             CatalogPostAuthSyncTrigger(
                 catalogSyncRepository = get(),

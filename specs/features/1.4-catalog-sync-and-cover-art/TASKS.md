@@ -63,8 +63,8 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-1.4-01` through `T-1.4-04` completed with one commit per task.
-- [ ] Verified `@Upsert` used across all catalog DAOs (zero `OnConflictStrategy.REPLACE`).
-- [ ] Verified Coil `memoryCacheKey` and `diskCacheKey` use `cover_${coverArtId}_${sizeBucket.px}` exclusively.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-1.4-01` through `T-1.4-04` completed with one commit per task.
+- [x] Verified `@Upsert` used across all catalog DAOs (zero `OnConflictStrategy.REPLACE`).
+- [x] Verified Coil `memoryCacheKey` and `diskCacheKey` use `cover_${coverArtId}_${sizeBucket.px}` exclusively.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

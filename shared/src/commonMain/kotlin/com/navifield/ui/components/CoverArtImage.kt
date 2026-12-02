@@ -54,12 +54,21 @@ fun CoverArtImage(
             .data(CoverArtRequest(coverArtId = coverArtId, sizeBucket = sizeBucket))
             .build()
 
-    AsyncImage(
-        model = request,
-        contentDescription = contentDescription,
-        contentScale = ContentScale.Crop,
+    Box(
         modifier = clippedModifier,
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        CoverArtPlaceholder(
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(),
+        )
+        AsyncImage(
+            model = request,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
 }
 
 @Composable

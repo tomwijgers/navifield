@@ -14,6 +14,7 @@ import com.navifield.domain.model.SyncSummary
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
+import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.SecretStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -39,11 +40,15 @@ class DefaultCatalogSyncRepository(
     private val postSyncDownloadReconciler: PostSyncDownloadReconciler = NoOpPostSyncDownloadReconciler(),
     private val nowProvider: () -> Instant = { Clock.System.now() },
     private val albumPageSize: Int = NavidromeCatalogApi.DEFAULT_ALBUM_PAGE_SIZE,
-) : CatalogSyncRepository {
+) : CatalogSyncRepository, DisconnectCleaner {
     private val syncMutex = Mutex()
     private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
 
     override fun observeSyncStatus(): Flow<SyncStatus> = _syncStatus.asStateFlow()
+
+    override suspend fun clearLocalData() {
+        _syncStatus.value = SyncStatus.Idle
+    }
 
     override suspend fun syncCatalog(forceFull: Boolean): AppResult<SyncSummary> =
         syncMutex.withLock {
