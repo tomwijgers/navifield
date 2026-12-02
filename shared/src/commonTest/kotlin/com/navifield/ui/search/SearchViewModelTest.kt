@@ -25,6 +25,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -60,27 +61,31 @@ class SearchViewModelTest {
                 val initial = awaitItem()
                 assertEquals(listOf("Ambient", "Electronic"), initial.genres)
 
-                // Rapid typing under 150ms should NOT fire intermediate searches
+                // Rapid typing under 150ms sets isSearching = true without firing intermediate searches
                 viewModel.onQueryChanged("b")
                 assertEquals("b", viewModel.uiState.value.query)
+                assertTrue(viewModel.uiState.value.isSearching)
                 advanceTimeBy(100)
                 testScheduler.runCurrent()
 
                 viewModel.onQueryChanged("boa")
                 assertEquals("boa", viewModel.uiState.value.query)
+                assertTrue(viewModel.uiState.value.isSearching)
                 advanceTimeBy(100)
                 testScheduler.runCurrent()
 
                 viewModel.onQueryChanged("boards")
                 assertEquals("boards", viewModel.uiState.value.query)
+                assertTrue(viewModel.uiState.value.isSearching)
                 advanceTimeBy(149)
                 testScheduler.runCurrent()
                 assertFalseOrEmptyNonBlankQueries(queryRepo.searchCalls)
 
-                // Crossing 150ms triggers single debounced search for "boards"
+                // Crossing 150ms triggers single debounced search for "boards" and clears isSearching
                 advanceTimeBy(2)
                 advanceUntilIdle()
                 assertEquals(listOf("boards" to null), queryRepo.searchCalls.filter { it.first.isNotEmpty() || it.second != null })
+                assertFalse(viewModel.uiState.value.isSearching)
 
                 // Genre chip selects and toggles off cleanly
                 viewModel.onGenreSelected("Electronic")
@@ -92,11 +97,20 @@ class SearchViewModelTest {
                 advanceUntilIdle()
                 assertNull(viewModel.uiState.value.selectedGenre)
 
+                // Clear filters immediately resets query & genre without firing stale ("boards", null) or ("boards", "Ambient")
+                queryRepo.searchCalls.clear()
+                viewModel.onClearFilters()
+                assertFalse(viewModel.uiState.value.isSearching)
                 viewModel.onGenreSelected("Ambient")
+                advanceUntilIdle()
+                assertTrue(queryRepo.searchCalls.none { it.first == "boards" })
+                assertTrue(queryRepo.searchCalls.contains("" to "Ambient"))
+
                 viewModel.onClearFilters()
                 advanceUntilIdle()
                 assertEquals("", viewModel.uiState.value.query)
                 assertNull(viewModel.uiState.value.selectedGenre)
+                assertFalse(viewModel.uiState.value.isSearching)
 
                 cancelAndIgnoreRemainingEvents()
             }

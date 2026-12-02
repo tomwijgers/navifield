@@ -174,6 +174,7 @@ fun NavifieldRoot(
                 onOpenAlbum = onOpenAlbum,
                 onOpenArtist = onOpenArtist,
                 onOpenPlaylist = onOpenPlaylist,
+                onSyncNow = libraryViewModel::onSyncNow,
             )
         },
         settingsContent = { onNavigateBack, onEditServer, onDisconnected ->

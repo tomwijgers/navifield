@@ -25,8 +25,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import com.navifield.domain.model.SyncStatus
 import com.navifield.ui.components.AlbumCard
 import com.navifield.ui.components.EmptyState
+import com.navifield.ui.components.ErrorState
 import com.navifield.ui.components.LoadingState
 import com.navifield.ui.components.PlaylistCard
 import com.navifield.ui.theme.NavifieldTheme
@@ -98,6 +101,9 @@ fun HomeScreenContent(
                         text = "Listen Now",
                         style = typography.displayHeader,
                         color = colors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(spacing.spaceXS),
@@ -137,6 +143,13 @@ fun HomeScreenContent(
 
                 when {
                     state.isLoading -> LoadingState()
+                    state.isEmpty && state.isSyncing ->
+                        LoadingState(message = "Syncing your library...")
+                    state.isEmpty && state.syncStatus is SyncStatus.Error ->
+                        ErrorState(
+                            error = state.syncStatus.error,
+                            onRetry = onSyncNow,
+                        )
                     state.isEmpty ->
                         EmptyState(
                             title = "Your library is empty",

@@ -10,7 +10,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.navifield.domain.model.Album
+import com.navifield.domain.model.DomainError
 import com.navifield.domain.model.ServerPlaylist
+import com.navifield.domain.model.SyncStatus
 import com.navifield.domain.model.ThemeMode
 import com.navifield.ui.theme.NavifieldTheme
 import org.junit.Assert.assertEquals
@@ -94,5 +96,59 @@ class HomeScreenUiTest {
             .performClick()
 
         assertEquals(1, syncClicks)
+    }
+
+    @Test
+    fun homeShowsSyncProgressAndErrorRetryWhenCatalogIsEmpty() {
+        var retryClicks = 0
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                HomeScreenContent(
+                    state =
+                        HomeUiState(
+                            isLoading = false,
+                            isSyncing = true,
+                            syncStatus = SyncStatus.Syncing(completedAlbums = 2, totalAlbums = 10),
+                        ),
+                    onSyncNow = {},
+                    onOpenSettings = {},
+                    onOpenAlbum = {},
+                    onOpenPlaylist = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Syncing your library...").assertIsDisplayed()
+        composeRule.onNodeWithText("Your library is empty").assertDoesNotExist()
+        assertEquals(0, retryClicks)
+    }
+
+    @Test
+    fun homeShowsErrorStateWhenEmptyAndSyncFailed() {
+        var retryClicks = 0
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                HomeScreenContent(
+                    state =
+                        HomeUiState(
+                            isLoading = false,
+                            isSyncing = false,
+                            syncStatus = SyncStatus.Error(DomainError.NetworkUnavailable),
+                        ),
+                    onSyncNow = { retryClicks++ },
+                    onOpenSettings = {},
+                    onOpenAlbum = {},
+                    onOpenPlaylist = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Retry")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertEquals(1, retryClicks)
     }
 }

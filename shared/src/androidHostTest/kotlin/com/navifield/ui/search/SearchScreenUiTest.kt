@@ -3,11 +3,12 @@ package com.navifield.ui.search
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import com.navifield.domain.model.Album
@@ -84,10 +85,14 @@ class SearchScreenUiTest {
             .performClick()
         assertEquals("Electronic", selectedGenre)
 
-        composeRule.onNodeWithText("Music Is Math").performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Geogaddi").performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("2 albums").performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Late Night Drives").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("Music Is Math"))
+        composeRule.onNodeWithText("Music Is Math").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("Geogaddi"))
+        composeRule.onNodeWithText("Geogaddi").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("2 albums"))
+        composeRule.onNodeWithText("2 albums").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("Late Night Drives"))
+        composeRule.onNodeWithText("Late Night Drives").assertIsDisplayed().performClick()
 
         assertEquals("al-1", openedAlbumId)
         assertEquals("ar-1", openedArtistId)
@@ -125,5 +130,32 @@ class SearchScreenUiTest {
             .performClick()
 
         assertEquals(1, clearClicks)
+    }
+
+    @Test
+    fun searchDoesNotFlashNoResultsWhileDebouncingOrNavigateOnBlankAlbumId() {
+        var openedAlbumId: String? = null
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                SearchScreenContent(
+                    state =
+                        SearchUiState(
+                            query = "b",
+                            isSearching = true,
+                            result = CatalogSearchResult(),
+                        ),
+                    onQueryChanged = {},
+                    onGenreSelected = {},
+                    onClearFilters = {},
+                    onOpenAlbum = { openedAlbumId = it },
+                    onOpenArtist = {},
+                    onOpenPlaylist = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("No results").assertDoesNotExist()
+        assertEquals(null, openedAlbumId)
     }
 }

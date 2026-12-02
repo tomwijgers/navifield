@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -22,6 +23,7 @@ data class SearchUiState(
     val selectedGenre: String? = null,
     val genres: List<String> = emptyList(),
     val result: CatalogSearchResult = CatalogSearchResult(),
+    val isSearching: Boolean = false,
 ) {
     val hasActiveFilter: Boolean
         get() = query.isNotBlank() || selectedGenre != null
@@ -51,28 +53,45 @@ class SearchViewModel(
         viewModelScope.launch(dispatchers.io) {
             val debouncedQueryFlow =
                 rawQueryFlow
-                    .debounce(SEARCH_DEBOUNCE_MS)
+                    .debounce { if (it.isBlank()) 0L else SEARCH_DEBOUNCE_MS }
                     .distinctUntilChanged()
 
             combine(debouncedQueryFlow, selectedGenreFlow) { debouncedQuery, genre ->
                 debouncedQuery to genre
             }.flatMapLatest { (debouncedQuery, genre) ->
                 catalogQueryRepository.searchCatalog(query = debouncedQuery, genre = genre)
-            }.collect { searchResult ->
-                _uiState.update { it.copy(result = searchResult) }
+                    .map { searchResult -> Triple(debouncedQuery, genre, searchResult) }
+            }.collect { (queryForResult, genreForResult, searchResult) ->
+                if (queryForResult == rawQueryFlow.value && genreForResult == selectedGenreFlow.value) {
+                    _uiState.update { it.copy(result = searchResult, isSearching = false) }
+                }
             }
         }
     }
 
     fun onQueryChanged(query: String) {
         rawQueryFlow.value = query
-        _uiState.update { it.copy(query = query) }
+        _uiState.update { state ->
+            val hasFilter = query.isNotBlank() || state.selectedGenre != null
+            state.copy(
+                query = query,
+                isSearching = hasFilter,
+                result = if (hasFilter) state.result else CatalogSearchResult(),
+            )
+        }
     }
 
     fun onGenreSelected(genre: String) {
         val nextGenre = if (selectedGenreFlow.value == genre) null else genre
         selectedGenreFlow.value = nextGenre
-        _uiState.update { it.copy(selectedGenre = nextGenre) }
+        _uiState.update { state ->
+            val hasFilter = state.query.isNotBlank() || nextGenre != null
+            state.copy(
+                selectedGenre = nextGenre,
+                isSearching = hasFilter,
+                result = if (hasFilter) state.result else CatalogSearchResult(),
+            )
+        }
     }
 
     fun onClearFilters() {
@@ -82,6 +101,7 @@ class SearchViewModel(
             it.copy(
                 query = "",
                 selectedGenre = null,
+                isSearching = false,
                 result = CatalogSearchResult(),
             )
         }

@@ -47,7 +47,7 @@
   * **Acceptance Criteria Covered:** `FR-1.7-04`, `BR-1.7-04`, `AC-1.7-04`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`
 
-- [ ] **T-1.7-05: Eliminate Search debounce flash, surface Home/Library sync states, and harden Onboarding/Settings accessibility**
+- [x] **T-1.7-05: Eliminate Search debounce flash, surface Home/Library sync states, and harden Onboarding/Settings accessibility**
   * **Commit unit:** Single commit after `T-1.7-04`.
   * **Tests First:**
     * Update `SearchViewModelTest.kt`, `SearchScreenUiTest.kt`, `HomeScreenUiTest.kt`, and `SettingsScreenUiTest.kt`.

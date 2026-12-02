@@ -7,6 +7,8 @@ import com.navifield.domain.model.LibraryFilter
 import com.navifield.domain.model.LibraryItems
 import com.navifield.domain.model.LibrarySort
 import com.navifield.domain.repository.CatalogQueryRepository
+import com.navifield.domain.repository.CatalogSyncRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +33,8 @@ data class LibraryUiState(
 class LibraryViewModel(
     private val catalogQueryRepository: CatalogQueryRepository,
     private val dispatchers: AppDispatchers,
+    private val catalogSyncRepository: CatalogSyncRepository? = null,
+    private val syncScope: CoroutineScope? = null,
 ) : ViewModel() {
     private val filterFlow = MutableStateFlow(LibraryFilter.PLAYLISTS)
     private val sortFlow = MutableStateFlow(LibrarySort.RECENTS)
@@ -69,5 +73,13 @@ class LibraryViewModel(
     fun onOfflineOnlyToggled(enabled: Boolean) {
         offlineOnlyFlow.value = enabled
         _uiState.update { it.copy(offlineOnly = enabled) }
+    }
+
+    fun onSyncNow() {
+        val repo = catalogSyncRepository ?: return
+        val scope = syncScope ?: viewModelScope
+        scope.launch(dispatchers.io) {
+            repo.syncCatalog(forceFull = false)
+        }
     }
 }

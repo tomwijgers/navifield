@@ -166,6 +166,8 @@ val sharedCoreModule: Module =
             LibraryViewModel(
                 catalogQueryRepository = get(),
                 dispatchers = get(),
+                catalogSyncRepository = get(),
+                syncScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
             )
         }
         viewModel { (albumId: String) ->
