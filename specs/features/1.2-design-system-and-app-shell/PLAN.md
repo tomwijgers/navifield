@@ -4,7 +4,7 @@
 **Milestone:** 1 — Foundation, Auth & Offline Catalog  
 **Feature ID:** `1.2`  
 **Dependencies:** `1.1`  
-**Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.2), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
+**Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.3), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
 
 ---
 
@@ -29,12 +29,14 @@ shared/src/
 │   │   ├── StateViews.kt             # LoadingState, EmptyState, ErrorState (48.dp+ Retry)
 │   │   └── NavifieldScaffoldChrome.kt # Top bar + bottom nav (Home, Search, Library) + Mini-Player slot
 │   ├── navigation/
-│   │   └── AppRoute.kt               # Sealed route hierarchy (Onboarding, Home, Search, Library, Settings, Details)
-│   └── NavifieldApp.kt               # Root app shell composable managing back stack & theme resolution
+│   │   ├── AppRoute.kt               # @Serializable type-safe route hierarchy + route metadata helpers
+│   │   └── NavifieldNavHost.kt       # navigation-compose NavHost + 3-tab/detail/onboarding/settings wiring
+│   └── NavifieldApp.kt               # Root app shell composable managing NavHostController & theme resolution
 ├── commonTest/kotlin/com/navifield/ui/
 │   ├── theme/NavifieldThemeTokensTest.kt
-│   └── components/DomainErrorMapperTest.kt
-└── androidUnitTest/kotlin/com/navifield/ui/
+│   ├── components/DomainErrorMapperTest.kt
+│   └── navigation/AppRouteConfigTest.kt
+└── androidHostTest/kotlin/com/navifield/ui/
     ├── components/VerificationBadgeUiTest.kt
     ├── components/StateViewsAccessibilityTest.kt
     └── NavifieldAppShellUiTest.kt
@@ -74,12 +76,13 @@ androidApp/src/main/kotlin/com/navifield/app/
 
 ## 3. Navigation & Shell Slot Architecture
 
-* `AppRoute` sealed hierarchy (`Onboarding`, `Home`, `Search`, `Library`, `Settings`, `AlbumDetail`, `ArtistDetail`, `PlaylistDetail`).
-* Back-stack state inside `NavifieldApp` (or `NavifieldNavigator` state holder tested cleanly in `commonTest` + Compose UI tests):
-  * Initializes at `AppRoute.Onboarding` when `isServerConfigured == false`, or `AppRoute.Home` when `true`.
-  * Updates root destination automatically if `isServerConfigured` flips to `false` (e.g. after Disconnect in `1.3`).
-  * Top-level 3 tabs (`Home`, `Search`, `Library`) preserve per-tab or clean switching without duplicating stack entries.
-  * Bottom navigation bar + reserved Mini-Player overlay slot above the bottom bar render on top-level tabs and detail routes (hidden on `Onboarding` and `Settings`).
+* `AppRoute` `@Serializable` sealed hierarchy (`Onboarding(isEditMode)`, `Home`, `Search`, `Library`, `Settings`, `AlbumDetail`, `ArtistDetail`, `PlaylistDetail`).
+* `navigation-compose` (`NavHost` + `rememberNavController()`):
+  * `startDestination` is `AppRoute.Onboarding(isEditMode = false)` when `isServerConfigured == false`, or `AppRoute.Home` when `true`.
+  * Updates navigation back stack via `LaunchedEffect(isServerConfigured)` if `isServerConfigured` flips to `false` (clearing back stack to `AppRoute.Onboarding(isEditMode = false)` after Disconnect in `1.3`).
+  * Top-level 3 tabs (`Home`, `Search`, `Library`) navigate with `launchSingleTop = true`, `restoreState = true`, and `popUpTo<AppRoute.Home> { saveState = true }` so tab state is preserved without duplicating stack entries.
+  * Navigating from Settings `"Edit Server"` pushes `AppRoute.Onboarding(isEditMode = true)`, passing `onNavigateBack = { navController.popBackStack() }` so the user can cancel editing without disconnecting.
+  * Bottom navigation bar + reserved Mini-Player overlay slot above the bottom bar render on top-level tabs and detail routes (hidden on `Onboarding` and `Settings`, derived via `NavDestination.hasRoute` / `AppRoute` helper).
   * `OfflineBanner` and `SyncProgressBar` sit cleanly below the top chrome without hiding navigation or content.
 
 ---
@@ -87,11 +90,11 @@ androidApp/src/main/kotlin/com/navifield/app/
 ## 4. Accessibility & Testing Strategy
 
 * Every interactive control (`NavigationBarItem`, Retry button, Settings icon button, badge touch wrapper if interactive) uses `minimumInteractiveComponentSize` / `sizeIn(minWidth = 48.dp, minHeight = 48.dp)`.
-* Compose UI tests run in `androidUnitTest` via Robolectric + `compose.uiTestJUnit4` (`createComposeRule()`), verifying:
+* Compose UI tests run in `androidHostTest` via Robolectric + `compose.uiTestJUnit4` (`createComposeRule()`), verifying:
   * All `VerificationBadgeState` variants render distinct icons, Dark/Light colors, and non-empty `contentDescription`s.
   * `ErrorState` and `OfflineBanner` scale cleanly at `fontScale = 2.0f` with `48.dp+` Retry button touch bounds.
-  * `NavifieldApp` routes unconfigured launches to `Onboarding` and switches cleanly across `Home`, `Search`, `Library`, and `Settings`.
+  * `NavifieldApp` routes unconfigured launches to `Onboarding` and switches cleanly across `Home`, `Search`, `Library`, and `Settings` (including `Edit Server` -> `Onboarding(isEditMode = true)` back navigation).
 * Verification Gate:
   ```bash
-  ./gradlew testDebugUnitTest :androidApp:lintDebug :shared:lintDebug :androidApp:assembleDebug
+  ./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug
   ```

@@ -1,6 +1,6 @@
 # Project Constitution: Navifield
 
-**Version:** 1.2  
+**Version:** 1.3  
 **Last Updated:** 2026-12-02
 
 This document defines the immutable architectural rules, technology stack, coding standards, and operational guardrails for **Navifield**. All AI agents and developers must strictly adhere to these rules when generating specifications, plans, tasks, and code.
@@ -16,7 +16,7 @@ This document defines the immutable architectural rules, technology stack, codin
 
 ## 2. Technology Stack & Module Architecture
 
-* **Language & Targets:** Kotlin 2.2+ (K2 compiler), targeting `androidTarget` in a KMP module layout (`commonMain`, `androidMain`, `commonTest`, `androidUnitTest`) so domain, networking, persistence, and Compose UI remain KMP-clean without premature iOS/Web build overhead.
+* **Language & Targets:** Kotlin 2.2+ (K2 compiler) on Gradle 9.1+ / AGP 9.x, targeting Android in a KMP module layout (`commonMain`, `androidMain`, `commonTest`, `androidHostTest`) so domain, networking, persistence, and Compose UI remain KMP-clean without premature iOS/Web build overhead.
 * **Android SDK & Platform Baselines:**
   * `minSdk = 28` (Android 9.0+), `targetSdk = 35`, `compileSdk = 35`.
   * Required Android permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` (Android 14+), and `POST_NOTIFICATIONS` (Android 13+ runtime permission for playback/download notifications).
@@ -24,8 +24,8 @@ This document defines the immutable architectural rules, technology stack, codin
 * **Workspace / Module Structure:** Two-module Gradle KMP architecture (`:shared` + `:androidApp`):
   * **Canonical Package & Android Identifiers:**
     * Root Kotlin package: `com.navifield` (`com.navifield.domain`, `com.navifield.data`, `com.navifield.ui`)
-    * `:shared` Android namespace: `com.navifield.shared` (configured with `com.android.library` + Kotlin Multiplatform `androidTarget()`, AGP 8.x + Kotlin 2.2+)
-    * `:androidApp` Android namespace & `applicationId`: `com.navifield.app`
+    * `:shared` Android namespace: `com.navifield.shared` (configured with `com.android.kotlin.multiplatform.library` + Kotlin Multiplatform `androidLibrary` target, AGP 9.x + Kotlin 2.2+)
+    * `:androidApp` Android namespace & `applicationId`: `com.navifield.app` (configured with `com.android.application` using AGP 9 built-in Kotlin)
   * `:shared` (KMP library module):
     * `commonMain/domain` — Pure Kotlin models, repository/service interfaces (including `SecretStore`), use cases, verification rules, and typed `DomainError` definitions. Zero framework imports.
     * `commonMain/data` — Navidrome (OpenSubsonic) Ktor client, Gemini REST Ktor client, Room KMP database/DAOs, atomic file/cache storage managers, offline retry queues (scrobbles/favorites), and playback telemetry recorders.
@@ -114,8 +114,8 @@ interface SecretStore {
 
 ## 6. Commands & Verification Gates
 
-* **Unit Tests (Common & Android):** `./gradlew testDebugUnitTest` (runs `:shared` and `:androidApp` unit test tasks)
-* **Static Analysis / Lint:** `./gradlew :androidApp:lintDebug :shared:lintDebug` (matches `:shared` `com.android.library` + `androidTarget()` and `:androidApp` lint tasks)
+* **Unit Tests (Common & Android):** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest` (runs `:shared` KMP common/host tests and `:androidApp` unit tests)
+* **Static Analysis / Lint:** `./gradlew :androidApp:lintDebug :shared:lintAndroidMain`
 * **Build Verification:** `./gradlew :androidApp:assembleDebug`
 
 ## 7. Security, Privacy & Agent Workflow Rules

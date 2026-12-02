@@ -4,7 +4,7 @@
 **Milestone:** 1 — Foundation, Auth & Offline Catalog  
 **Feature ID:** `1.5`  
 **Dependencies:** `1.2`, `1.4`  
-**Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.2), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
+**Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.3), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
 
 ---
 
@@ -42,7 +42,7 @@ shared/src/
 │   ├── home/HomeViewModelTest.kt
 │   ├── search/SearchViewModelTest.kt
 │   └── library/LibraryViewModelTest.kt
-└── androidUnitTest/kotlin/com/navifield/
+└── androidHostTest/kotlin/com/navifield/
     ├── data/repository/RoomCatalogQueryRepositoryTest.kt  # Robolectric + in-memory Room
     └── ui/
         ├── home/HomeScreenUiTest.kt
@@ -89,5 +89,5 @@ shared/src/
 ## 4. Verification Gate
 
 ```bash
-./gradlew testDebugUnitTest :androidApp:lintDebug :shared:lintDebug :androidApp:assembleDebug
+./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug
 ```

@@ -4,7 +4,7 @@
 **Milestone:** 1 — Foundation, Auth & Offline Catalog  
 **Feature ID:** `1.6`  
 **Dependencies:** `1.2`, `1.4`, `1.5`  
-**Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.2), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
+**Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.3), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
 
 ---
 
@@ -40,7 +40,7 @@ shared/src/
 ├── commonTest/kotlin/com/navifield/ui/
 │   ├── components/DurationFormatterTest.kt
 │   └── detail/DetailViewModelsTest.kt
-└── androidUnitTest/kotlin/com/navifield/
+└── androidHostTest/kotlin/com/navifield/
     ├── data/repository/RoomCatalogDetailRepositoryTest.kt
     └── ui/
         ├── components/TrackRowUiTest.kt       # 200% font scale + 48.dp touch bounds + offline dimming
@@ -76,5 +76,5 @@ shared/src/
 ## 4. Verification Gate
 
 ```bash
-./gradlew testDebugUnitTest :androidApp:lintDebug :shared:lintDebug :androidApp:assembleDebug
+./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug
 ```

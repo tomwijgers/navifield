@@ -28,8 +28,8 @@
 * **FR-1.3-01 (Server Connection Form & Validation):** The user can enter a Navidrome server URL, username, and password; the UI validates non-empty fields and well-formed `http`/`https` URLs before issuing network calls.
 * **FR-1.3-02 (Test Connection via `/rest/ping`):** Tapping **"Test Connection"** computes a fresh salted auth query, calls `/rest/ping`, measures round-trip `latencyMs`, and displays either inline success feedback (latency in ms + server version / OpenSubsonic identity) or a mapped `DomainError` message (`Unauthorized`, `NetworkUnavailable`, `TlsError`, `InvalidUrl`, or `ServerError`).
 * **FR-1.3-03 (Secure Credential Persistence):** Tapping **"Save & Sync"** validates/saves the password inside `SecretStore` (Android Keystore AES-256-GCM over DataStore) and persists `ServerConfig` in `AppPreferencesRepository`, invokes `PostAuthSyncTrigger.triggerInitialSync()`, and routes to the main 3-tab app shell.
-* **FR-1.3-04 (Settings Foundation & Theme Selection):** Users can open Settings from Home to inspect the active server connection, edit server connection details, or change `ThemeMode` (`Dark` default, `Light`, `System`) with immediate UI update.
-* **FR-1.3-05 (Clean Disconnect):** Tapping **"Disconnect"** opens a confirmation dialog with an optional unchecked checkbox (`"Also clear Gemini API key and all saved secrets"` -> `clearAllSecrets`). On confirm, it clears Navidrome credentials via `SecretStore.clearNavidromePassword()` (or `SecretStore.clearAll()` if checked), clears `ServerConfig` in `AppPreferencesRepository`, runs all registered `DisconnectCleaner`s (clearing `NavifieldDatabase.clearAllTables()` and `files/offline_verified/`, `cache/lookahead_verified/`, `cache/cover_art/`), and returns to `AppRoute.Onboarding`.
+* **FR-1.3-04 (Settings Foundation & Theme Selection):** Users can open Settings from Home to inspect the active server connection, trigger a manual sync via an `onSyncNow` / sync-status slot in Server & Sync (wired in `1.4`), edit server connection details (`AppRoute.Onboarding(isEditMode = true)` with Back returning to Settings without disconnecting), or change `ThemeMode` (`Dark` default, `Light`, `System`) with immediate UI update.
+* **FR-1.3-05 (Clean Disconnect):** Tapping **"Disconnect"** opens a confirmation dialog with an optional unchecked checkbox (`"Also clear Gemini API key and all saved secrets"` -> `clearAllSecrets`). On confirm, it clears Navidrome credentials via `SecretStore.clearNavidromePassword()` (or `SecretStore.clearAll()` if checked), clears `ServerConfig` in `AppPreferencesRepository`, runs all registered `DisconnectCleaner`s (including `AndroidDisconnectCleaner` in `androidMain` clearing `NavifieldDatabase.clearAllTables()` and `files/offline_verified/`, `cache/lookahead_verified/`, `cache/cover_art/`), and returns to `AppRoute.Onboarding(isEditMode = false)`.
 
 ## 3. Domain Rules & Business Logic
 
@@ -58,6 +58,18 @@ data class ConnectionTestResult(
 ```
 
 ```kotlin
+package com.navifield.domain.auth
+
+fun interface SaltGenerator {
+    fun nextSalt(): String
+}
+
+interface SubsonicAuthSigner {
+    fun signParams(username: String, password: String): Map<String, String>
+}
+```
+
+```kotlin
 package com.navifield.domain.repository
 
 interface SecretStore {
@@ -68,14 +80,6 @@ interface SecretStore {
     suspend fun saveGeminiApiKey(apiKey: String)
     suspend fun clearGeminiApiKey()
     suspend fun clearAll()
-}
-
-fun interface SaltGenerator {
-    fun nextSalt(): String
-}
-
-interface SubsonicAuthSigner {
-    fun signParams(username: String, password: String): Map<String, String>
 }
 
 interface AppPreferencesRepository {

@@ -4,7 +4,7 @@
 **Milestone:** 1 — Foundation, Auth & Offline Catalog  
 **Feature ID:** `1.4`  
 **Dependencies:** `1.1`, `1.3`  
-**Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.2), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
+**Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.3), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
 
 ---
 
@@ -21,7 +21,8 @@ shared/src/
 │   │   │   ├── ServerPlaylist.kt         # includes PlaylistOrigin enum
 │   │   │   ├── Genre.kt
 │   │   │   ├── SyncState.kt              # SyncState, SyncSummary, SyncStatus
-│   │   │   └── CoverArtSizeBucket.kt
+│   │   │   ├── CoverArtSizeBucket.kt     # CoverArtSizeBucket, CoverArtRequest
+│   │   │   └── NetworkTransport.kt
 │   │   └── repository/
 │   │       ├── CatalogSyncRepository.kt
 │   │       ├── ConnectivityObserver.kt
@@ -56,10 +57,12 @@ shared/src/
 │   │       ├── DefaultCoverArtUrlBuilder.kt
 │   │       └── CoverArtCacheManager.kt   # cache/cover_art/ (250 MB LRU cap) + DisconnectCleaner
 │   └── ui/components/
-│       └── CoverArtImage.kt              # Coil 3 AsyncImage wrapper setting memoryCacheKey & diskCacheKey
+│       └── CoverArtImage.kt              # Coil 3 AsyncImage passing non-null CoverArtRequest (zero Composable I/O)
 ├── androidMain/kotlin/com/navifield/
 │   ├── data/network/AndroidConnectivityObserver.kt
-│   └── ui/art/CoilImageLoaderFactory.android.kt
+│   └── ui/art/
+│       ├── CoverArtInterceptor.kt        # Coil 3 Interceptor resolving cacheKey & lazy CoverArtUrlBuilder
+│       └── CoilImageLoaderFactory.android.kt
 ├── commonTest/
 │   ├── resources/fixtures/
 │   │   ├── scan_status_idle.json
@@ -75,7 +78,7 @@ shared/src/
 │       ├── data/network/mapper/SubsonicCatalogMappersTest.kt
 │       ├── data/art/DefaultCoverArtUrlBuilderTest.kt
 │       └── data/sync/DefaultCatalogSyncRepositoryTest.kt
-└── androidUnitTest/kotlin/com/navifield/
+└── androidHostTest/kotlin/com/navifield/
     ├── data/local/CatalogDatabaseMigrationAndUpsertTest.kt
     └── ui/art/CoverArtCacheKeyTest.kt
 androidApp/src/main/kotlin/com/navifield/app/
@@ -107,12 +110,14 @@ androidApp/src/main/kotlin/com/navifield/app/
 4. Call `/rest/getScanStatus` (`scanning`, `count`, `lastScan`):
    * **Fast path (`!forceFull && !scanning && syncState != null && lastScan != null && lastScan == syncState.lastScan && count == syncState.scanCount`):** refresh lightweight `getGenres`, `getPlaylists` (+ `getPlaylist`), and `getStarred2` flags; emit `SyncStatus.Success(summary.copy(wasIncremental = true))`.
    * **Diff / Full path:**
+     * Snapshot existing local album `(albumId -> Pair(songCount, createdAt))` map from Room **before** committing incoming album summaries so diffing compares against the pre-sync baseline.
      * Fetch `getArtists`, paginate `getAlbumList2(type="newest", size=500, offset=...)` until empty page, committing album summaries per page.
-     * Compare incoming albums against existing local `(songCount, createdAt)` map: only fetch `/rest/getAlbum?id=...` for new or modified albums (or all albums when `forceFull == true`), updating `SyncStatus.Syncing(completed, total)`.
+     * Compare incoming albums against the snapshotted local `(songCount, createdAt)` map: only fetch `/rest/getAlbum?id=...` for new or modified albums (or all albums when `forceFull == true`), updating `SyncStatus.Syncing(completed, total)`.
      * Fetch `getGenres`, `getPlaylists` + `getPlaylist`, and `getStarred2`, applying `isStarred` flags to artists/albums/tracks.
      * In a transaction, prune artists, albums, tracks, genres, and server playlists no longer present on the server.
      * Persist `SyncState` (`lastScan` updated only when `scanning == false`; otherwise keep previous `lastScan` so the next refresh catches scan completion).
 5. Invoke `PostSyncDownloadReconciler.onTracksUpdated(updatedTrackIds)` (no-op in `1.4`; detects stale permanent downloads in `3.3`).
+6. Wire `CatalogSyncRepository` (`syncCatalog()`, `observeSyncStatus()`) into `SettingsViewModel` / `SettingsScreen` Server & Sync section so manual **"Sync Now"** and sync status satisfy `DESIGN_SYSTEM.md` §4.
 
 ---
 
@@ -121,9 +126,10 @@ androidApp/src/main/kotlin/com/navifield/app/
 * `DefaultCoverArtUrlBuilder`:
   * `cacheKey(coverArtId, sizeBucket)` always returns `"cover_${coverArtId}_${sizeBucket.px}"`.
   * `buildUrl(coverArtId, sizeBucket)` builds `<baseUrl>/rest/getCoverArt?id=<coverArtId>&size=<px>&...signedParams` using `SubsonicAuthSigner`.
-* `CoilImageLoaderFactory`:
-  * Configures Coil 3 `ImageLoader` with `KtorNetworkFetcherFactory(httpClient)`, `DiskCache.Builder()` pointing to `File(context.cacheDir, "cover_art")` with `maxSizeBytes(250L * 1024L * 1024L)` (250 MB LRU cap).
-  * `CoverArtImage` always constructs `ImageRequest.Builder` with `.data(urlOrNull)`, `.memoryCacheKey(cacheKey)`, and `.diskCacheKey(cacheKey)`, and when offline (`urlOrNull == null` or offline), Coil still resolves disk/memory cache hits via the stable `cover_${coverArtId}_${sizeBucket.px}` key.
+* `CoverArtInterceptor` + `CoilImageLoaderFactory`:
+  * Configures Coil 3 `ImageLoader` with `CoverArtInterceptor`, `KtorNetworkFetcherFactory(httpClient)`, `DiskCache.Builder()` pointing to `File(context.cacheDir, "cover_art")` with `maxSizeBytes(250L * 1024L * 1024L)` (250 MB LRU cap).
+  * `CoverArtImage` passes a non-null `CoverArtRequest(coverArtId, sizeBucket)` as `.data(request)` (never calling `suspend buildUrl` inside `@Composable`, and never passing `.data(null)` which short-circuits with `NullRequestData` before cache lookup).
+  * `CoverArtInterceptor` intercepts `CoverArtRequest`, sets `.memoryCacheKey(cacheKey)` and `.diskCacheKey(cacheKey)` on the `ImageRequest`, and resolves `CoverArtUrlBuilder.buildUrl(...)` lazily when online; when offline or unconfigured (`url == null`), it sets a deterministic synthetic data string (`"navifield://offline-cover/${cacheKey}"`) with `networkCachePolicy(CachePolicy.DISABLED)` so Coil still resolves memory/disk cache hits cleanly via `cacheKey`.
 * Registers a `DisconnectCleaner` that clears the Coil memory & disk cache (`cache/cover_art/`) alongside catalog tables.
 
 ---
@@ -131,5 +137,5 @@ androidApp/src/main/kotlin/com/navifield/app/
 ## 5. Verification Gate
 
 ```bash
-./gradlew testDebugUnitTest :androidApp:lintDebug :shared:lintDebug :androidApp:assembleDebug
+./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug
 ```

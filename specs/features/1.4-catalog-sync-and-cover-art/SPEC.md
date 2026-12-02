@@ -16,22 +16,22 @@
   * Subsonic/OpenSubsonic catalog DTOs & Ktor client endpoints (`/rest/getScanStatus`, `/rest/getArtists`, `/rest/getAlbumList2`, `/rest/getAlbum`, `/rest/getGenres`, `/rest/getPlaylists`, `/rest/getPlaylist`, `/rest/getStarred2`, `/rest/getCoverArt`). (`/rest/getArtist` is not required by Milestone 1 sync since `/rest/getArtists` + `/rest/getAlbumList2` + `/rest/getAlbum` provide complete artist/album/track metadata.)
   * Room KMP entities & DAOs for `Artist`, `Album` (including `isStarred`), `Track` (including `durationSec`, `trackNumber`, `discNumber`, `genre`, `year`, `bitRateKbps`, `suffix`, `sizeBytes`, `coverArtId`, `createdAt`, `isStarred`), `Genre`, `ServerPlaylist`, `ServerPlaylistTrack`, and `SyncState`.
   * Full & incremental catalog sync engine (`CatalogSyncRepository`) with transactional `@Upsert` + pruning deletions and reactive `SyncStatus` progress reporting.
-  * Coil 3 (`coil-compose` + `coil-network-ktor3`) cover-art pipeline with custom cache keys (`memoryCacheKey` and `diskCacheKey`) derived strictly from `coverArtId` + canonical size bucket (`cover_${coverArtId}_${sizeBucket.px}`, ignoring changing `t`/`s` auth params) backed by a 250 MB LRU disk cache in `cache/cover_art/`.
-  * Network connectivity observer (`ConnectivityObserver`), manual **"Sync Now"**, `PostAuthSyncTrigger` binding (`1.3`), and `DisconnectCleaner` registration (`1.3`) clearing catalog tables and Coil cover-art cache.
+  * Coil 3 (`coil-compose` + `coil-network-ktor3`) cover-art pipeline passing non-null `CoverArtRequest` into `CoverArtImage` (zero I/O in `@Composable`) with a Coil `Interceptor` setting `memoryCacheKey` and `diskCacheKey` strictly from `coverArtId` + canonical size bucket (`cover_${coverArtId}_${sizeBucket.px}`, ignoring changing `t`/`s` auth params) and resolving signed URLs lazily (or falling back to a synthetic cache-only request offline) backed by a 250 MB LRU disk cache in `cache/cover_art/`.
+  * Network connectivity observer (`ConnectivityObserver`), manual **"Sync Now"** wired into Settings → Server & Sync (`SettingsViewModel` / `SettingsScreen`), `PostAuthSyncTrigger` binding (`1.3`), and `DisconnectCleaner` registration (`1.3`) clearing catalog tables and Coil cover-art cache.
 * **Out of Scope:**
   * Library/Search/Home browsing UI (`1.5`), Album/Artist/Playlist detail screens (`1.6`), audio playback (`2.1`), and audio downloads (`3.1`, `3.2`).
 
 ## 2. User Flows & Functional Requirements
 
-* **FR-1.4-01 (Initial Full Sync):** Immediately after onboarding (`PostAuthSyncTrigger`) or tapping **"Sync Now"**, the app fetches artists, paginated albums (`getAlbumList2` with `size = 500`), album track details (`getAlbum`), genres (`getGenres`), server playlists (`getPlaylists` + `getPlaylist`), and starred track/album/artist IDs (`getStarred2`), writing them transactionally into Room.
-* **FR-1.4-02 (Incremental Sync Optimization):** Before running a full album-by-album fetch on subsequent launches/refreshes, the app calls `/rest/getScanStatus` and compares `lastScan` and `count` against `SyncState` (when `scanning == false` and `lastScan != null`); if unchanged, it only refreshes lightweight playlists/genres/starred lists; if changed (or `forceFull == true`), it skips re-fetching unchanged albums whose `songCount` and `createdAt` match local records, and prunes deleted server items.
-* **FR-1.4-03 (Resilient Cover Art Caching):** Cover art requested via `/rest/getCoverArt?id=<coverArtId>&size=<px>` caches in `cache/cover_art/` (250 MB LRU cap) keyed strictly by `"cover_${coverArtId}_${sizeBucket.px}"` so cached art renders offline and is never invalidated by per-request auth salts.
+* **FR-1.4-01 (Initial Full Sync):** Immediately after onboarding (`PostAuthSyncTrigger`) or tapping **"Sync Now"** in Settings → Server & Sync, the app fetches artists, paginated albums (`getAlbumList2` with `size = 500`), album track details (`getAlbum`), genres (`getGenres`), server playlists (`getPlaylists` + `getPlaylist`), and starred track/album/artist IDs (`getStarred2`), writing them transactionally into Room.
+* **FR-1.4-02 (Incremental Sync Optimization):** Before running a full album-by-album fetch on subsequent launches/refreshes, the app calls `/rest/getScanStatus` and compares `lastScan` and `count` against `SyncState` (when `scanning == false` and `lastScan != null`); if unchanged, it only refreshes lightweight playlists/genres/starred lists; if changed (or `forceFull == true`), it snapshots local album `(songCount, createdAt)` metadata first, skips re-fetching unchanged albums whose `songCount` and `createdAt` match local records, and prunes deleted server items.
+* **FR-1.4-03 (Resilient Cover Art Caching):** `CoverArtImage` passes a non-null `CoverArtRequest(coverArtId, sizeBucket)` into Coil 3 without executing `@Composable` I/O. A Coil `Interceptor` sets `memoryCacheKey` and `diskCacheKey` strictly to `"cover_${coverArtId}_${sizeBucket.px}"`, lazily resolves `/rest/getCoverArt?id=<coverArtId>&size=<px>` when online, and uses a synthetic URI + `CachePolicy.DISABLED` on network fetch when offline/unconfigured so cached art in `cache/cover_art/` (250 MB LRU cap) renders offline and is never invalidated by per-request auth salts.
 * **FR-1.4-04 (Sync Status & Offline Short-Circuit):** Sync exposes `SyncStatus` (`Idle`, `Syncing(completedAlbums, totalAlbums)`, `Success(summary)`, `Error(error)`, `Offline`) so UI screens can display subtle progress or short-circuit cleanly when offline without wiping local data.
 
 ## 3. Domain Rules & Business Logic
 
 * **BR-1.4-01 (Single Source of Truth in Room):** Catalog reads exposed to UI (`1.5`, `1.6`) must flow from Room `Flow` queries rather than holding transient network responses in memory.
-* **BR-1.4-02 (Salted URL Cache Key Isolation):** Coil `ImageRequest` `memoryCacheKey` and `diskCacheKey` must be set to `"cover_${coverArtId}_${sizeBucket.px}"` via `CoverArtUrlBuilder.cacheKey(...)` and never derived from the signed URL string.
+* **BR-1.4-02 (Salted URL Cache Key Isolation & Zero Composable I/O):** `CoverArtImage` passes a non-null `CoverArtRequest` into Coil 3 (no `suspend` / DataStore reads in `@Composable`). Coil's `Interceptor` sets `memoryCacheKey` and `diskCacheKey` to `"cover_${coverArtId}_${sizeBucket.px}"` via `CoverArtUrlBuilder.cacheKey(...)` and never derives keys from the signed URL string.
 * **BR-1.4-03 (Transactional Sync Consistency & Safe Upserts):** Room catalog persistence must use `@Upsert` (`ON CONFLICT DO UPDATE`)—never `@Insert(onConflict = REPLACE)`—so surviving track rows never trigger `ON DELETE CASCADE` on future local tables (`TrackTelemetry`, `LocalMediaRecord`, `LocalPlaylistTrack`). Pruning of deleted server items must run inside Room transactions so UI lists never show partial states.
 
 ## 4. Data Contracts & Interfaces
@@ -48,6 +48,11 @@ enum class CoverArtSizeBucket(val px: Int) {
     CARD(512),
     HERO(1024)
 }
+
+data class CoverArtRequest(
+    val coverArtId: String,
+    val sizeBucket: CoverArtSizeBucket
+)
 
 enum class NetworkTransport {
     NONE, WIFI, CELLULAR, OTHER

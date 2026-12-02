@@ -14,13 +14,13 @@
 * **Goal:** Bootstrap the two-module Kotlin Multiplatform Gradle workspace (`:shared` + `:androidApp`), version catalog, baseline Android permissions & cleartext HTTP network security config, Koin DI graph, Room KMP database base, and pure-Kotlin domain primitives.
 * **In Scope:**
   * Gradle project configuration with root package `com.navifield`:
-    * `:shared` (`com.android.library` + Kotlin Multiplatform `androidTarget()`, Android namespace `com.navifield.shared`, source sets `commonMain`, `androidMain`, `commonTest`, `androidUnitTest`).
-    * `:androidApp` (`com.android.application`, Android namespace & `applicationId` `com.navifield.app`, `minSdk = 28`, `targetSdk = 35`, `compileSdk = 35`).
+    * `:shared` (`com.android.kotlin.multiplatform.library` + Kotlin Multiplatform `androidLibrary` target, Android namespace `com.navifield.shared`, source sets `commonMain`, `androidMain`, `commonTest`, `androidHostTest`).
+    * `:androidApp` (`com.android.application` with AGP 9 built-in Kotlin, Android namespace & `applicationId` `com.navifield.app`, `minSdk = 28`, `targetSdk = 35`, `compileSdk = 35`).
   * `AndroidManifest` baseline permissions (`INTERNET`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK`, `POST_NOTIFICATIONS`) and `network_security_config.xml` allowing cleartext HTTP for self-hosted LAN/Tailscale Navidrome servers.
   * Koin DI graph wiring `domain` interfaces (`AppDispatchers`) to `data`/`androidMain` implementations, initialized cleanly in `NavifieldApplication`.
   * Room KMP database shell (`NavifieldDatabase`) with an initial `SchemaMetaEntity` (`schema_meta` table) and `SchemaMetaDao` so KSP compiles a valid v1 schema and migration/startup tests can run in `1.1`.
   * Pure-Kotlin `DomainError` sealed hierarchy (including `TlsError`), `AppResult<out T>` sealed interface + helpers, `AppDispatchers` abstraction, and `ThemeMode` enum in `commonMain/domain`.
-  * Build, lint, and unit-test verification gates (`./gradlew testDebugUnitTest :androidApp:lintDebug :shared:lintDebug :androidApp:assembleDebug`).
+  * Build, lint, and unit-test verification gates (`./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`).
 * **Out of Scope:**
   * `NavifieldTheme` UI tokens and 3-tab Compose scaffold (`1.2`), `SecretStore` interface & Android Keystore implementation (`1.3`), Navidrome API login logic (`1.3`), catalog syncing (`1.4`), Media3 playback (`2.1`), or download workers (`3.1`/`3.2`).
 
@@ -41,8 +41,6 @@
 ```kotlin
 package com.navifield.domain.model
 
-import kotlinx.coroutines.CoroutineDispatcher
-
 sealed interface DomainError {
     data object NetworkUnavailable : DomainError
     data class TlsError(val message: String) : DomainError
@@ -60,6 +58,12 @@ sealed interface AppResult<out T> {
 }
 
 enum class ThemeMode { DARK, LIGHT, SYSTEM }
+```
+
+```kotlin
+package com.navifield.domain.dispatchers
+
+import kotlinx.coroutines.CoroutineDispatcher
 
 interface AppDispatchers {
     val io: CoroutineDispatcher
@@ -71,7 +75,7 @@ interface AppDispatchers {
 * Helper extensions on `AppResult<T>` in `com.navifield.domain.model`: `getOrNull()`, `errorOrNull()`, `map(...)`, `flatMap(...)`, and `fold(...)`.
 * Room KMP base entity (`com.navifield.data.local.entity.SchemaMetaEntity`):
   * Table `schema_meta`: `key: String` (PrimaryKey), `value: String`.
-  * `NavifieldDatabase(entities = [SchemaMetaEntity::class], version = 1)` with `SchemaMetaDao` supporting `@Upsert` and `get(key)`.
+  * `NavifieldDatabase(entities = [SchemaMetaEntity::class], version = 1)` with `SchemaMetaDao` supporting `@Upsert` and `getByKey(key: String): SchemaMetaEntity?`.
 
 ## 5. Edge Cases & Error States
 
@@ -83,6 +87,6 @@ interface AppDispatchers {
 
 ## 6. Acceptance Criteria
 
-1. **AC-1.1-01 (Maps to FR-1.1-01, BR-1.1-01):** Given the Gradle workspace, when running `./gradlew testDebugUnitTest :androidApp:lintDebug :shared:lintDebug :androidApp:assembleDebug`, then all tasks pass and `commonMain/domain` contains zero framework imports.
+1. **AC-1.1-01 (Maps to FR-1.1-01, BR-1.1-01):** Given the Gradle workspace, when running `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`, then all tasks pass and `commonMain/domain` contains zero framework imports.
 2. **AC-1.1-02 (Maps to FR-1.1-02, FR-1.1-03):** Given the `:androidApp` manifest and Koin startup, when launching or testing the app on Android 9+ (`minSdk 28`), then `NavifieldDatabase` (`SchemaMetaDao`) and Koin initialize cleanly and cleartext HTTP is permitted by `network_security_config.xml`.
 3. **AC-1.1-03 (Maps to FR-1.1-04, BR-1.1-02):** Given `commonTest` unit tests for `AppResult` and `DomainError`, all `DomainError` variants (including `TlsError`) and `AppResult` combinators behave deterministically.

@@ -16,7 +16,7 @@
   * **Implementation:**
     * Create `ServerConfig.kt`, `ConnectionTestResult.kt`, `ServerUrlValidator.kt`, `Md5Digest.kt`, `SaltGenerator.kt`, `SubsonicAuthSigner.kt` in `commonMain/domain`, and `SecureSaltGenerator.kt` (`expect`/`actual`) + `DefaultSubsonicAuthSigner.kt` in `data/auth`.
   * **Acceptance Criteria Covered:** `FR-1.3-01`, `BR-1.3-01`.
-  * **Verification Gate:** `./gradlew :shared:testDebugUnitTest`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
 - [ ] **T-1.3-02: Implement Ktor `/rest/ping` client, log redaction, and Subsonic/TLS error mapping**
   * **Commit unit:** Single commit after `T-1.3-01`.
@@ -27,35 +27,36 @@
   * **Implementation:**
     * Create `SubsonicResponseEnvelope.kt`, `SubsonicErrorMapper.kt`, `HttpClientFactory.kt`, `NavidromeAuthApi.kt`, and `androidMain` `HttpEngineFactory.android.kt`.
   * **Acceptance Criteria Covered:** `FR-1.3-02`, `BR-1.3-02`, `BR-1.3-04`, `AC-1.3-01`.
-  * **Verification Gate:** `./gradlew :shared:testDebugUnitTest`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.3-03: Implement `SecretStore` (AES-256-GCM + DataStore), `AppPreferencesRepository`, and `AuthRepository`**
+- [ ] **T-1.3-03: Implement `SecretStore` (AES-256-GCM + DataStore), `AppPreferencesRepository`, `AndroidDisconnectCleaner`, and `AuthRepository`**
   * **Commit unit:** Single commit after `T-1.3-02`.
   * **Tests First:**
-    * Create `shared/src/androidUnitTest/kotlin/com/navifield/data/security/DataStoreSecretStoreTest.kt` verifying round-trip encrypted save/read/clear for Navidrome password and Gemini key, ciphertext differs from plaintext in DataStore, and corrupted ciphertext / Keystore invalidation recovers by returning `null` and clearing entry without throwing.
+    * Create `shared/src/androidHostTest/kotlin/com/navifield/data/security/DataStoreSecretStoreTest.kt` verifying round-trip encrypted save/read/clear for Navidrome password and Gemini key, ciphertext differs from plaintext in DataStore, and corrupted ciphertext / Keystore invalidation recovers by returning `null` and clearing entry without throwing.
+    * Create `shared/src/androidHostTest/kotlin/com/navifield/data/repository/AndroidDisconnectCleanerTest.kt` verifying `NavifieldDatabase.clearAllTables()` and deletion of `files/offline_verified/`, `cache/lookahead_verified/`, and `cache/cover_art/`.
     * Create `shared/src/commonTest/kotlin/com/navifield/data/repository/DefaultAuthRepositoryTest.kt` testing `saveConnection`, `observeServerConfig`, `disconnect(clearAllSecrets = false)` (preserves Gemini key, clears Navidrome password + invokes `DisconnectCleaner`s), and `disconnect(clearAllSecrets = true)`.
   * **Implementation:**
     * Create `SecretStore.kt`, `AppPreferencesRepository.kt`, `AuthRepository.kt`, `DisconnectCleaner.kt`, `PostAuthSyncTrigger.kt` in `commonMain/domain/repository/`.
-    * Create `AndroidKeystoreAead.kt`, `DataStoreSecretStore.kt`, `PreferencesDataStore.android.kt` in `androidMain`.
-    * Create `DataStoreAppPreferencesRepository.kt`, `DefaultAuthRepository.kt`, `DefaultDisconnectCleaner.kt`, `NoOpPostAuthSyncTrigger.kt` in `commonMain/data` and wire Koin modules.
+    * Create `AndroidKeystoreAead.kt`, `DataStoreSecretStore.kt`, `PreferencesDataStore.android.kt`, `AndroidDisconnectCleaner.kt` in `androidMain`.
+    * Create `DataStoreAppPreferencesRepository.kt`, `DefaultAuthRepository.kt`, `NoOpPostAuthSyncTrigger.kt` in `commonMain/data` and wire Koin modules (`sharedCoreModule` + `platformModule()`).
   * **Acceptance Criteria Covered:** `FR-1.3-03`, `FR-1.3-05`, `BR-1.3-03`, `AC-1.3-02`.
-  * **Verification Gate:** `./gradlew :shared:testDebugUnitTest`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
 - [ ] **T-1.3-04: Build Onboarding & Settings ViewModels, screens, and wire into `NavifieldApp` + `MainActivity`**
   * **Commit unit:** Single commit after `T-1.3-03`.
   * **Tests First:**
-    * Create `shared/src/commonTest/kotlin/com/navifield/ui/onboarding/OnboardingViewModelTest.kt` and `SettingsViewModelTest.kt` (using `Turbine` + fakes) testing validation hints, Test Connection inline latency/version display, Save & Sync (`PostAuthSyncTrigger` + navigation event), ThemeMode switch, and Disconnect confirmation (`clearAllSecrets` toggle).
-    * Create `shared/src/androidUnitTest/kotlin/com/navifield/ui/onboarding/OnboardingScreenUiTest.kt` and `SettingsScreenUiTest.kt` (Robolectric Compose UI) verifying `>= 48.dp` touch bounds on password toggle / buttons, inline Test Connection feedback, and Disconnect dialog checkbox flow.
+    * Create `shared/src/commonTest/kotlin/com/navifield/ui/onboarding/OnboardingViewModelTest.kt` and `SettingsViewModelTest.kt` (using `Turbine` + fakes) testing validation hints, `isEditMode` pre-fill, Test Connection inline latency/version display, Save & Sync (`PostAuthSyncTrigger` + navigation event), ThemeMode switch, and Disconnect confirmation (`clearAllSecrets` toggle).
+    * Create `shared/src/androidHostTest/kotlin/com/navifield/ui/onboarding/OnboardingScreenUiTest.kt` and `SettingsScreenUiTest.kt` (Robolectric Compose UI) verifying `>= 48.dp` touch bounds on password toggle / buttons, edit-mode Back action, inline Test Connection feedback, Server & Sync manual sync slot, and Disconnect dialog checkbox flow.
   * **Implementation:**
     * Create `OnboardingViewModel.kt`, `OnboardingScreen.kt`, `SettingsViewModel.kt`, `SettingsScreen.kt` under `commonMain/ui/`.
     * Register ViewModels in Koin and wire `NavifieldApp` + `MainActivity` to observe `ServerConfig` & `ThemeMode`.
   * **Acceptance Criteria Covered:** `FR-1.3-01`, `FR-1.3-02`, `FR-1.3-03`, `FR-1.3-04`, `FR-1.3-05`, `AC-1.3-03`.
-  * **Verification Gate:** `./gradlew testDebugUnitTest :androidApp:lintDebug :shared:lintDebug :androidApp:assembleDebug`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`
 
 ---
 
 ## Feature Completion Checklist
 - [ ] All tasks `T-1.3-01` through `T-1.3-04` completed with one commit per task.
 - [ ] Confirmed zero `EncryptedSharedPreferences` usage and zero secret/salt/token logging.
-- [ ] Full verification gate passes: `./gradlew testDebugUnitTest :androidApp:lintDebug :shared:lintDebug :androidApp:assembleDebug`.
+- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`.
 - [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

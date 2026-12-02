@@ -16,7 +16,7 @@
   * `NavifieldTheme` implementing all Dark (default) and Light semantic color tokens (`SurfacePrimary`, `SurfaceElevated`, `SurfaceInteractive`, `TextPrimary`, `TextSecondary`, `AccentPrimary`, `AccentSecondary`, `StatusError`) and both Dark and Light pairs (fill + foreground) for all 4 domain verification status tokens (`StatusOfflineVerified`, `StatusLookaheadCached`, `StatusDownloading`, `StatusVerificationFailed`) per `DESIGN_SYSTEM.md` v1.2.
   * `4.dp` spacing scale (`SpaceXS`..`SpaceXL`), shape tokens (`8.dp`/`12.dp` cover art, `CircleShape`), and `FontFamily.SansSerif` typography scale with mandatory `fontFeatureSettings = "tnum"` on `LabelMono` and adaptive `TitleTrack` line clamping (1 line at standard scale, up to 2 lines above `1.3x` font scale).
   * Reusable UI primitives: verification status badges (paired icon + color + `contentDescription`), global non-intrusive Offline Banner, Sync Progress Bar, Loading skeleton/spinner, Empty State, Retryable Error State, and `DomainError.toUserMessage()` user-facing copy mapper.
-  * 3-tab bottom navigation shell (**Home**, **Search**, **Your Library**), reserved overlay slot above the bottom bar for the persistent Mini-Player, top-bar Settings navigation action, and Onboarding gate route.
+  * 3-tab bottom navigation shell (**Home**, **Search**, **Your Library**) powered by `navigation-compose` (`NavHost` + `rememberNavController()`) with type-safe `@Serializable` `AppRoute` destinations, reserved overlay slot above the bottom bar for the persistent Mini-Player, top-bar Settings navigation action, and Onboarding gate/edit route.
 * **Out of Scope:**
   * Navidrome auth/Settings screen logic (`1.3`), catalog sync (`1.4`), Library/Search/Detail screen content (`1.5`, `1.6`), and Mini-Player UI (`2.3`).
 
@@ -38,15 +38,17 @@
 ```kotlin
 package com.navifield.ui.navigation
 
+import kotlinx.serialization.Serializable
+
 sealed interface AppRoute {
-    data object Onboarding : AppRoute
-    data object Home : AppRoute
-    data object Search : AppRoute
-    data object Library : AppRoute
-    data object Settings : AppRoute
-    data class AlbumDetail(val albumId: String) : AppRoute
-    data class ArtistDetail(val artistId: String) : AppRoute
-    data class PlaylistDetail(val playlistId: String) : AppRoute
+    @Serializable data class Onboarding(val isEditMode: Boolean = false) : AppRoute
+    @Serializable data object Home : AppRoute
+    @Serializable data object Search : AppRoute
+    @Serializable data object Library : AppRoute
+    @Serializable data object Settings : AppRoute
+    @Serializable data class AlbumDetail(val albumId: String) : AppRoute
+    @Serializable data class ArtistDetail(val artistId: String) : AppRoute
+    @Serializable data class PlaylistDetail(val playlistId: String) : AppRoute
 }
 
 enum class VerificationBadgeState {
@@ -71,7 +73,7 @@ fun NavifieldApp(
     syncProgress: Float? = null,
     isSyncing: Boolean = false,
     miniPlayerSlot: (@Composable () -> Unit)? = null,
-    onboardingContent: @Composable (onConnected: () -> Unit) -> Unit = { ... },
+    onboardingContent: @Composable (isEditMode: Boolean, onConnected: () -> Unit, onNavigateBack: (() -> Unit)?) -> Unit = { _, _, _ -> ... },
     homeContent: @Composable (onOpenSettings: () -> Unit, onOpenAlbum: (String) -> Unit, onOpenPlaylist: (String) -> Unit) -> Unit = { _, _, _ -> ... },
     searchContent: @Composable (onOpenAlbum: (String) -> Unit, onOpenArtist: (String) -> Unit, onOpenPlaylist: (String) -> Unit) -> Unit = { _, _, _ -> ... },
     libraryContent: @Composable (onOpenAlbum: (String) -> Unit, onOpenArtist: (String) -> Unit, onOpenPlaylist: (String) -> Unit) -> Unit = { _, _, _ -> ... },

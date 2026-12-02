@@ -18,38 +18,38 @@
   * **Implementation:**
     * Create `NavifieldColors.kt`, `NavifieldSpacing.kt`, `NavifieldShapes.kt`, `NavifieldTypography.kt`, and `NavifieldTheme.kt` under `shared/src/commonMain/kotlin/com/navifield/ui/theme/`.
   * **Acceptance Criteria Covered:** `FR-1.2-01`, `BR-1.2-01`, `BR-1.2-02`, `AC-1.2-01`.
-  * **Verification Gate:** `./gradlew :shared:testDebugUnitTest`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
 - [ ] **T-1.2-02: Implement `DomainError.toUserMessage()`, `VerificationBadge`, banners, and state views**
   * **Commit unit:** Single commit after `T-1.2-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/components/DomainErrorMapperTest.kt` verifying every `DomainError` variant maps to a clear, non-empty user message with zero raw exception/stack-trace tokens.
-    * Create `shared/src/androidUnitTest/kotlin/com/navifield/ui/components/VerificationBadgeUiTest.kt` and `StateViewsAccessibilityTest.kt` (Robolectric + Compose UI Test) verifying:
+    * Create `shared/src/androidHostTest/kotlin/com/navifield/ui/components/VerificationBadgeUiTest.kt` and `StateViewsAccessibilityTest.kt` (Robolectric + Compose UI Test) verifying:
       * Each `VerificationBadgeState` renders its expected `contentDescription` and distinct icon/color in Dark & Light modes (`NONE` renders nothing).
       * `ErrorState` Retry button and `EmptyState` action button satisfy `>= 48.dp x 48.dp` touch bounds and render cleanly at `fontScale = 2.0f`.
   * **Implementation:**
     * Create `DomainErrorMapper.kt`, `VerificationBadge.kt`, `OfflineBanner.kt`, `SyncProgressBar.kt`, and `StateViews.kt` under `shared/src/commonMain/kotlin/com/navifield/ui/components/`.
   * **Acceptance Criteria Covered:** `FR-1.2-03`, `FR-1.2-04`, `BR-1.2-03`, `AC-1.2-03`.
-  * **Verification Gate:** `./gradlew :shared:testDebugUnitTest`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.2-03: Implement `AppRoute`, `NavifieldNavigator`, and 3-tab `NavifieldApp` shell**
+- [ ] **T-1.2-03: Implement `@Serializable` `AppRoute`, `navigation-compose` `NavifieldNavHost`, and 3-tab `NavifieldApp` shell**
   * **Commit unit:** Single commit after `T-1.2-02`.
   * **Tests First:**
-    * Create `shared/src/commonTest/kotlin/com/navifield/ui/navigation/NavifieldNavigatorTest.kt` testing initial route (`Onboarding` when unconfigured, `Home` when configured), tab switching, detail push/pop, and reset on disconnect.
-    * Create `shared/src/androidUnitTest/kotlin/com/navifield/ui/NavifieldAppShellUiTest.kt` verifying:
+    * Create `shared/src/commonTest/kotlin/com/navifield/ui/navigation/AppRouteConfigTest.kt` testing `startDestination` selection, `Onboarding(isEditMode)` serialization/config, bottom-bar visibility rules per route, and top-level tab definitions.
+    * Create `shared/src/androidHostTest/kotlin/com/navifield/ui/NavifieldAppShellUiTest.kt` verifying:
       * Launching with `isServerConfigured = false` renders Onboarding directly without bottom nav bar.
-      * Launching with `isServerConfigured = true` renders Home, switches to Search and Library via bottom nav (`>= 48.dp` bounds), opens Settings, renders `OfflineBanner` when `isOffline = true`, and displays the reserved `miniPlayerSlot` above the bottom bar.
+      * Launching with `isServerConfigured = true` renders Home, switches to Search and Library via bottom nav (`>= 48.dp` bounds), opens Settings, supports `Edit Server` -> `Onboarding(isEditMode = true)` back navigation, renders `OfflineBanner` when `isOffline = true`, and displays the reserved `miniPlayerSlot` above the bottom bar.
   * **Implementation:**
-    * Create `AppRoute.kt` and `NavifieldNavigator.kt` in `shared/src/commonMain/kotlin/com/navifield/ui/navigation/`.
+    * Create `AppRoute.kt` and `NavifieldNavHost.kt` (using `navigation-compose` `NavHost` + `rememberNavController()`) in `shared/src/commonMain/kotlin/com/navifield/ui/navigation/`.
     * Create `NavifieldScaffoldChrome.kt` and `NavifieldApp.kt` in `shared/src/commonMain/kotlin/com/navifield/ui/`.
     * Update `androidApp/src/main/kotlin/com/navifield/app/MainActivity.kt` to render `NavifieldApp(...)`.
   * **Acceptance Criteria Covered:** `FR-1.2-02`, `FR-1.2-04`, `AC-1.2-02`.
-  * **Verification Gate:** `./gradlew testDebugUnitTest :androidApp:lintDebug :shared:lintDebug :androidApp:assembleDebug`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`
 
 ---
 
 ## Feature Completion Checklist
 - [ ] All tasks `T-1.2-01` through `T-1.2-03` completed with one commit per task.
 - [ ] Confirmed zero raw hex colors or arbitrary `.dp` literals in `commonMain/ui` outside theme token definitions.
-- [ ] Full verification gate passes: `./gradlew testDebugUnitTest :androidApp:lintDebug :shared:lintDebug :androidApp:assembleDebug`.
+- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`.
 - [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

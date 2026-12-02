@@ -58,7 +58,7 @@ These rules summarize [`specs/CONSTITUTION.md`](specs/CONSTITUTION.md) and [`spe
 Run the verification suite after changes (available once Feature `1.1` scaffolds the Gradle project):
 
 ```bash
-./gradlew testDebugUnitTest
-./gradlew :androidApp:lintDebug :shared:lintDebug
+./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest
+./gradlew :androidApp:lintDebug :shared:lintAndroidMain
 ./gradlew :androidApp:assembleDebug
 ```

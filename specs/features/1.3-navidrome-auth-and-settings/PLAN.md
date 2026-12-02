@@ -4,7 +4,7 @@
 **Milestone:** 1 — Foundation, Auth & Offline Catalog  
 **Feature ID:** `1.3`  
 **Dependencies:** `1.1`, `1.2`  
-**Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.2), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
+**Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.3), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
 
 ---
 
@@ -41,7 +41,6 @@ shared/src/
 │   │   │   └── DataStoreAppPreferencesRepository.kt
 │   │   └── repository/
 │   │       ├── DefaultAuthRepository.kt
-│   │       ├── DefaultDisconnectCleaner.kt   # clears NavifieldDatabase + offline/cache dirs
 │   │       └── NoOpPostAuthSyncTrigger.kt    # replaced in Feature 1.4
 │   └── ui/
 │       ├── onboarding/
@@ -55,6 +54,7 @@ shared/src/
 │   │   ├── auth/SecureSaltGenerator.android.kt
 │   │   ├── network/HttpEngineFactory.android.kt     # Ktor OkHttp engine
 │   │   ├── preferences/PreferencesDataStore.android.kt
+│   │   ├── repository/AndroidDisconnectCleaner.kt   # clears NavifieldDatabase.clearAllTables() + offline/cache dirs
 │   │   └── security/
 │   │       ├── AndroidKeystoreAead.kt               # AES-256-GCM Cipher wrapper (AndroidKeyStore)
 │   │       └── DataStoreSecretStore.kt              # SecretStore over DataStore (zero EncryptedSharedPreferences)
@@ -73,8 +73,10 @@ shared/src/
 │       └── ui/
 │           ├── onboarding/OnboardingViewModelTest.kt
 │           └── settings/SettingsViewModelTest.kt
-└── androidUnitTest/kotlin/com/navifield/
-    ├── data/security/DataStoreSecretStoreTest.kt    # Robolectric + fake/in-process AEAD key handling
+└── androidHostTest/kotlin/com/navifield/
+    ├── data/
+    │   ├── repository/AndroidDisconnectCleanerTest.kt
+    │   └── security/DataStoreSecretStoreTest.kt    # Robolectric + fake/in-process AEAD key handling
     └── ui/
         ├── onboarding/OnboardingScreenUiTest.kt
         └── settings/SettingsScreenUiTest.kt
@@ -99,16 +101,17 @@ shared/src/
   * `DataStoreSecretStore` stores base64-encoded `[12-byte IV || ciphertext+tag]` inside a dedicated Jetpack DataStore (`navifield_secrets.preferences_pb`), never touching `EncryptedSharedPreferences`.
   * **Keystore Invalidation Recovery:** On `AEADBadTagException` or `GeneralSecurityException` during decrypt, `DataStoreSecretStore` clears the unreadable key entry cleanly and returns `null` rather than crashing startup.
 * **Disconnect Coordination:**
-  * `AuthRepository.disconnect(clearAllSecrets)`: clears Navidrome password (or `clearAll()` when `clearAllSecrets == true`), clears `ServerConfig` in `AppPreferencesRepository`, and runs `List<DisconnectCleaner>` injected via Koin (`DefaultDisconnectCleaner` calls `NavifieldDatabase.clearAllTables()` and deletes `files/offline_verified/`, `cache/lookahead_verified/`, `cache/cover_art/`).
+  * `AuthRepository.disconnect(clearAllSecrets)`: clears Navidrome password (or `clearAll()` when `clearAllSecrets == true`), clears `ServerConfig` in `AppPreferencesRepository`, and runs `List<DisconnectCleaner>` injected via Koin (`AndroidDisconnectCleaner` in `androidMain` calls `NavifieldDatabase.clearAllTables()` and deletes `files/offline_verified/`, `cache/lookahead_verified/`, `cache/cover_art/`).
 
 ---
 
 ## 3. UI & Accessibility Design
 
 * **OnboardingScreen:**
+  * Accepts `isEditMode: Boolean` and `onNavigateBack: (() -> Unit)?`: in edit mode, pre-fills existing `ServerConfig.baseUrl` and `username` and displays a top-bar Back action so the user can cancel without disconnecting.
   * Server URL field (supporting `http://` LAN/Tailscale and `https://`, inline validation hint if scheme omitted), Username field, Password field (obscured with `>= 48.dp` visibility toggle), **"Test Connection"** button, inline status card showing latency (`"${latencyMs} ms"`) + server version / OpenSubsonic badge or `DomainError.toUserMessage()`, and **"Save & Sync"** primary CTA (`AccentPrimary`).
 * **SettingsScreen:**
-  * **Server & Sync** section: active server URL, username, server version, **"Edit Server"** (navigates to Onboarding pre-filled), **"Disconnect"** (`StatusError`) opening confirmation `AlertDialog` with optional unchecked checkbox `"Also clear Gemini API key and all saved secrets"`.
+  * **Server & Sync** section: active server URL, username, server version, manual **"Sync Now"** / sync status slot (`onSyncNow: (() -> Unit)? = null`, wired in `1.4`), **"Edit Server"** (navigates to `AppRoute.Onboarding(isEditMode = true)`), **"Disconnect"** (`StatusError`) opening confirmation `AlertDialog` with optional unchecked checkbox `"Also clear Gemini API key and all saved secrets"`.
   * **Appearance** section: `ThemeMode` selector (`Dark`, `Light`, `System`) immediately updating `NavifieldTheme`.
   * Extension slot composable parameters / placeholder sections clearly reserved for Milestones 2–5 (Playback & Quality, Scrobbling, Storage & Cache, Gemini AI).
 
@@ -117,5 +120,5 @@ shared/src/
 ## 4. Verification Gate
 
 ```bash
-./gradlew testDebugUnitTest :androidApp:lintDebug :shared:lintDebug :androidApp:assembleDebug
+./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug
 ```
