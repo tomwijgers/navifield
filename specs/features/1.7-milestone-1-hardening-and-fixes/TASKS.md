@@ -65,9 +65,37 @@
   * **Acceptance Criteria Covered:** `FR-1.7-06`, `BR-1.7-04`, `AC-1.7-06`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`
 
+- [ ] **T-1.7-07: Harden disconnect cleaner ordering, Keystore/DataStore recovery, sync races, connectivity observer, and URL/error mapping**
+  * **Commit unit:** Single commit after `docs(1.7)` follow-up spec/tasks commit.
+  * **Tests First:**
+    * Update `DefaultAuthRepositoryTest.kt`, `KoinGraphTest.kt`, `DefaultCatalogSyncRepositoryTest.kt`, `RoomCatalogLocalStoreTest.kt`, `DataStoreSecretStoreTest.kt`, `AndroidConnectivityObserverTest.kt`, `ServerUrlValidatorTest.kt`, and `SubsonicTlsErrorMappingTest.kt`.
+  * **Implementation:**
+    * Update `DisconnectCleaner.kt`, `AndroidDisconnectCleaner.kt`, `DefaultAuthRepository.kt`, `NavifieldRoot.kt`, `AndroidKeystoreAead.kt`, `DataStoreSecretStore.kt`, `DataStoreAppPreferencesRepository.kt`, `DefaultCatalogSyncRepository.kt`, `CatalogDao.kt`, `RoomCatalogLocalStore.kt`, `AndroidConnectivityObserver.kt`, `ServerUrlValidator.kt`, and `SubsonicErrorMapper.kt`.
+  * **Acceptance Criteria Covered:** `FR-1.7-01`, `FR-1.7-02`, `FR-1.7-03`, `AC-1.7-01`, `AC-1.7-02`, `AC-1.7-03`.
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
+
+- [ ] **T-1.7-08: Prevent cover art disk-cache poisoning on non-image HTTP 200 bodies, add disk-full fallback, and clean Coil pipeline**
+  * **Commit unit:** Single commit after `T-1.7-07`.
+  * **Tests First:**
+    * Update `CoverArtCacheKeyTest.kt` to cover `200 OK` JSON/HTML poisoning protection, max-size guard, and disk-full fallback.
+  * **Implementation:**
+    * Update `CoverArtFetcher.kt`, `CoilImageLoaderFactory.android.kt`, and `PlatformModule.android.kt`.
+  * **Acceptance Criteria Covered:** `FR-1.7-03`, `BR-1.7-03`, `AC-1.7-03`.
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
+
+- [ ] **T-1.7-09: Fix SearchViewModel spinner lockup, TrackRow/LoadingState/VerificationBadge accessibility, WCAG contrast, and UI/test nits**
+  * **Commit unit:** Single commit after `T-1.7-08`.
+  * **Tests First:**
+    * Update `SearchViewModelTest.kt`, `SearchScreenUiTest.kt`, `TrackRowUiTest.kt`, `StateViewsAccessibilityTest.kt`, `LibraryViewModelTest.kt`, `DomainErrorMapperTest.kt`, and `SettingsViewModelTest.kt`.
+  * **Implementation:**
+    * Update `SearchViewModel.kt`, `TrackRow.kt`, `VerificationBadge.kt`, `StateViews.kt`, `LibraryViewModel.kt`, `LibraryScreen.kt`, `MediaCards.kt`, `SearchScreen.kt`, `DomainErrorMapper.kt`, `HomeScreen.kt`, `SettingsViewModel.kt`, `SettingsScreen.kt`, `OnboardingScreen.kt`, `MainActivity.kt`, `DomainLayerIsolationTest.kt`, and `HomeScreenUiTest.kt`.
+  * **Acceptance Criteria Covered:** `FR-1.7-04`, `FR-1.7-05`, `FR-1.7-06`, `BR-1.7-04`, `AC-1.7-04`, `AC-1.7-05`, `AC-1.7-06`.
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`
+
 ---
 
 ## Feature Completion Checklist
 - [x] All tasks `T-1.7-01` through `T-1.7-06` completed with one commit per task.
+- [ ] All follow-up hardening tasks `T-1.7-07` through `T-1.7-09` completed with one commit per task.
 - [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
-- [ ] PR created for `feat/1.7-milestone-1-hardening-and-fixes` against `feat/1.6-detail-screens-ui`.
+- [x] PR created for `feat/1.7-milestone-1-hardening-and-fixes` against `feat/1.6-detail-screens-ui`.

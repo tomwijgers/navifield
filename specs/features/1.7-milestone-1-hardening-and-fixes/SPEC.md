@@ -43,11 +43,17 @@
 
 * **`AlbumSyncSnapshot` extension (`commonMain/data/local/dao/CatalogDao.kt`):**
   * Adds `actualTrackCount: Int = 0` populated via `LEFT JOIN tracks` `COUNT(t.id)` in `selectAlbumSyncSnapshots()`.
+* **`DisconnectCleaner` ordering contract (`commonMain/domain/repository/DisconnectCleaner.kt`):**
+  * Exposes `val priority: Int` (default `PRIORITY_STORAGE = 100`, `PRIORITY_CANCEL_WORK = 0`) so cleaner execution order is deterministic regardless of Koin `getAll()` iteration order.
 * **UI Contracts Preserved / Extended Backwards-Compatibly:**
   * `NavifieldRoot(..., onDarkThemeChanged: (Boolean) -> Unit = {})`
   * `VerificationBadge(..., onClick: (() -> Unit)? = null)`
+  * `TrackSearchRow(..., onClick: (() -> Unit)? = null)`
   * `LibraryScreenContent(..., onSyncNow: (() -> Unit)? = null)`
+  * `LibraryUiState(..., val isSyncing: Boolean = false)`
   * `SearchUiState(..., val isSearching: Boolean = false)`
+  * `SettingsUiState(..., val error: DomainError? = null)`
+  * `OnboardingViewModel.events: Flow<OnboardingEvent>` and `SettingsViewModel.events: Flow<SettingsEvent>` backed by `Channel(Channel.BUFFERED).receiveAsFlow()` so one-off navigation events are not lost across configuration changes.
   * `SettingsViewModel`, `HomeViewModel`, `LibraryViewModel` accept optional `syncScope: CoroutineScope? = null` defaulting to `viewModelScope` when omitted in unit tests.
 
 ## 5. Edge Cases & Error States
