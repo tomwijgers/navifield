@@ -29,7 +29,7 @@
   * **Acceptance Criteria Covered:** `FR-1.3-02`, `BR-1.3-02`, `BR-1.3-04`, `AC-1.3-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.3-03: Implement `SecretStore` (AES-256-GCM + DataStore), `AppPreferencesRepository`, `AndroidDisconnectCleaner`, and `AuthRepository`**
+- [x] **T-1.3-03: Implement `SecretStore` (AES-256-GCM + DataStore), `AppPreferencesRepository`, `AndroidDisconnectCleaner`, and `AuthRepository`**
   * **Commit unit:** Single commit after `T-1.3-02`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/security/DataStoreSecretStoreTest.kt` verifying round-trip encrypted save/read/clear for Navidrome password and Gemini key, ciphertext differs from plaintext in DataStore, and corrupted ciphertext / Keystore invalidation recovers by returning `null` and clearing entry without throwing.
