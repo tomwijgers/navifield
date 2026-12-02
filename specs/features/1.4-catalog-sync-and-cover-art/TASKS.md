@@ -48,7 +48,7 @@
   * **Acceptance Criteria Covered:** `FR-1.4-01`, `FR-1.4-02`, `FR-1.4-04`, `AC-1.4-01`, `AC-1.4-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.4-04: Implement `CoverArtUrlBuilder`, Coil 3 `CoverArtInterceptor` + `cache/cover_art/` (250 MB LRU) pipeline, and `CoverArtImage`**
+- [x] **T-1.4-04: Implement `CoverArtUrlBuilder`, Coil 3 `CoverArtInterceptor` + `cache/cover_art/` (250 MB LRU) pipeline, and `CoverArtImage`**
   * **Commit unit:** Single commit after `T-1.4-03`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/art/DefaultCoverArtUrlBuilderTest.kt` verifying two signed URLs with different random salts (`s`/`t`) for the same `(coverArtId, sizeBucket)` yield identical `cacheKey == "cover_${coverArtId}_${sizeBucket.px}"`.

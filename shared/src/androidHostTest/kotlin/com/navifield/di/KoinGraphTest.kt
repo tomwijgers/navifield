@@ -2,6 +2,7 @@ package com.navifield.di
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import coil3.ImageLoader
 import com.navifield.data.local.NavifieldDatabase
 import com.navifield.data.local.dao.SchemaMetaDao
 import com.navifield.domain.dispatchers.AppDispatchers
@@ -9,6 +10,7 @@ import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
+import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.domain.repository.SecretStore
@@ -62,6 +64,8 @@ class KoinGraphTest {
         val syncTrigger = koin.get<PostAuthSyncTrigger>()
         val connectivityObserver = koin.get<ConnectivityObserver>()
         val catalogSyncRepository = koin.get<CatalogSyncRepository>()
+        val coverArtUrlBuilder = koin.get<CoverArtUrlBuilder>()
+        val imageLoader = koin.get<ImageLoader>()
         val authRepository = koin.get<AuthRepository>()
         val cleaners = koin.getAll<DisconnectCleaner>()
 
@@ -75,7 +79,10 @@ class KoinGraphTest {
         assertNotNull(syncTrigger)
         assertNotNull(connectivityObserver)
         assertNotNull(catalogSyncRepository)
+        assertNotNull(coverArtUrlBuilder)
+        assertNotNull(imageLoader)
         assertNotNull(authRepository)
-        assertTrue(cleaners.isNotEmpty())
+        assertTrue(cleaners.size >= 2)
+        imageLoader.shutdown()
     }
 }

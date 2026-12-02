@@ -1,5 +1,8 @@
 package com.navifield.di
 
+import coil3.ImageLoader
+import com.navifield.data.art.CoverArtCacheManager
+import com.navifield.data.art.DefaultCoverArtUrlBuilder
 import com.navifield.data.auth.DefaultSubsonicAuthSigner
 import com.navifield.data.auth.SecureSaltGenerator
 import com.navifield.data.dispatchers.DefaultAppDispatchers
@@ -22,6 +25,7 @@ import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.CatalogSyncRepository
+import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.ui.onboarding.OnboardingViewModel
@@ -30,6 +34,7 @@ import io.ktor.client.HttpClient
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 val PREFERENCES_DATASTORE_QUALIFIER = named("app_preferences_datastore")
@@ -76,6 +81,19 @@ val sharedCoreModule: Module =
                 dispatchers = get(),
             )
         }
+        single<CoverArtUrlBuilder> {
+            DefaultCoverArtUrlBuilder(
+                preferencesRepository = get(),
+                secretStore = get(),
+                authSigner = get(),
+            )
+        }
+        single {
+            CoverArtCacheManager(
+                imageLoaderProvider = { get<ImageLoader>() },
+                dispatchers = get(),
+            )
+        } bind DisconnectCleaner::class
         single<AuthRepository> {
             DefaultAuthRepository(
                 authApi = get(),

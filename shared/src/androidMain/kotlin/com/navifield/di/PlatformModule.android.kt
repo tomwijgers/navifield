@@ -2,6 +2,7 @@ package com.navifield.di
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import coil3.ImageLoader
 import com.navifield.data.local.NavifieldDatabase
 import com.navifield.data.local.createNavifieldDatabase
 import com.navifield.data.local.dao.CatalogDao
@@ -15,6 +16,8 @@ import com.navifield.data.security.DataStoreSecretStore
 import com.navifield.domain.repository.ConnectivityObserver
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.SecretStore
+import com.navifield.ui.art.CoilImageLoaderFactory
+import com.navifield.ui.art.CoverArtInterceptor
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.dsl.bind
@@ -51,6 +54,19 @@ actual fun platformModule(): Module =
             )
         }
         single<ConnectivityObserver> { AndroidConnectivityObserver(context = androidContext()) }
+        single {
+            CoverArtInterceptor(
+                coverArtUrlBuilder = get(),
+                connectivityObserver = get(),
+            )
+        }
+        single<ImageLoader> {
+            CoilImageLoaderFactory.create(
+                context = androidContext(),
+                httpClient = get(),
+                coverArtInterceptor = get(),
+            )
+        }
         single {
             AndroidDisconnectCleaner(
                 context = androidContext(),
