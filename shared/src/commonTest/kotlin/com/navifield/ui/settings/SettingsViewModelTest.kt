@@ -1,0 +1,129 @@
+package com.navifield.ui.settings
+
+import app.cash.turbine.test
+import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.model.AppResult
+import com.navifield.domain.model.ConnectionTestResult
+import com.navifield.domain.model.DomainError
+import com.navifield.domain.model.ServerConfig
+import com.navifield.domain.model.ThemeMode
+import com.navifield.domain.repository.AppPreferencesRepository
+import com.navifield.domain.repository.AuthRepository
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SettingsViewModelTest {
+    private val testDispatcher = StandardTestDispatcher()
+    private val dispatchers =
+        object : AppDispatchers {
+            override val io: CoroutineDispatcher = testDispatcher
+            override val default: CoroutineDispatcher = testDispatcher
+            override val main: CoroutineDispatcher = testDispatcher
+        }
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun themeSelectionUpdatesPreferencesAndDisconnectDialogPropagatesClearAllSecrets() =
+        runTest(testDispatcher) {
+            val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
+            val authRepo = FakeAuthRepo(prefsRepo)
+            val viewModel = SettingsViewModel(authRepo, prefsRepo, dispatchers)
+            advanceUntilIdle()
+
+            assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
+            assertEquals("https://music.example.com", viewModel.uiState.value.serverConfig?.baseUrl)
+
+            viewModel.onThemeModeSelected(ThemeMode.LIGHT)
+            advanceUntilIdle()
+            assertEquals(ThemeMode.LIGHT, viewModel.uiState.value.themeMode)
+
+            viewModel.onRequestDisconnect()
+            assertTrue(viewModel.uiState.value.showDisconnectDialog)
+            assertFalse(viewModel.uiState.value.clearAllSecretsChecked)
+
+            viewModel.onClearAllSecretsToggled(true)
+            assertTrue(viewModel.uiState.value.clearAllSecretsChecked)
+
+            viewModel.events.test {
+                viewModel.onConfirmDisconnect()
+                advanceUntilIdle()
+                assertEquals(SettingsEvent.Disconnected, awaitItem())
+            }
+
+            assertEquals(true, authRepo.lastDisconnectClearAllSecrets)
+            assertFalse(viewModel.uiState.value.showDisconnectDialog)
+        }
+
+    private class FakePrefsRepo(
+        initialConfig: ServerConfig?,
+    ) : AppPreferencesRepository {
+        val serverConfig = MutableStateFlow(initialConfig)
+        val themeMode = MutableStateFlow(ThemeMode.DARK)
+
+        override fun observeServerConfig(): Flow<ServerConfig?> = serverConfig
+
+        override suspend fun saveServerConfig(config: ServerConfig) {
+            serverConfig.value = config
+        }
+
+        override suspend fun clearServerConfig() {
+            serverConfig.value = null
+        }
+
+        override fun observeThemeMode(): Flow<ThemeMode> = themeMode
+
+        override suspend fun setThemeMode(mode: ThemeMode) {
+            themeMode.value = mode
+        }
+    }
+
+    private class FakeAuthRepo(
+        private val prefs: FakePrefsRepo,
+    ) : AuthRepository {
+        var lastDisconnectClearAllSecrets: Boolean? = null
+
+        override suspend fun testConnection(
+            baseUrl: String,
+            username: String,
+            password: String,
+        ): AppResult<ConnectionTestResult> = AppResult.Failure(DomainError.NetworkUnavailable)
+
+        override suspend fun saveConnection(
+            config: ServerConfig,
+            password: String,
+        ) {
+            prefs.saveServerConfig(config)
+        }
+
+        override suspend fun disconnect(clearAllSecrets: Boolean) {
+            lastDisconnectClearAllSecrets = clearAllSecrets
+            prefs.clearServerConfig()
+        }
+
+        override fun observeServerConfig(): Flow<ServerConfig?> = prefs.observeServerConfig()
+    }
+}

@@ -42,7 +42,7 @@
   * **Acceptance Criteria Covered:** `FR-1.3-03`, `FR-1.3-05`, `BR-1.3-03`, `AC-1.3-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.3-04: Build Onboarding & Settings ViewModels, screens, and wire into `NavifieldApp` + `MainActivity`**
+- [x] **T-1.3-04: Build Onboarding & Settings ViewModels, screens, and wire into `NavifieldApp` + `MainActivity`**
   * **Commit unit:** Single commit after `T-1.3-03`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/onboarding/OnboardingViewModelTest.kt` and `SettingsViewModelTest.kt` (using `Turbine` + fakes) testing validation hints, `isEditMode` pre-fill, Test Connection inline latency/version display, Save & Sync (`PostAuthSyncTrigger` + navigation event), ThemeMode switch, and Disconnect confirmation (`clearAllSecrets` toggle).

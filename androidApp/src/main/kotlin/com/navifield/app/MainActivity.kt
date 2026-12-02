@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.navifield.ui.NavifieldApp
+import com.navifield.ui.NavifieldRoot
 
 /**
  * Root Android activity hosting the Compose Multiplatform application shell.
@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            NavifieldApp(isServerConfigured = false)
+            NavifieldRoot()
         }
     }
 }

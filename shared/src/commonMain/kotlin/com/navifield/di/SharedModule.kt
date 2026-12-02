@@ -15,8 +15,11 @@ import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PostAuthSyncTrigger
+import com.navifield.ui.onboarding.OnboardingViewModel
+import com.navifield.ui.settings.SettingsViewModel
 import io.ktor.client.HttpClient
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
@@ -45,6 +48,21 @@ val sharedCoreModule: Module =
                 secretStore = get(),
                 preferencesRepository = get(),
                 disconnectCleaners = getAll<DisconnectCleaner>(),
+            )
+        }
+        viewModel { (isEditMode: Boolean) ->
+            OnboardingViewModel(
+                authRepository = get(),
+                postAuthSyncTrigger = get(),
+                dispatchers = get(),
+                isEditMode = isEditMode,
+            )
+        }
+        viewModel {
+            SettingsViewModel(
+                authRepository = get(),
+                preferencesRepository = get(),
+                dispatchers = get(),
             )
         }
     }
