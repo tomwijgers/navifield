@@ -84,7 +84,7 @@ Define all versions centrally in `gradle/libs.versions.toml`:
   * `kotlinx-serialization-json`: `1.8.1`.
   * `kotlinx-datetime`: `0.6.2`.
   * `koin`: `4.0.4` (`koin-core`, `koin-android`, `koin-compose`, `koin-compose-viewmodel`, `koin-test`).
-  * `androidx.room`: `2.8.0` (`room-runtime`, `room-compiler`) + `androidx.sqlite:sqlite-bundled`: `2.5.1` (`BundledSQLiteDriver`).
+  * `androidx.room`: `2.8.0` (`room-runtime`, `room-compiler`) + `androidx.sqlite:sqlite-bundled`: `2.6.0` (`BundledSQLiteDriver`).
   * `ktor`: `3.1.3` (declared in catalog for `1.3`/`1.4` readiness).
   * `coil3`: `3.1.0` (declared in catalog for `1.4` readiness).
   * `androidx.datastore:datastore-preferences-core`: `1.1.4` (declared in catalog for `1.3` readiness).

@@ -18,6 +18,7 @@ kotlin {
 
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_17)
+            freeCompilerArgs.add("-Xexpect-actual-classes")
         }
 
         withHostTest {
@@ -74,6 +75,47 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+val sqliteJniHost: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+}
+
+val sqliteJniDir = layout.buildDirectory.dir("sqlite-jni")
+
+val extractSqliteJniHost by tasks.registering(Sync::class) {
+    from(
+        sqliteJniHost.elements.map { files ->
+            files.filter { it.asFile.name.startsWith("sqlite-bundled-jvm") && it.asFile.name.endsWith(".jar") }
+                .map { zipTree(it) }
+        },
+    )
+    include("**/*sqliteJni*")
+    into(sqliteJniDir)
+}
+
 dependencies {
     add("kspAndroid", libs.androidx.room.compiler)
+    sqliteJniHost(libs.androidx.sqlite.bundled.jvm)
+}
+
+val osName = System.getProperty("os.name").lowercase()
+val osArch = System.getProperty("os.arch").lowercase()
+val hostArch = if (osArch.contains("aarch64") || osArch.contains("arm64")) "arm64" else "x64"
+val (hostSqliteFolder, hostSqliteLibName) =
+    when {
+        osName.contains("mac") || osName.contains("darwin") -> "osx_$hostArch" to "libsqliteJni.dylib"
+        osName.contains("win") -> "windows_x64" to "sqliteJni.dll"
+        else -> "linux_$hostArch" to "libsqliteJni.so"
+    }
+
+tasks.withType<Test>().configureEach {
+    javaLauncher.set(
+        javaToolchains.launcherFor {
+            languageVersion.set(JavaLanguageVersion.of(17))
+        },
+    )
+    dependsOn(extractSqliteJniHost)
+    val nativeDir = sqliteJniDir.map { it.dir("natives/$hostSqliteFolder").asFile.absolutePath }
+    systemProperty("androidx.sqlite.driver.bundled.path", nativeDir.get())
+    systemProperty("androidx.sqlite.driver.bundled.name", hostSqliteLibName)
 }

@@ -38,7 +38,7 @@
   * **Acceptance Criteria Covered:** `FR-1.1-04`, `BR-1.1-01`, `BR-1.1-02`, `AC-1.1-03`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.1-03: Scaffold Room KMP `NavifieldDatabase` with `SchemaMetaEntity` & `SchemaMetaDao`**
+- [x] **T-1.1-03: Scaffold Room KMP `NavifieldDatabase` with `SchemaMetaEntity` & `SchemaMetaDao`**
   * **Commit unit:** Single commit after `T-1.1-02`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/local/NavifieldDatabaseTest.kt` (Robolectric + in-memory `Room.inMemoryDatabaseBuilder`) verifying:
