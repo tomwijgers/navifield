@@ -9,6 +9,7 @@ import com.navifield.domain.model.ServerConfig
 import com.navifield.domain.model.ThemeMode
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -78,6 +79,29 @@ class SettingsViewModelTest {
             assertFalse(viewModel.uiState.value.showDisconnectDialog)
         }
 
+    @Test
+    fun duplicateDisconnectConfirmationCallsWhileInFlightAreIgnored() =
+        runTest(testDispatcher) {
+            val disconnectGate = CompletableDeferred<Unit>()
+            val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
+            val authRepo = FakeAuthRepo(prefsRepo, disconnectDeferred = disconnectGate)
+            val viewModel = SettingsViewModel(authRepo, prefsRepo, dispatchers)
+            advanceUntilIdle()
+
+            viewModel.onRequestDisconnect()
+            viewModel.onConfirmDisconnect()
+            testScheduler.runCurrent()
+            assertTrue(viewModel.uiState.value.isDisconnecting)
+            viewModel.onConfirmDisconnect()
+            testScheduler.runCurrent()
+
+            disconnectGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(1, authRepo.disconnectCalls)
+            assertFalse(viewModel.uiState.value.isDisconnecting)
+        }
+
     private class FakePrefsRepo(
         initialConfig: ServerConfig?,
     ) : AppPreferencesRepository {
@@ -103,8 +127,10 @@ class SettingsViewModelTest {
 
     private class FakeAuthRepo(
         private val prefs: FakePrefsRepo,
+        private val disconnectDeferred: CompletableDeferred<Unit>? = null,
     ) : AuthRepository {
         var lastDisconnectClearAllSecrets: Boolean? = null
+        var disconnectCalls = 0
 
         override suspend fun testConnection(
             baseUrl: String,
@@ -120,6 +146,8 @@ class SettingsViewModelTest {
         }
 
         override suspend fun disconnect(clearAllSecrets: Boolean) {
+            disconnectCalls++
+            disconnectDeferred?.await()
             lastDisconnectClearAllSecrets = clearAllSecrets
             prefs.clearServerConfig()
         }

@@ -9,6 +9,7 @@ import com.navifield.domain.model.ConnectionTestResult
 import com.navifield.domain.model.DomainError
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -93,6 +94,7 @@ class OnboardingViewModel(
 
     fun onTestConnection() {
         val current = _uiState.value
+        if (current.isTestingConnection || current.isSaving) return
         val normalizedUrl = validateInputs(current) ?: return
 
         viewModelScope.launch(dispatchers.io) {
@@ -121,23 +123,39 @@ class OnboardingViewModel(
 
     fun onSaveAndSync() {
         val current = _uiState.value
+        if (current.isTestingConnection || current.isSaving) return
         val normalizedUrl = validateInputs(current) ?: return
 
         viewModelScope.launch(dispatchers.io) {
             _uiState.update { it.copy(isSaving = true, error = null) }
             when (val result = authRepository.testConnection(normalizedUrl, current.username.trim(), current.password)) {
                 is AppResult.Success -> {
-                    authRepository.saveConnection(config = result.value.config, password = current.password)
-                    postAuthSyncTrigger.triggerInitialSync()
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            serverUrl = result.value.config.baseUrl,
-                            testResult = result.value,
-                            error = null,
-                        )
+                    try {
+                        authRepository.saveConnection(config = result.value.config, password = current.password)
+                        postAuthSyncTrigger.triggerInitialSync()
+                        _uiState.update {
+                            it.copy(
+                                isSaving = false,
+                                serverUrl = result.value.config.baseUrl,
+                                testResult = result.value,
+                                error = null,
+                            )
+                        }
+                        _events.emit(OnboardingEvent.Connected)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (e: Exception) {
+                        _uiState.update {
+                            it.copy(
+                                isSaving = false,
+                                error =
+                                    DomainError.ServerError(
+                                        code = 0,
+                                        message = e.message ?: "Failed to save server credentials",
+                                    ),
+                            )
+                        }
                     }
-                    _events.emit(OnboardingEvent.Connected)
                 }
                 is AppResult.Failure ->
                     _uiState.update {

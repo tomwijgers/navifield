@@ -8,6 +8,7 @@ import com.navifield.domain.model.DomainError
 import com.navifield.domain.model.ServerConfig
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -22,6 +23,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -128,9 +131,60 @@ class OnboardingViewModelTest {
             assertEquals("tom", state.username)
         }
 
+    @Test
+    fun saveAndSyncResetsSavingFlagAndSurfacesStorageErrorWhenPersistenceThrows() =
+        runTest(testDispatcher) {
+            val expectedConfig = ServerConfig(baseUrl = "https://music.example.com", username = "alex")
+            val authRepo =
+                FakeAuthRepository(
+                    pingResult = AppResult.Success(ConnectionTestResult(expectedConfig, latencyMs = 15L)),
+                    throwOnSave = IllegalStateException("Keystore unavailable"),
+                )
+            val viewModel = OnboardingViewModel(authRepo, PostAuthSyncTrigger {}, dispatchers)
+
+            viewModel.onServerUrlChanged("https://music.example.com")
+            viewModel.onUsernameChanged("alex")
+            viewModel.onPasswordChanged("secret")
+            viewModel.onSaveAndSync()
+            advanceUntilIdle()
+
+            assertFalse(viewModel.uiState.value.isSaving)
+            val error = assertIs<DomainError.ServerError>(viewModel.uiState.value.error)
+            assertTrue(error.message.contains("Keystore unavailable"))
+        }
+
+    @Test
+    fun duplicateTestConnectionAndSaveClicksAreIgnoredWhileInFlight() =
+        runTest(testDispatcher) {
+            val expectedConfig = ServerConfig(baseUrl = "https://music.example.com", username = "alex")
+            val pingGate = CompletableDeferred<AppResult<ConnectionTestResult>>()
+            val authRepo = FakeAuthRepository(pingDeferred = pingGate)
+            val viewModel = OnboardingViewModel(authRepo, PostAuthSyncTrigger {}, dispatchers)
+
+            viewModel.onServerUrlChanged("https://music.example.com")
+            viewModel.onUsernameChanged("alex")
+            viewModel.onPasswordChanged("secret")
+
+            viewModel.onTestConnection()
+            testScheduler.runCurrent()
+            assertTrue(viewModel.uiState.value.isTestingConnection)
+            viewModel.onTestConnection()
+            viewModel.onSaveAndSync()
+            testScheduler.runCurrent()
+
+            pingGate.complete(AppResult.Success(ConnectionTestResult(expectedConfig, latencyMs = 15L)))
+            advanceUntilIdle()
+
+            assertEquals(1, authRepo.testConnectionCalls)
+            assertNull(authRepo.savedConfig)
+            assertFalse(viewModel.uiState.value.isTestingConnection)
+        }
+
     private class FakeAuthRepository(
         initialConfig: ServerConfig? = null,
         private val pingResult: AppResult<ConnectionTestResult> = AppResult.Failure(DomainError.NetworkUnavailable),
+        private val pingDeferred: CompletableDeferred<AppResult<ConnectionTestResult>>? = null,
+        private val throwOnSave: Throwable? = null,
     ) : AuthRepository {
         private val configFlow = MutableStateFlow(initialConfig)
         var testConnectionCalls = 0
@@ -143,13 +197,14 @@ class OnboardingViewModelTest {
             password: String,
         ): AppResult<ConnectionTestResult> {
             testConnectionCalls++
-            return pingResult
+            return pingDeferred?.await() ?: pingResult
         }
 
         override suspend fun saveConnection(
             config: ServerConfig,
             password: String,
         ) {
+            throwOnSave?.let { throw it }
             savedConfig = config
             savedPassword = password
             configFlow.value = config

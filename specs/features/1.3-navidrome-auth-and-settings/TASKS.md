@@ -56,7 +56,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-1.3-01` through `T-1.3-04` completed with one commit per task.
-- [ ] Confirmed zero `EncryptedSharedPreferences` usage and zero secret/salt/token logging.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-1.3-01` through `T-1.3-04` completed with one commit per task.
+- [x] Confirmed zero `EncryptedSharedPreferences` usage and zero secret/salt/token logging.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

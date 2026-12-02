@@ -90,12 +90,18 @@ class SettingsViewModel(
     }
 
     fun onConfirmDisconnect() {
-        val clearAll = _uiState.value.clearAllSecretsChecked
+        val current = _uiState.value
+        if (current.isDisconnecting) return
+        val clearAll = current.clearAllSecretsChecked
         viewModelScope.launch(dispatchers.io) {
             _uiState.update { it.copy(isDisconnecting = true, showDisconnectDialog = false) }
-            authRepository.disconnect(clearAllSecrets = clearAll)
-            _uiState.update { it.copy(isDisconnecting = false, clearAllSecretsChecked = false) }
-            _events.emit(SettingsEvent.Disconnected)
+            try {
+                authRepository.disconnect(clearAllSecrets = clearAll)
+                _uiState.update { it.copy(clearAllSecretsChecked = false) }
+                _events.emit(SettingsEvent.Disconnected)
+            } finally {
+                _uiState.update { it.copy(isDisconnecting = false) }
+            }
         }
     }
 }
