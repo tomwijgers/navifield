@@ -20,7 +20,7 @@
   * **Acceptance Criteria Covered:** `FR-1.2-01`, `BR-1.2-01`, `BR-1.2-02`, `AC-1.2-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.2-02: Implement `DomainError.toUserMessage()`, `VerificationBadge`, banners, and state views**
+- [x] **T-1.2-02: Implement `DomainError.toUserMessage()`, `VerificationBadge`, banners, and state views**
   * **Commit unit:** Single commit after `T-1.2-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/components/DomainErrorMapperTest.kt` verifying every `DomainError` variant maps to a clear, non-empty user message with zero raw exception/stack-trace tokens.

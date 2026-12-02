@@ -35,6 +35,7 @@ kotlin {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
+            implementation(libs.compose.material.icons.extended)
             implementation(libs.compose.ui)
             implementation(libs.compose.navigation)
             implementation(libs.lifecycle.viewmodel.compose)
@@ -66,6 +67,8 @@ kotlin {
                 implementation(libs.robolectric)
                 implementation(libs.androidx.test.core.ktx)
                 implementation(libs.compose.ui.test)
+                implementation(libs.androidx.compose.ui.test.junit4)
+                implementation(libs.androidx.compose.ui.test.manifest)
             }
         }
     }
