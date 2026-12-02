@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
@@ -64,7 +66,7 @@ fun TrackRow(
 
     val clickableModifier =
         if (onClick != null) {
-            Modifier.clickable(onClick = onClick)
+            Modifier.clickable(enabled = !unavailableOffline, onClick = onClick)
         } else {
             Modifier
         }
@@ -97,6 +99,7 @@ fun TrackRow(
             modifier =
                 Modifier
                     .weight(1f)
+                    .semantics(mergeDescendants = true) {}
                     .alpha(if (unavailableOffline) OFFLINE_UNAVAILABLE_ALPHA else 1f),
             verticalArrangement = Arrangement.spacedBy(spacing.spaceXS),
         ) {
@@ -115,6 +118,26 @@ fun TrackRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (unavailableOffline) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.spaceXS),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CloudOff,
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(spacing.spaceMD),
+                    )
+                    Text(
+                        text = "Unavailable offline",
+                        style = typography.labelMono,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
 
         VerificationBadge(state = verificationState)

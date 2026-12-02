@@ -175,4 +175,29 @@ class DetailScreensUiTest {
             .performClick()
         assertEquals(1, backClicks)
     }
+
+    @Test
+    fun albumDetailWithOnlyDiscTwoShowsDisc2HeaderPerMaxDiscNumberRule() {
+        val discTwoOnlyTracks =
+            listOf(
+                Track("tr-d2", "al-1", "ar-1", "Bonus Disc Track", "Boards of Canada", "Geogaddi", 210, 1, 2, "Electronic", 2002, 945, "flac", 10L, "cov-2", null, false),
+            )
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                AlbumDetailScreenContent(
+                    state =
+                        AlbumDetailUiState.Content(
+                            detail = AlbumDetail(sampleAlbum(), discTwoOnlyTracks, 210),
+                            isOffline = false,
+                        ),
+                    onNavigateBack = {},
+                    onOpenArtist = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("album_detail_list").performScrollToNode(hasText("Disc 2"))
+        composeRule.onNodeWithText("Disc 2").assertIsDisplayed()
+    }
 }

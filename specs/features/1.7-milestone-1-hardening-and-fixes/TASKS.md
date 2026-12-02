@@ -56,7 +56,7 @@
   * **Acceptance Criteria Covered:** `FR-1.7-05`, `BR-1.7-04`, `AC-1.7-05`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.7-06: Fix Detail screen header clamping, `max(discNumber) > 1` grouping, `TrackRow` offline cue, and run full Milestone 1 gate**
+- [x] **T-1.7-06: Fix Detail screen header clamping, `max(discNumber) > 1` grouping, `TrackRow` offline cue, and run full Milestone 1 gate**
   * **Commit unit:** Single commit after `T-1.7-05`.
   * **Tests First:**
     * Update `DetailScreensUiTest.kt`, `TrackRowUiTest.kt`, and `RoomCatalogDetailRepositoryTest.kt`.
@@ -68,6 +68,6 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-1.7-01` through `T-1.7-06` completed with one commit per task.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
+- [x] All tasks `T-1.7-01` through `T-1.7-06` completed with one commit per task.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
 - [ ] PR created for `feat/1.7-milestone-1-hardening-and-fixes` against `feat/1.6-detail-screens-ui`.

@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.navifield.domain.model.CoverArtSizeBucket
 import com.navifield.domain.model.Track
 import com.navifield.ui.components.OriginPill
@@ -114,6 +115,8 @@ fun PlaylistDetailScreenContent(
                                 style = typography.displayHeader,
                                 color = colors.textPrimary,
                                 textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             OriginPill(origin = detail.origin)
                             Text(

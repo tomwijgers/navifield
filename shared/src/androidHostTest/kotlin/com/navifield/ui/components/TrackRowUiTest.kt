@@ -125,7 +125,9 @@ class TrackRowUiTest {
     }
 
     @Test
-    fun offlineUncachedTrackExposesUnavailableStateDescription() {
+    fun offlineUncachedTrackExposesUnavailableStateDescriptionVisibleCueAndDisablesClick() {
+        var rowClicks = 0
+
         composeRule.setContent {
             NavifieldTheme(themeMode = ThemeMode.DARK) {
                 TrackRow(
@@ -133,12 +135,17 @@ class TrackRowUiTest {
                     trackNumberLabel = "1",
                     isOffline = true,
                     isLocallyAvailable = false,
+                    onClick = { rowClicks++ },
                 )
             }
         }
 
         composeRule.onNodeWithTag("track_row_tr-1")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Unavailable offline"))
+            .assertIsNotEnabled()
+            .performClick()
+        composeRule.onNodeWithText("Unavailable offline").assertIsDisplayed()
+        assertEquals(0, rowClicks)
     }
 
     @Test
@@ -164,7 +171,7 @@ class TrackRowUiTest {
         }
 
         composeRule.onNodeWithText("3:45").assertIsDisplayed()
-        val titleBounds = composeRule.onNodeWithTag("track_title_tr-1").getUnclippedBoundsInRoot()
+        val titleBounds = composeRule.onNodeWithTag("track_title_tr-1", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val durationBounds = composeRule.onNodeWithText("3:45").getUnclippedBoundsInRoot()
         assertTrue(
             "Expected title right (${titleBounds.right}) <= duration left (${durationBounds.left})",
