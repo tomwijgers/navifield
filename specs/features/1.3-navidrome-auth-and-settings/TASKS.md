@@ -51,12 +51,12 @@
     * Create `OnboardingViewModel.kt`, `OnboardingScreen.kt`, `SettingsViewModel.kt`, `SettingsScreen.kt` under `commonMain/ui/`.
     * Register ViewModels in Koin and wire `NavifieldApp` + `MainActivity` to observe `ServerConfig` & `ThemeMode`.
   * **Acceptance Criteria Covered:** `FR-1.3-01`, `FR-1.3-02`, `FR-1.3-03`, `FR-1.3-04`, `FR-1.3-05`, `AC-1.3-03`.
-  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`
 
 ---
 
 ## Feature Completion Checklist
 - [ ] All tasks `T-1.3-01` through `T-1.3-04` completed with one commit per task.
 - [ ] Confirmed zero `EncryptedSharedPreferences` usage and zero secret/salt/token logging.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`.
+- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
 - [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

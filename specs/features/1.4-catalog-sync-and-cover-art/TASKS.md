@@ -58,7 +58,7 @@
     * Create `CoverArtInterceptor.kt` and `CoilImageLoaderFactory.android.kt` in `androidMain/ui/art/` and `CoverArtImage.kt` in `commonMain/ui/components/`.
     * Update `NavifieldApplication.kt` to configure Coil `SingletonImageLoader` and register `DisconnectCleaner` in Koin.
   * **Acceptance Criteria Covered:** `FR-1.4-03`, `BR-1.4-02`, `AC-1.4-03`.
-  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`
 
 ---
 
@@ -66,5 +66,5 @@
 - [ ] All tasks `T-1.4-01` through `T-1.4-04` completed with one commit per task.
 - [ ] Verified `@Upsert` used across all catalog DAOs (zero `OnConflictStrategy.REPLACE`).
 - [ ] Verified Coil `memoryCacheKey` and `diskCacheKey` use `cover_${coverArtId}_${sizeBucket.px}` exclusively.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`.
+- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
 - [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

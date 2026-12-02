@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-1.1-01: Bootstrap Gradle KMP workspace, version catalog & module build scripts**
+- [x] **T-1.1-01: Bootstrap Gradle KMP workspace, version catalog & module build scripts**
   * **Commit unit:** Single commit on branch `feat/1.1-kmp-gradle-and-core-scaffold`.
   * **Tests First:**
     * Add `shared/src/commonTest/kotlin/com/navifield/SmokeTest.kt` verifying Kotlin 2.2 KMP test execution in `commonTest`.
@@ -64,12 +64,12 @@
     * Create `androidApp/src/main/AndroidManifest.xml`.
     * Create `androidApp/src/main/kotlin/com/navifield/app/NavifieldApplication.kt` and `androidApp/src/main/kotlin/com/navifield/app/MainActivity.kt` (minimal placeholder `setContent` shell).
   * **Acceptance Criteria Covered:** `FR-1.1-02`, `FR-1.1-03`, `AC-1.1-01`, `AC-1.1-02`.
-  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`
 
 ---
 
 ## Feature Completion Checklist
 - [ ] All tasks `T-1.1-01` through `T-1.1-04` completed with one commit per task.
 - [ ] Confirmed zero framework imports (`android.*`, `androidx.*`, `ktor.*`, `coil3.*`, `room.*`) inside `shared/src/commonMain/kotlin/com/navifield/domain`.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`.
+- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
 - [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

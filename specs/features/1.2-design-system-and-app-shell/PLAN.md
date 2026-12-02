@@ -96,5 +96,5 @@ androidApp/src/main/kotlin/com/navifield/app/
   * `NavifieldApp` routes unconfigured launches to `Onboarding` and switches cleanly across `Home`, `Search`, `Library`, and `Settings` (including `Edit Server` -> `Onboarding(isEditMode = true)` back navigation).
 * Verification Gate:
   ```bash
-  ./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug
+  ./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug
   ```

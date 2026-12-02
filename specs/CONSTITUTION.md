@@ -115,7 +115,7 @@ interface SecretStore {
 ## 6. Commands & Verification Gates
 
 * **Unit Tests (Common & Android):** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest` (runs `:shared` KMP common/host tests and `:androidApp` unit tests)
-* **Static Analysis / Lint:** `./gradlew :androidApp:lintDebug :shared:lintAndroidMain`
+* **Static Analysis / Lint:** `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest` (with `lint.checkDependencies = true` in `:androidApp` covering `:shared`)
 * **Build Verification:** `./gradlew :androidApp:assembleDebug`
 
 ## 7. Security, Privacy & Agent Workflow Rules

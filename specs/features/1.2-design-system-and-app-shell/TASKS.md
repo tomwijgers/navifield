@@ -44,12 +44,12 @@
     * Create `NavifieldScaffoldChrome.kt` and `NavifieldApp.kt` in `shared/src/commonMain/kotlin/com/navifield/ui/`.
     * Update `androidApp/src/main/kotlin/com/navifield/app/MainActivity.kt` to render `NavifieldApp(...)`.
   * **Acceptance Criteria Covered:** `FR-1.2-02`, `FR-1.2-04`, `AC-1.2-02`.
-  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`
 
 ---
 
 ## Feature Completion Checklist
 - [ ] All tasks `T-1.2-01` through `T-1.2-03` completed with one commit per task.
 - [ ] Confirmed zero raw hex colors or arbitrary `.dp` literals in `commonMain/ui` outside theme token definitions.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`.
+- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
 - [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
