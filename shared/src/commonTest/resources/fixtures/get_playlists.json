@@ -1,0 +1,22 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.54.3",
+    "openSubsonic": true,
+    "playlists": {
+      "playlist": [
+        {
+          "id": "pl-1",
+          "name": "Late Night Drives",
+          "songCount": 2,
+          "duration": 427,
+          "coverArt": "pl-cov-1",
+          "changed": "2026-01-10T21:15:30Z",
+          "public": true
+        }
+      ]
+    }
+  }
+}

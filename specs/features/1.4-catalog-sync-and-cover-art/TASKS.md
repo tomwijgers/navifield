@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-1.4-01: Add domain catalog models, Subsonic catalog DTOs, and JSON fixture mapper tests**
+- [x] **T-1.4-01: Add domain catalog models, Subsonic catalog DTOs, and JSON fixture mapper tests**
   * **Commit unit:** Single commit on branch `feat/1.4-catalog-sync-and-cover-art` (chained from `1.3`).
   * **Tests First:**
     * Add saved JSON fixtures under `shared/src/commonTest/resources/fixtures/` (`scan_status_idle.json`, `scan_status_scanning.json`, `get_artists.json`, `get_album_list2_page1.json`, `get_album_multi_disc.json`, `get_genres.json`, `get_playlists.json`, `get_playlist_detail.json`, `get_starred2.json`, plus edge-case fixture with missing optional `genre`/`year`/`size`).
@@ -19,7 +19,7 @@
   * **Acceptance Criteria Covered:** `FR-1.4-01`, `AC-1.4-01` (DTO/mapper layer).
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.4-02: Upgrade `NavifieldDatabase` to v2 with catalog entities, DAOs (`@Upsert`), and migration `1 -> 2`**
+- [x] **T-1.4-02: Upgrade `NavifieldDatabase` to v2 with catalog entities, DAOs (`@Upsert`), and migration `1 -> 2`**
   * **Commit unit:** Single commit after `T-1.4-01`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/local/CatalogDatabaseMigrationAndUpsertTest.kt` (Robolectric + Room) verifying:
@@ -31,7 +31,7 @@
   * **Acceptance Criteria Covered:** `BR-1.4-01`, `BR-1.4-03`, `AC-1.4-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.4-03: Implement `DefaultCatalogSyncRepository`, incremental scan diffing, `AndroidConnectivityObserver`, and Settings manual sync**
+- [x] **T-1.4-03: Implement `DefaultCatalogSyncRepository`, incremental scan diffing, `AndroidConnectivityObserver`, and Settings manual sync**
   * **Commit unit:** Single commit after `T-1.4-02`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/sync/DefaultCatalogSyncRepositoryTest.kt` (using `MockEngine` + fake/in-memory catalog store + `Turbine`) testing:
@@ -48,7 +48,7 @@
   * **Acceptance Criteria Covered:** `FR-1.4-01`, `FR-1.4-02`, `FR-1.4-04`, `AC-1.4-01`, `AC-1.4-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.4-04: Implement `CoverArtUrlBuilder`, Coil 3 `CoverArtInterceptor` + `cache/cover_art/` (250 MB LRU) pipeline, and `CoverArtImage`**
+- [x] **T-1.4-04: Implement `CoverArtUrlBuilder`, Coil 3 `CoverArtInterceptor` + `cache/cover_art/` (250 MB LRU) pipeline, and `CoverArtImage`**
   * **Commit unit:** Single commit after `T-1.4-03`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/art/DefaultCoverArtUrlBuilderTest.kt` verifying two signed URLs with different random salts (`s`/`t`) for the same `(coverArtId, sizeBucket)` yield identical `cacheKey == "cover_${coverArtId}_${sizeBucket.px}"`.
@@ -63,8 +63,8 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-1.4-01` through `T-1.4-04` completed with one commit per task.
-- [ ] Verified `@Upsert` used across all catalog DAOs (zero `OnConflictStrategy.REPLACE`).
-- [ ] Verified Coil `memoryCacheKey` and `diskCacheKey` use `cover_${coverArtId}_${sizeBucket.px}` exclusively.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-1.4-01` through `T-1.4-04` completed with one commit per task.
+- [x] Verified `@Upsert` used across all catalog DAOs (zero `OnConflictStrategy.REPLACE`).
+- [x] Verified Coil `memoryCacheKey` and `diskCacheKey` use `cover_${coverArtId}_${sizeBucket.px}` exclusively.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

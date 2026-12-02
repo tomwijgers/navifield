@@ -6,9 +6,12 @@ import com.navifield.domain.model.AppResult
 import com.navifield.domain.model.ConnectionTestResult
 import com.navifield.domain.model.DomainError
 import com.navifield.domain.model.ServerConfig
+import com.navifield.domain.model.SyncStatus
+import com.navifield.domain.model.SyncSummary
 import com.navifield.domain.model.ThemeMode
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
+import com.navifield.domain.repository.CatalogSyncRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -20,11 +23,13 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.Instant
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -52,7 +57,8 @@ class SettingsViewModelTest {
         runTest(testDispatcher) {
             val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
             val authRepo = FakeAuthRepo(prefsRepo)
-            val viewModel = SettingsViewModel(authRepo, prefsRepo, dispatchers)
+            val syncRepo = FakeCatalogSyncRepo()
+            val viewModel = SettingsViewModel(authRepo, prefsRepo, syncRepo, dispatchers)
             advanceUntilIdle()
 
             assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
@@ -85,7 +91,8 @@ class SettingsViewModelTest {
             val disconnectGate = CompletableDeferred<Unit>()
             val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
             val authRepo = FakeAuthRepo(prefsRepo, disconnectDeferred = disconnectGate)
-            val viewModel = SettingsViewModel(authRepo, prefsRepo, dispatchers)
+            val syncRepo = FakeCatalogSyncRepo()
+            val viewModel = SettingsViewModel(authRepo, prefsRepo, syncRepo, dispatchers)
             advanceUntilIdle()
 
             viewModel.onRequestDisconnect()
@@ -101,6 +108,59 @@ class SettingsViewModelTest {
             assertEquals(1, authRepo.disconnectCalls)
             assertFalse(viewModel.uiState.value.isDisconnecting)
         }
+
+    @Test
+    fun syncNowTriggersCatalogSyncAndUpdatesSyncStatusText() =
+        runTest(testDispatcher) {
+            val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
+            val authRepo = FakeAuthRepo(prefsRepo)
+            val syncRepo = FakeCatalogSyncRepo()
+            val viewModel = SettingsViewModel(authRepo, prefsRepo, syncRepo, dispatchers)
+            advanceUntilIdle()
+
+            syncRepo.statusFlow.value = SyncStatus.Syncing(completedAlbums = 3, totalAlbums = 10)
+            testScheduler.runCurrent()
+            assertTrue(viewModel.uiState.value.isSyncing)
+            assertTrue(viewModel.uiState.value.syncStatusText?.contains("3") == true)
+
+            // Duplicate sync while active should be ignored cleanly.
+            viewModel.onSyncNow()
+            advanceUntilIdle()
+            assertEquals(0, syncRepo.syncCalls)
+
+            val summary =
+                SyncSummary(
+                    artistCount = 4,
+                    albumCount = 10,
+                    trackCount = 95,
+                    playlistCount = 2,
+                    genreCount = 3,
+                    wasIncremental = false,
+                    syncedAt = Instant.parse("2026-02-01T12:00:00Z"),
+                )
+            syncRepo.statusFlow.value = SyncStatus.Success(summary)
+            testScheduler.runCurrent()
+            assertFalse(viewModel.uiState.value.isSyncing)
+            assertNotNull(viewModel.uiState.value.syncStatusText)
+
+            viewModel.onSyncNow()
+            advanceUntilIdle()
+            assertEquals(1, syncRepo.syncCalls)
+        }
+
+    private class FakeCatalogSyncRepo : CatalogSyncRepository {
+        val statusFlow = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
+        var syncCalls = 0
+
+        override fun observeSyncStatus(): Flow<SyncStatus> = statusFlow
+
+        override suspend fun syncCatalog(forceFull: Boolean): AppResult<SyncSummary> {
+            syncCalls++
+            val summary = SyncSummary(1, 1, 1, 0, 1, wasIncremental = false, syncedAt = Instant.parse("2026-02-01T12:00:00Z"))
+            statusFlow.value = SyncStatus.Success(summary)
+            return AppResult.Success(summary)
+        }
+    }
 
     private class FakePrefsRepo(
         initialConfig: ServerConfig?,

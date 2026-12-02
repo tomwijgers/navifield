@@ -2,16 +2,22 @@ package com.navifield.di
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import coil3.ImageLoader
 import com.navifield.data.local.NavifieldDatabase
 import com.navifield.data.local.createNavifieldDatabase
+import com.navifield.data.local.dao.CatalogDao
 import com.navifield.data.local.dao.SchemaMetaDao
+import com.navifield.data.network.AndroidConnectivityObserver
 import com.navifield.data.preferences.createPreferencesDataStore
 import com.navifield.data.repository.AndroidDisconnectCleaner
 import com.navifield.data.security.AeadCipher
 import com.navifield.data.security.AndroidKeystoreAead
 import com.navifield.data.security.DataStoreSecretStore
+import com.navifield.domain.repository.ConnectivityObserver
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.SecretStore
+import com.navifield.ui.art.CoilImageLoaderFactory
+import com.navifield.ui.art.CoverArtInterceptor
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.dsl.bind
@@ -32,6 +38,7 @@ actual fun platformModule(): Module =
             )
         }
         single<SchemaMetaDao> { get<NavifieldDatabase>().schemaMetaDao() }
+        single<CatalogDao> { get<NavifieldDatabase>().catalogDao() }
         single<DataStore<Preferences>>(PREFERENCES_DATASTORE_QUALIFIER) {
             createPreferencesDataStore(context = androidContext(), fileName = APP_PREFERENCES_FILE)
         }
@@ -44,6 +51,20 @@ actual fun platformModule(): Module =
                 dataStore = get(SECRETS_DATASTORE_QUALIFIER),
                 aeadCipher = get(),
                 dispatchers = get(),
+            )
+        }
+        single<ConnectivityObserver> { AndroidConnectivityObserver(context = androidContext()) }
+        single {
+            CoverArtInterceptor(
+                coverArtUrlBuilder = get(),
+                connectivityObserver = get(),
+            )
+        }
+        single<ImageLoader> {
+            CoilImageLoaderFactory.create(
+                context = androidContext(),
+                httpClient = get(),
+                coverArtInterceptor = get(),
             )
         }
         single {
