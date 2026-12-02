@@ -78,7 +78,7 @@ fun NavifieldRoot(
             RootAppState(
                 serverConfig = config,
                 themeMode = theme,
-                isOffline = !isOnline || syncStatus is SyncStatus.Offline,
+                isOffline = !isOnline,
                 isSyncing = syncStatus is SyncStatus.Syncing,
                 syncProgress = progress,
             )

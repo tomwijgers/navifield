@@ -10,6 +10,7 @@ import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.ui.components.toUserMessage
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -43,6 +44,7 @@ class SettingsViewModel(
     private val preferencesRepository: AppPreferencesRepository,
     private val catalogSyncRepository: CatalogSyncRepository,
     private val dispatchers: AppDispatchers,
+    private val syncScope: CoroutineScope? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
@@ -74,7 +76,8 @@ class SettingsViewModel(
 
     fun onSyncNow() {
         if (_uiState.value.isSyncing) return
-        viewModelScope.launch(dispatchers.io) {
+        val scope = syncScope ?: viewModelScope
+        scope.launch(dispatchers.io) {
             catalogSyncRepository.syncCatalog(forceFull = false)
         }
     }

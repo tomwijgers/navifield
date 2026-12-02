@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-1.7-01: Harden catalog sync integrity, cancellation recovery, app-scoped manual sync, and JSON null decoding**
+- [x] **T-1.7-01: Harden catalog sync integrity, cancellation recovery, app-scoped manual sync, and JSON null decoding**
   * **Commit unit:** Single commit on branch `feat/1.7-milestone-1-hardening-and-fixes` (after `docs(1.7)` spec commit).
   * **Tests First:**
     * Update `DefaultCatalogSyncRepositoryTest.kt`: verify mid-sync failure followed by incremental sync fetches unfetched albums' tracks, cancellation resets `SyncStatus.Syncing` to `SyncStatus.Idle`, `clearLocalData()` cancels in-flight syncs, `SyncStatus.Offline` clears on reconnect, and local exceptions map to `DomainError.ServerError`.

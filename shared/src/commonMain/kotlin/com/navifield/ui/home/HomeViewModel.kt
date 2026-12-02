@@ -9,11 +9,11 @@ import com.navifield.domain.model.SyncStatus
 import com.navifield.domain.repository.CatalogQueryRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class HomeUiState(
@@ -36,6 +36,7 @@ class HomeViewModel(
     private val catalogSyncRepository: CatalogSyncRepository,
     private val connectivityObserver: ConnectivityObserver,
     private val dispatchers: AppDispatchers,
+    private val syncScope: CoroutineScope? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -52,7 +53,7 @@ class HomeViewModel(
                     recentlyAddedAlbums = albums,
                     serverPlaylists = playlists,
                     syncStatus = syncStatus,
-                    isOffline = !isOnline || syncStatus is SyncStatus.Offline,
+                    isOffline = !isOnline,
                     isSyncing = syncStatus is SyncStatus.Syncing,
                     isLoading = false,
                 )
@@ -64,7 +65,8 @@ class HomeViewModel(
 
     fun onSyncNow() {
         if (_uiState.value.isSyncing) return
-        viewModelScope.launch(dispatchers.io) {
+        val scope = syncScope ?: viewModelScope
+        scope.launch(dispatchers.io) {
             catalogSyncRepository.syncCatalog(forceFull = false)
         }
     }

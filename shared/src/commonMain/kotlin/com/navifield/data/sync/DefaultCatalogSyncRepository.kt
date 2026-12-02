@@ -17,14 +17,19 @@ import com.navifield.domain.repository.ConnectivityObserver
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.SecretStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import kotlin.concurrent.Volatile
 
 /**
  * Default [CatalogSyncRepository] implementing scan-status fast path, diffed album sync,
@@ -44,10 +49,26 @@ class DefaultCatalogSyncRepository(
     private val syncMutex = Mutex()
     private val _syncStatus = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
 
-    override fun observeSyncStatus(): Flow<SyncStatus> = _syncStatus.asStateFlow()
+    @Volatile
+    private var activeSyncJob: Job? = null
+
+    override fun observeSyncStatus(): Flow<SyncStatus> =
+        combine(_syncStatus, connectivityObserver.observeIsOnline()) { status, isOnline ->
+            if (status is SyncStatus.Offline && isOnline) {
+                SyncStatus.Idle
+            } else {
+                status
+            }
+        }.distinctUntilChanged()
 
     override suspend fun clearLocalData() {
-        _syncStatus.value = SyncStatus.Idle
+        val running = activeSyncJob
+        if (running != null && running != currentCoroutineContext()[Job]) {
+            running.cancelAndJoin()
+        }
+        syncMutex.withLock {
+            _syncStatus.value = SyncStatus.Idle
+        }
     }
 
     override suspend fun syncCatalog(forceFull: Boolean): AppResult<SyncSummary> =
@@ -64,13 +85,20 @@ class DefaultCatalogSyncRepository(
                 return@withLock AppResult.Failure(DomainError.Unauthorized)
             }
 
+            activeSyncJob = currentCoroutineContext()[Job]
             return@withLock try {
                 executeSyncLocked(config = config, password = password, forceFull = forceFull)
             } catch (cancelled: CancellationException) {
+                if (_syncStatus.value is SyncStatus.Syncing) {
+                    _syncStatus.value = SyncStatus.Idle
+                }
                 throw cancelled
-            } catch (_: Throwable) {
-                _syncStatus.value = SyncStatus.Error(DomainError.NetworkUnavailable)
-                AppResult.Failure(DomainError.NetworkUnavailable)
+            } catch (_: Exception) {
+                val error = DomainError.ServerError(code = -1, message = "Failed to save synced catalog locally")
+                _syncStatus.value = SyncStatus.Error(error)
+                AppResult.Failure(error)
+            } finally {
+                activeSyncJob = null
             }
         }
 
@@ -135,7 +163,7 @@ class DefaultCatalogSyncRepository(
             }
         localStore.upsertArtists(artists)
 
-        val allServerAlbums = mutableListOf<Album>()
+        val allServerAlbumsById = linkedMapOf<String, Album>()
         var offset = 0
         while (true) {
             val page =
@@ -144,7 +172,7 @@ class DefaultCatalogSyncRepository(
                         catalogApi.getAlbumList2(
                             config = config,
                             password = password,
-                            type = "newest",
+                            type = "alphabeticalByName",
                             size = albumPageSize,
                             offset = offset,
                         )
@@ -152,25 +180,33 @@ class DefaultCatalogSyncRepository(
                     is AppResult.Success -> pageResult.value
                     is AppResult.Failure -> return failWith(pageResult.error)
                 }
-            if (page.isNotEmpty()) {
-                localStore.upsertAlbumsPage(page)
-                allServerAlbums += page
-            }
+            page.forEach { album -> allServerAlbumsById[album.id] = album }
             if (page.size < albumPageSize) break
             offset += page.size
         }
 
-        val albumsToFetch =
-            allServerAlbums.filter { incoming ->
-                if (forceFull) {
-                    true
-                } else {
-                    val snapshot = localAlbumSnapshots[incoming.id]
+        val allServerAlbums = allServerAlbumsById.values.toList()
+        val albumsToFetch = mutableListOf<Album>()
+        val unchangedAlbums = mutableListOf<Album>()
+        allServerAlbums.forEach { incoming ->
+            val snapshot = localAlbumSnapshots[incoming.id]
+            val needsFetch =
+                forceFull ||
                     snapshot == null ||
-                        snapshot.songCount != incoming.songCount ||
-                        snapshot.createdAt != incoming.createdAt
-                }
+                    snapshot.songCount != incoming.songCount ||
+                    snapshot.createdAt != incoming.createdAt ||
+                    (incoming.songCount > 0 && snapshot.actualTrackCount != incoming.songCount)
+            if (needsFetch) {
+                albumsToFetch += incoming
+            } else {
+                unchangedAlbums += incoming
             }
+        }
+        // Only persist metadata-only updates for albums whose tracks are already locally complete.
+        // Albums needing track detail fetch are committed atomically with their tracks in upsertAlbumWithTracks.
+        if (unchangedAlbums.isNotEmpty()) {
+            localStore.upsertAlbumsPage(unchangedAlbums)
+        }
 
         _syncStatus.value = SyncStatus.Syncing(completedAlbums = 0, totalAlbums = albumsToFetch.size)
 

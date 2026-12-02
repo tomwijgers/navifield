@@ -101,7 +101,7 @@ data class SubsonicGenresContainerDto(
 
 @Serializable
 data class SubsonicGenreDto(
-    val value: String,
+    val value: String = "",
     val songCount: Int = 0,
     val albumCount: Int = 0,
 )

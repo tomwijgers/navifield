@@ -28,9 +28,12 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import kotlinx.io.IOException
@@ -184,6 +187,7 @@ class DefaultCatalogSyncRepositoryTest {
                     albums["al-modified"] = Album("al-modified", "ar-1", "Artist 1", "Changed", 2021, null, 1, 100, null, unchangedCreated, false)
                     albums["al-deleted"] = Album("al-deleted", "ar-deleted", "Removed", "Gone", 2019, null, 1, 100, null, unchangedCreated, false)
                     tracks["tr-keep"] = Track("tr-keep", "al-unchanged", "ar-1", "Keep", "Artist 1", "Same", 100, 1, 1, null, 2020, null, null, 0L, null, unchangedCreated, false)
+                    tracks["tr-keep-2"] = Track("tr-keep-2", "al-unchanged", "ar-1", "Keep 2", "Artist 1", "Same", 100, 2, 1, null, 2020, null, null, 0L, null, unchangedCreated, false)
                     tracks["tr-gone"] = Track("tr-gone", "al-deleted", "ar-deleted", "Gone", "Removed", "Gone", 100, 1, 1, null, 2019, null, null, 0L, null, unchangedCreated, false)
                 }
 
@@ -323,6 +327,169 @@ class DefaultCatalogSyncRepositoryTest {
             assertEquals(SyncStatus.Idle, repo.observeSyncStatus().first())
         }
 
+    @Test
+    fun midSyncFailureDoesNotPreventNextIncrementalSyncFromFetchingRemainingAlbumTracks() =
+        runTest {
+            val localStore = InMemoryCatalogLocalStore()
+            var failSecondAlbum = true
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/rest/getScanStatus" -> jsonOk(scanStatusJson(scanning = false, count = 2, lastScan = "s2"))
+                        "/rest/getArtists" -> jsonOk(artistsJson(listOf("ar-1" to "Artist 1")))
+                        "/rest/getAlbumList2" ->
+                            jsonOk(
+                                albumListJson(
+                                    listOf(
+                                        sampleAlbumJson("al-1", 1, "2025-10-01T00:00:00Z"),
+                                        sampleAlbumJson("al-2", 1, "2025-10-02T00:00:00Z"),
+                                    ),
+                                ),
+                            )
+                        "/rest/getAlbum" ->
+                            when (request.url.parameters["id"]) {
+                                "al-1" -> jsonOk(albumDetailJson("al-1", "ar-1", listOf("tr-1")))
+                                "al-2" ->
+                                    if (failSecondAlbum) {
+                                        throw IOException("Connection reset mid-sync")
+                                    } else {
+                                        jsonOk(albumDetailJson("al-2", "ar-1", listOf("tr-2")))
+                                    }
+                                else -> error("Unexpected ${request.url.encodedPath}")
+                            }
+                        "/rest/getGenres" -> jsonOk(genresJson("Electronic", 2, 2))
+                        "/rest/getPlaylists" -> jsonOk("""{"subsonic-response":{"status":"ok","playlists":{"playlist":[]}}}""")
+                        "/rest/getStarred2" -> jsonOk(starredJson(emptyList(), emptyList(), emptyList()))
+                        else -> error("Unexpected ${request.url.encodedPath}")
+                    }
+                }
+            val repo = createRepo(engine, localStore)
+
+            val firstResult = repo.syncCatalog(forceFull = false)
+            assertIs<AppResult.Failure>(firstResult)
+            assertTrue(localStore.tracks.containsKey("tr-1"))
+            assertFalse(localStore.tracks.containsKey("tr-2"))
+
+            failSecondAlbum = false
+            val secondResult = repo.syncCatalog(forceFull = false)
+            assertIs<AppResult.Success<*>>(secondResult)
+            assertTrue(localStore.albums.containsKey("al-2"))
+            assertTrue(localStore.tracks.containsKey("tr-2"))
+        }
+
+    @Test
+    fun cancellingInFlightSyncResetsStatusToIdleAndClearLocalDataCancelsActiveSync() =
+        runTest {
+            val localStore = InMemoryCatalogLocalStore()
+            val albumFetchEntered = CompletableDeferred<Unit>()
+            val releaseAlbumFetch = CompletableDeferred<Unit>()
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/rest/getScanStatus" -> jsonOk(scanStatusJson(scanning = false, count = 1, lastScan = "s1"))
+                        "/rest/getArtists" -> jsonOk(artistsJson(listOf("ar-1" to "Artist 1")))
+                        "/rest/getAlbumList2" -> jsonOk(albumListJson(listOf(sampleAlbumJson("al-1", 1, "2025-10-01T00:00:00Z"))))
+                        "/rest/getAlbum" -> {
+                            albumFetchEntered.complete(Unit)
+                            releaseAlbumFetch.await()
+                            jsonOk(albumDetailJson("al-1", "ar-1", listOf("tr-1")))
+                        }
+                        else -> error("Unexpected ${request.url.encodedPath}")
+                    }
+                }
+            val repo = createRepo(engine, localStore)
+
+            val syncJob = launch { repo.syncCatalog(forceFull = false) }
+            albumFetchEntered.await()
+            assertIs<SyncStatus.Syncing>(repo.observeSyncStatus().first())
+
+            syncJob.cancelAndJoin()
+            assertEquals(SyncStatus.Idle, repo.observeSyncStatus().first())
+
+            // Second sync blocked mid-flight, cancelled cleanly by clearLocalData() without resurrecting rows
+            val secondEntered = CompletableDeferred<Unit>()
+            val secondRelease = CompletableDeferred<Unit>()
+            val engine2 =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/rest/getScanStatus" -> jsonOk(scanStatusJson(scanning = false, count = 1, lastScan = "s2"))
+                        "/rest/getArtists" -> jsonOk(artistsJson(listOf("ar-1" to "Artist 1")))
+                        "/rest/getAlbumList2" -> jsonOk(albumListJson(listOf(sampleAlbumJson("al-1", 1, "2025-10-01T00:00:00Z"))))
+                        "/rest/getAlbum" -> {
+                            secondEntered.complete(Unit)
+                            secondRelease.await()
+                            jsonOk(albumDetailJson("al-1", "ar-1", listOf("tr-1")))
+                        }
+                        else -> error("Unexpected ${request.url.encodedPath}")
+                    }
+                }
+            val repo2 = createRepo(engine2, localStore)
+            val syncJob2 = launch { repo2.syncCatalog(forceFull = false) }
+            secondEntered.await()
+
+            repo2.clearLocalData()
+            syncJob2.join()
+            assertTrue(syncJob2.isCancelled)
+            assertEquals(SyncStatus.Idle, repo2.observeSyncStatus().first())
+        }
+
+    @Test
+    fun offlineSyncStatusClearsAutomaticallyWhenConnectivityReturns() =
+        runTest {
+            val localStore = InMemoryCatalogLocalStore()
+            val connectivity = FakeConnectivityObserver(online = false)
+            val engine = MockEngine { error("Should not call network") }
+            val repo =
+                DefaultCatalogSyncRepository(
+                    catalogApi = NavidromeCatalogApi(HttpClientFactory.create(engine), fixedSigner),
+                    localStore = localStore,
+                    preferencesRepository = FakePrefsRepository(serverConfig),
+                    secretStore = FakeSecretStore("pw"),
+                    connectivityObserver = connectivity,
+                    nowProvider = { fixedNow },
+                    albumPageSize = 500,
+                )
+
+            assertIs<AppResult.Failure>(repo.syncCatalog())
+            assertEquals(SyncStatus.Offline, repo.observeSyncStatus().first())
+
+            connectivity.onlineFlow.value = true
+            assertEquals(SyncStatus.Idle, repo.observeSyncStatus().first())
+        }
+
+    @Test
+    fun localStoreExceptionMapsToServerErrorInsteadOfNetworkUnavailable() =
+        runTest {
+            val failingStore =
+                object : InMemoryCatalogLocalStore() {
+                    override suspend fun upsertArtists(artists: List<Artist>) {
+                        throw IllegalStateException("SQLite disk full")
+                    }
+                }
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/rest/getScanStatus" -> jsonOk(scanStatusJson(scanning = false, count = 1, lastScan = "s1"))
+                        "/rest/getArtists" -> jsonOk(artistsJson(listOf("ar-1" to "Artist 1")))
+                        else -> error("Unexpected ${request.url.encodedPath}")
+                    }
+                }
+            val repo =
+                DefaultCatalogSyncRepository(
+                    catalogApi = NavidromeCatalogApi(HttpClientFactory.create(engine), fixedSigner),
+                    localStore = failingStore,
+                    preferencesRepository = FakePrefsRepository(serverConfig),
+                    secretStore = FakeSecretStore("pw"),
+                    connectivityObserver = FakeConnectivityObserver(true),
+                    nowProvider = { fixedNow },
+                    albumPageSize = 500,
+                )
+
+            val result = repo.syncCatalog()
+            val failure = assertIs<AppResult.Failure>(result)
+            assertIs<DomainError.ServerError>(failure.error)
+        }
+
     private fun createRepo(
         engine: MockEngine,
         localStore: InMemoryCatalogLocalStore,
@@ -381,7 +548,7 @@ class DefaultCatalogSyncRepositoryTest {
         return """{"subsonic-response":{"status":"ok","starred2":{"artist":[$a],"album":[$al],"song":[$s]}}}"""
     }
 
-    private class InMemoryCatalogLocalStore : CatalogLocalStore {
+    private open class InMemoryCatalogLocalStore : CatalogLocalStore {
         val artists = linkedMapOf<String, Artist>()
         val albums = linkedMapOf<String, Album>()
         val tracks = linkedMapOf<String, Track>()
@@ -397,7 +564,15 @@ class DefaultCatalogSyncRepositoryTest {
         }
 
         override suspend fun getAlbumSnapshots(): Map<String, AlbumSyncSnapshot> =
-            albums.values.associate { it.id to AlbumSyncSnapshot(it.id, it.songCount, it.createdAt) }
+            albums.values.associate { album ->
+                album.id to
+                    AlbumSyncSnapshot(
+                        id = album.id,
+                        songCount = album.songCount,
+                        createdAt = album.createdAt,
+                        actualTrackCount = tracks.values.count { it.albumId == album.id },
+                    )
+            }
 
         override suspend fun getTrackIdsForAlbumIds(albumIds: Set<String>): Set<String> =
             tracks.values.filter { it.albumId in albumIds }.mapTo(linkedSetOf()) { it.id }
@@ -475,17 +650,19 @@ class DefaultCatalogSyncRepositoryTest {
     }
 
     private class FakeConnectivityObserver(
-        private val online: Boolean,
+        online: Boolean,
     ) : ConnectivityObserver {
-        override fun observeIsOnline(): Flow<Boolean> = MutableStateFlow(online)
+        val onlineFlow = MutableStateFlow(online)
 
-        override suspend fun isCurrentlyOnline(): Boolean = online
+        override fun observeIsOnline(): Flow<Boolean> = onlineFlow
+
+        override suspend fun isCurrentlyOnline(): Boolean = onlineFlow.value
 
         override fun observeTransport(): Flow<NetworkTransport> =
-            MutableStateFlow(if (online) NetworkTransport.WIFI else NetworkTransport.NONE)
+            MutableStateFlow(if (onlineFlow.value) NetworkTransport.WIFI else NetworkTransport.NONE)
 
         override suspend fun currentTransport(): NetworkTransport =
-            if (online) NetworkTransport.WIFI else NetworkTransport.NONE
+            if (onlineFlow.value) NetworkTransport.WIFI else NetworkTransport.NONE
     }
 
     private class FakePrefsRepository(config: ServerConfig?) : AppPreferencesRepository {

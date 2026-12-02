@@ -20,6 +20,8 @@ data class AlbumSyncSnapshot(
     val songCount: Int,
     @ColumnInfo(name = "created_at_ms")
     val createdAt: Instant?,
+    @ColumnInfo(name = "actual_track_count")
+    val actualTrackCount: Int = 0,
 )
 
 @Dao
@@ -45,7 +47,14 @@ interface CatalogDao {
     @Upsert
     suspend fun upsertSyncState(syncState: SyncStateEntity)
 
-    @Query("SELECT id, song_count, created_at_ms FROM albums")
+    @Query(
+        """
+        SELECT a.id, a.song_count, a.created_at_ms, COUNT(t.id) AS actual_track_count
+        FROM albums a
+        LEFT JOIN tracks t ON t.album_id = a.id
+        GROUP BY a.id
+        """,
+    )
     suspend fun selectAlbumSyncSnapshots(): List<AlbumSyncSnapshot>
 
     @Query("SELECT id FROM artists")
