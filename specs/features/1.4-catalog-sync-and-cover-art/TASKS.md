@@ -31,7 +31,7 @@
   * **Acceptance Criteria Covered:** `BR-1.4-01`, `BR-1.4-03`, `AC-1.4-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.4-03: Implement `DefaultCatalogSyncRepository`, incremental scan diffing, `AndroidConnectivityObserver`, and Settings manual sync**
+- [x] **T-1.4-03: Implement `DefaultCatalogSyncRepository`, incremental scan diffing, `AndroidConnectivityObserver`, and Settings manual sync**
   * **Commit unit:** Single commit after `T-1.4-02`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/sync/DefaultCatalogSyncRepositoryTest.kt` (using `MockEngine` + fake/in-memory catalog store + `Turbine`) testing:

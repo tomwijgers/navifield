@@ -7,6 +7,8 @@ import com.navifield.data.local.dao.SchemaMetaDao
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
+import com.navifield.domain.repository.CatalogSyncRepository
+import com.navifield.domain.repository.ConnectivityObserver
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.domain.repository.SecretStore
@@ -58,6 +60,8 @@ class KoinGraphTest {
         val secretStore = koin.get<SecretStore>()
         val preferences = koin.get<AppPreferencesRepository>()
         val syncTrigger = koin.get<PostAuthSyncTrigger>()
+        val connectivityObserver = koin.get<ConnectivityObserver>()
+        val catalogSyncRepository = koin.get<CatalogSyncRepository>()
         val authRepository = koin.get<AuthRepository>()
         val cleaners = koin.getAll<DisconnectCleaner>()
 
@@ -69,6 +73,8 @@ class KoinGraphTest {
         assertNotNull(secretStore)
         assertNotNull(preferences)
         assertNotNull(syncTrigger)
+        assertNotNull(connectivityObserver)
+        assertNotNull(catalogSyncRepository)
         assertNotNull(authRepository)
         assertTrue(cleaners.isNotEmpty())
     }

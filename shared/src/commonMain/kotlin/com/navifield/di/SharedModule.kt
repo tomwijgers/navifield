@@ -5,14 +5,23 @@ import com.navifield.data.auth.SecureSaltGenerator
 import com.navifield.data.dispatchers.DefaultAppDispatchers
 import com.navifield.data.network.HttpClientFactory
 import com.navifield.data.network.NavidromeAuthApi
+import com.navifield.data.network.NavidromeCatalogApi
 import com.navifield.data.preferences.DataStoreAppPreferencesRepository
 import com.navifield.data.repository.DefaultAuthRepository
-import com.navifield.data.repository.NoOpPostAuthSyncTrigger
+import com.navifield.data.sync.CatalogLocalStore
+import com.navifield.data.sync.CatalogPostAuthSyncTrigger
+import com.navifield.data.sync.DefaultCatalogSyncRepository
+import com.navifield.data.sync.NoOpPostSyncDownloadReconciler
+import com.navifield.data.sync.NoOpPreSyncFavoritesHook
+import com.navifield.data.sync.PostSyncDownloadReconciler
+import com.navifield.data.sync.PreSyncFavoritesHook
+import com.navifield.data.sync.RoomCatalogLocalStore
 import com.navifield.domain.auth.SaltGenerator
 import com.navifield.domain.auth.SubsonicAuthSigner
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
+import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.ui.onboarding.OnboardingViewModel
@@ -36,12 +45,37 @@ val sharedCoreModule: Module =
         single<SubsonicAuthSigner> { DefaultSubsonicAuthSigner(saltGenerator = get()) }
         single<HttpClient> { HttpClientFactory.create() }
         single { NavidromeAuthApi(httpClient = get(), authSigner = get()) }
+        single { NavidromeCatalogApi(httpClient = get(), authSigner = get()) }
         single<AppPreferencesRepository> {
             DataStoreAppPreferencesRepository(
                 dataStore = get(PREFERENCES_DATASTORE_QUALIFIER),
             )
         }
-        single<PostAuthSyncTrigger> { NoOpPostAuthSyncTrigger() }
+        single<PreSyncFavoritesHook> { NoOpPreSyncFavoritesHook() }
+        single<PostSyncDownloadReconciler> { NoOpPostSyncDownloadReconciler() }
+        single<CatalogLocalStore> {
+            RoomCatalogLocalStore(
+                database = get(),
+                catalogDao = get(),
+            )
+        }
+        single<CatalogSyncRepository> {
+            DefaultCatalogSyncRepository(
+                catalogApi = get(),
+                localStore = get(),
+                preferencesRepository = get(),
+                secretStore = get(),
+                connectivityObserver = get(),
+                preSyncFavoritesHook = get(),
+                postSyncDownloadReconciler = get(),
+            )
+        }
+        single<PostAuthSyncTrigger> {
+            CatalogPostAuthSyncTrigger(
+                catalogSyncRepository = get(),
+                dispatchers = get(),
+            )
+        }
         single<AuthRepository> {
             DefaultAuthRepository(
                 authApi = get(),
@@ -62,6 +96,7 @@ val sharedCoreModule: Module =
             SettingsViewModel(
                 authRepository = get(),
                 preferencesRepository = get(),
+                catalogSyncRepository = get(),
                 dispatchers = get(),
             )
         }

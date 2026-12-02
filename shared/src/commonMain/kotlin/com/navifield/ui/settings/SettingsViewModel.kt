@@ -4,9 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.model.ServerConfig
+import com.navifield.domain.model.SyncStatus
 import com.navifield.domain.model.ThemeMode
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
+import com.navifield.domain.repository.CatalogSyncRepository
+import com.navifield.ui.components.toUserMessage
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -20,6 +23,9 @@ import kotlinx.coroutines.launch
 data class SettingsUiState(
     val serverConfig: ServerConfig? = null,
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val syncStatus: SyncStatus = SyncStatus.Idle,
+    val isSyncing: Boolean = false,
+    val syncStatusText: String? = null,
     val isDisconnecting: Boolean = false,
     val showDisconnectDialog: Boolean = false,
     val clearAllSecretsChecked: Boolean = false,
@@ -30,11 +36,12 @@ sealed interface SettingsEvent {
 }
 
 /**
- * ViewModel managing active server info, appearance theme selection, and clean disconnect.
+ * ViewModel managing active server info, catalog sync triggers, appearance theme selection, and disconnect.
  */
 class SettingsViewModel(
     private val authRepository: AuthRepository,
     private val preferencesRepository: AppPreferencesRepository,
+    private val catalogSyncRepository: CatalogSyncRepository,
     private val dispatchers: AppDispatchers,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -48,18 +55,46 @@ class SettingsViewModel(
             combine(
                 authRepository.observeServerConfig(),
                 preferencesRepository.observeThemeMode(),
-            ) { serverConfig, themeMode ->
-                serverConfig to themeMode
-            }.collect { (serverConfig, themeMode) ->
+                catalogSyncRepository.observeSyncStatus(),
+            ) { serverConfig, themeMode, syncStatus ->
+                Triple(serverConfig, themeMode, syncStatus)
+            }.collect { (serverConfig, themeMode, syncStatus) ->
                 _uiState.update { state ->
                     state.copy(
                         serverConfig = serverConfig,
                         themeMode = themeMode,
+                        syncStatus = syncStatus,
+                        isSyncing = syncStatus is SyncStatus.Syncing,
+                        syncStatusText = formatSyncStatus(syncStatus),
                     )
                 }
             }
         }
     }
+
+    fun onSyncNow() {
+        if (_uiState.value.isSyncing) return
+        viewModelScope.launch(dispatchers.io) {
+            catalogSyncRepository.syncCatalog(forceFull = false)
+        }
+    }
+
+    private fun formatSyncStatus(status: SyncStatus): String? =
+        when (status) {
+            SyncStatus.Idle -> null
+            is SyncStatus.Syncing ->
+                if (status.totalAlbums != null) {
+                    "Syncing catalog (${status.completedAlbums} / ${status.totalAlbums} albums)"
+                } else {
+                    "Syncing catalog..."
+                }
+            is SyncStatus.Success ->
+                "Synced ${status.summary.albumCount} albums, ${status.summary.trackCount} tracks"
+            SyncStatus.Offline ->
+                "Offline — showing cached library"
+            is SyncStatus.Error ->
+                status.error.toUserMessage()
+        }
 
     fun onThemeModeSelected(mode: ThemeMode) {
         viewModelScope.launch(dispatchers.io) {

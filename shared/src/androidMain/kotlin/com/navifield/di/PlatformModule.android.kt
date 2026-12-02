@@ -6,11 +6,13 @@ import com.navifield.data.local.NavifieldDatabase
 import com.navifield.data.local.createNavifieldDatabase
 import com.navifield.data.local.dao.CatalogDao
 import com.navifield.data.local.dao.SchemaMetaDao
+import com.navifield.data.network.AndroidConnectivityObserver
 import com.navifield.data.preferences.createPreferencesDataStore
 import com.navifield.data.repository.AndroidDisconnectCleaner
 import com.navifield.data.security.AeadCipher
 import com.navifield.data.security.AndroidKeystoreAead
 import com.navifield.data.security.DataStoreSecretStore
+import com.navifield.domain.repository.ConnectivityObserver
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.SecretStore
 import org.koin.android.ext.koin.androidContext
@@ -48,6 +50,7 @@ actual fun platformModule(): Module =
                 dispatchers = get(),
             )
         }
+        single<ConnectivityObserver> { AndroidConnectivityObserver(context = androidContext()) }
         single {
             AndroidDisconnectCleaner(
                 context = androidContext(),
