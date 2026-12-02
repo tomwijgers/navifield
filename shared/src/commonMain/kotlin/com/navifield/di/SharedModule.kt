@@ -11,6 +11,7 @@ import com.navifield.data.network.NavidromeAuthApi
 import com.navifield.data.network.NavidromeCatalogApi
 import com.navifield.data.preferences.DataStoreAppPreferencesRepository
 import com.navifield.data.repository.DefaultAuthRepository
+import com.navifield.data.repository.RoomCatalogQueryRepository
 import com.navifield.data.sync.CatalogLocalStore
 import com.navifield.data.sync.CatalogPostAuthSyncTrigger
 import com.navifield.data.sync.DefaultCatalogSyncRepository
@@ -24,6 +25,7 @@ import com.navifield.domain.auth.SubsonicAuthSigner
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
+import com.navifield.domain.repository.CatalogQueryRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
@@ -95,6 +97,11 @@ val sharedCoreModule: Module =
                 dispatchers = get(),
             )
         } bind DisconnectCleaner::class
+        single<CatalogQueryRepository> {
+            RoomCatalogQueryRepository(
+                catalogQueryDao = get(),
+            )
+        }
         single<AuthRepository> {
             DefaultAuthRepository(
                 authApi = get(),

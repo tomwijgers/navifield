@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-1.5-01: Implement `CatalogQueryDao` and `RoomCatalogQueryRepository` with Room query tests**
+- [x] **T-1.5-01: Implement `CatalogQueryDao` and `RoomCatalogQueryRepository` with Room query tests**
   * **Commit unit:** Single commit on branch `feat/1.5-library-and-search-ui` (chained from `1.4`).
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/repository/RoomCatalogQueryRepositoryTest.kt` (Robolectric + in-memory `NavifieldDatabase`) testing:
