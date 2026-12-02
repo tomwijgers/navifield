@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-1.2-01: Implement `NavifieldTheme` color, spacing, shape, and `tnum` typography tokens**
+- [x] **T-1.2-01: Implement `NavifieldTheme` color, spacing, shape, and `tnum` typography tokens**
   * **Commit unit:** Single commit on branch `feat/1.2-design-system-and-app-shell` (chained from `1.1`).
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/theme/NavifieldThemeTokensTest.kt` asserting:
