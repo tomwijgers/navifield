@@ -32,7 +32,7 @@
   * **Acceptance Criteria Covered:** `FR-1.5-01`, `FR-1.5-02`, `FR-1.5-03`, `BR-1.5-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.5-03: Build Home, Search, and Library Compose screens and wire global Offline/Sync chrome**
+- [x] **T-1.5-03: Build Home, Search, and Library Compose screens and wire global Offline/Sync chrome**
   * **Commit unit:** Single commit after `T-1.5-02`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/ui/home/HomeScreenUiTest.kt`, `SearchScreenUiTest.kt`, and `LibraryScreenUiTest.kt` (Robolectric Compose UI) verifying:

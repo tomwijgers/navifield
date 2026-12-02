@@ -8,11 +8,20 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.navifield.domain.model.ServerConfig
+import com.navifield.domain.model.SyncStatus
 import com.navifield.domain.model.ThemeMode
 import com.navifield.domain.repository.AppPreferencesRepository
+import com.navifield.domain.repository.CatalogSyncRepository
+import com.navifield.domain.repository.ConnectivityObserver
 import com.navifield.ui.components.LoadingState
+import com.navifield.ui.home.HomeScreen
+import com.navifield.ui.home.HomeViewModel
+import com.navifield.ui.library.LibraryScreen
+import com.navifield.ui.library.LibraryViewModel
 import com.navifield.ui.onboarding.OnboardingScreen
 import com.navifield.ui.onboarding.OnboardingViewModel
+import com.navifield.ui.search.SearchScreen
+import com.navifield.ui.search.SearchViewModel
 import com.navifield.ui.settings.SettingsScreen
 import com.navifield.ui.settings.SettingsViewModel
 import com.navifield.ui.theme.NavifieldTheme
@@ -24,21 +33,49 @@ import org.koin.core.parameter.parametersOf
 private data class RootAppState(
     val serverConfig: ServerConfig?,
     val themeMode: ThemeMode,
+    val isOffline: Boolean,
+    val isSyncing: Boolean,
+    val syncProgress: Float?,
 )
 
 /**
- * Koin-wired root entry composable bridging preferences, auth onboarding, and settings into [NavifieldApp].
+ * Koin-wired root entry composable bridging preferences, connectivity, catalog sync,
+ * auth onboarding, settings, and Milestone 1 browsing screens into [NavifieldApp].
  */
 @Composable
 fun NavifieldRoot(
     preferencesRepository: AppPreferencesRepository = koinInject(),
+    connectivityObserver: ConnectivityObserver = koinInject(),
+    catalogSyncRepository: CatalogSyncRepository = koinInject(),
 ) {
-    val initialState by produceState<RootAppState?>(initialValue = null, preferencesRepository) {
+    val initialState by produceState<RootAppState?>(
+        initialValue = null,
+        preferencesRepository,
+        connectivityObserver,
+        catalogSyncRepository,
+    ) {
         combine(
             preferencesRepository.observeServerConfig(),
             preferencesRepository.observeThemeMode(),
-        ) { config, theme ->
-            RootAppState(serverConfig = config, themeMode = theme)
+            connectivityObserver.observeIsOnline(),
+            catalogSyncRepository.observeSyncStatus(),
+        ) { config, theme, isOnline, syncStatus ->
+            val progress =
+                (syncStatus as? SyncStatus.Syncing)?.let { syncing ->
+                    val total = syncing.totalAlbums
+                    if (total != null && total > 0) {
+                        (syncing.completedAlbums.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        null
+                    }
+                }
+            RootAppState(
+                serverConfig = config,
+                themeMode = theme,
+                isOffline = !isOnline || syncStatus is SyncStatus.Offline,
+                isSyncing = syncStatus is SyncStatus.Syncing,
+                syncProgress = progress,
+            )
         }.collect { value = it }
     }
 
@@ -58,6 +95,9 @@ fun NavifieldRoot(
     NavifieldApp(
         isServerConfigured = state.serverConfig != null,
         themeMode = state.themeMode,
+        isOffline = state.isOffline,
+        isSyncing = state.isSyncing,
+        syncProgress = state.syncProgress,
         onboardingContent = { isEditMode, onConnected, onNavigateBack ->
             val onboardingViewModel: OnboardingViewModel =
                 koinViewModel(key = "onboarding_$isEditMode") {
@@ -67,6 +107,33 @@ fun NavifieldRoot(
                 viewModel = onboardingViewModel,
                 onConnected = onConnected,
                 onNavigateBack = onNavigateBack,
+            )
+        },
+        homeContent = { onOpenSettings, onOpenAlbum, onOpenPlaylist ->
+            val homeViewModel: HomeViewModel = koinViewModel()
+            HomeScreen(
+                viewModel = homeViewModel,
+                onOpenSettings = onOpenSettings,
+                onOpenAlbum = onOpenAlbum,
+                onOpenPlaylist = onOpenPlaylist,
+            )
+        },
+        searchContent = { onOpenAlbum, onOpenArtist, onOpenPlaylist ->
+            val searchViewModel: SearchViewModel = koinViewModel()
+            SearchScreen(
+                viewModel = searchViewModel,
+                onOpenAlbum = onOpenAlbum,
+                onOpenArtist = onOpenArtist,
+                onOpenPlaylist = onOpenPlaylist,
+            )
+        },
+        libraryContent = { onOpenAlbum, onOpenArtist, onOpenPlaylist ->
+            val libraryViewModel: LibraryViewModel = koinViewModel()
+            LibraryScreen(
+                viewModel = libraryViewModel,
+                onOpenAlbum = onOpenAlbum,
+                onOpenArtist = onOpenArtist,
+                onOpenPlaylist = onOpenPlaylist,
             )
         },
         settingsContent = { onNavigateBack, onEditServer, onDisconnected ->
