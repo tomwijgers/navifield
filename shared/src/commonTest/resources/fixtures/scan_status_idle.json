@@ -1,0 +1,15 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.54.3",
+    "openSubsonic": true,
+    "scanStatus": {
+      "scanning": false,
+      "count": 420,
+      "lastScan": "2026-01-15T10:30:00Z",
+      "folderCount": 2
+    }
+  }
+}

@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-1.4-01: Add domain catalog models, Subsonic catalog DTOs, and JSON fixture mapper tests**
+- [x] **T-1.4-01: Add domain catalog models, Subsonic catalog DTOs, and JSON fixture mapper tests**
   * **Commit unit:** Single commit on branch `feat/1.4-catalog-sync-and-cover-art` (chained from `1.3`).
   * **Tests First:**
     * Add saved JSON fixtures under `shared/src/commonTest/resources/fixtures/` (`scan_status_idle.json`, `scan_status_scanning.json`, `get_artists.json`, `get_album_list2_page1.json`, `get_album_multi_disc.json`, `get_genres.json`, `get_playlists.json`, `get_playlist_detail.json`, `get_starred2.json`, plus edge-case fixture with missing optional `genre`/`year`/`size`).

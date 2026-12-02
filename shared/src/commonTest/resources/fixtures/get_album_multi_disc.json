@@ -1,0 +1,66 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.54.3",
+    "openSubsonic": true,
+    "album": {
+      "id": "al-1",
+      "name": "Geogaddi",
+      "artist": "Boards of Canada",
+      "artistId": "ar-1",
+      "coverArt": "al-cov-1",
+      "songCount": 3,
+      "duration": 960,
+      "year": 2002,
+      "genre": "Electronic",
+      "created": "2025-10-01T12:00:00Z",
+      "song": [
+        {
+          "id": "tr-1",
+          "albumId": "al-1",
+          "artistId": "ar-1",
+          "title": "Music Is Math",
+          "artist": "Boards of Canada",
+          "album": "Geogaddi",
+          "duration": 321,
+          "track": 2,
+          "discNumber": 1,
+          "genre": "Electronic",
+          "year": 2002,
+          "bitRate": 945,
+          "suffix": "flac",
+          "size": 37912345,
+          "coverArt": "al-cov-1",
+          "created": "2025-10-01T12:00:00Z",
+          "starred": "2025-11-02T09:15:00Z",
+          "unknownExtra": "ignored"
+        },
+        {
+          "id": "tr-2",
+          "albumId": "al-1",
+          "artistId": "ar-1",
+          "title": "Magic Window",
+          "artist": "Boards of Canada",
+          "album": "Geogaddi",
+          "duration": 106,
+          "track": 1,
+          "discNumber": 2,
+          "suffix": "mp3",
+          "coverArt": "al-cov-1"
+        },
+        {
+          "id": "tr-3",
+          "albumId": "al-1",
+          "artistId": "ar-1",
+          "title": "Minimal Metadata Track",
+          "artist": "Boards of Canada",
+          "album": "Geogaddi",
+          "duration": 533,
+          "track": 3
+        }
+      ]
+    }
+  }
+}
