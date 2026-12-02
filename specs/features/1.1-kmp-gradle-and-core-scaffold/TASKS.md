@@ -20,7 +20,7 @@
   * **Acceptance Criteria Covered:** `FR-1.1-01`, `AC-1.1-01` (build structure).
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:assembleDebug`
 
-- [ ] **T-1.1-02: Implement pure-Kotlin `DomainError`, `AppResult`, `ThemeMode`, and `AppDispatchers`**
+- [x] **T-1.1-02: Implement pure-Kotlin `DomainError`, `AppResult`, `ThemeMode`, and `AppDispatchers`**
   * **Commit unit:** Single commit after `T-1.1-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/domain/model/AppResultTest.kt` testing:
