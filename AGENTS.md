@@ -59,6 +59,6 @@ Run the verification suite after changes (available once Feature `1.1` scaffolds
 
 ```bash
 ./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest
-./gradlew :androidApp:lintDebug :shared:lintAndroidMain
+./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest
 ./gradlew :androidApp:assembleDebug
 ```

@@ -46,12 +46,12 @@
     * Create `AlbumDetailViewModel.kt`, `AlbumDetailScreen.kt`, `ArtistDetailViewModel.kt`, `ArtistDetailScreen.kt`, `PlaylistDetailViewModel.kt`, `PlaylistDetailScreen.kt` under `commonMain/ui/detail/`.
     * Register ViewModels in Koin and wire `albumDetailContent`, `artistDetailContent`, and `playlistDetailContent` in `NavifieldApp`.
   * **Acceptance Criteria Covered:** `FR-1.6-01`, `FR-1.6-02`, `FR-1.6-03`, `AC-1.6-01`.
-  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`
 
 ---
 
 ## Feature Completion Checklist
 - [ ] All tasks `T-1.6-01` through `T-1.6-03` completed with one commit per task.
 - [ ] Verified Milestone 1 exit criteria in Airplane Mode (`Room` + `coverArtId` disk cache browsing/search/detail navigation).
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`.
+- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
 - [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

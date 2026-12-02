@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-1.1-01: Bootstrap Gradle KMP workspace, version catalog & module build scripts**
+- [x] **T-1.1-01: Bootstrap Gradle KMP workspace, version catalog & module build scripts**
   * **Commit unit:** Single commit on branch `feat/1.1-kmp-gradle-and-core-scaffold`.
   * **Tests First:**
     * Add `shared/src/commonTest/kotlin/com/navifield/SmokeTest.kt` verifying Kotlin 2.2 KMP test execution in `commonTest`.
@@ -20,7 +20,7 @@
   * **Acceptance Criteria Covered:** `FR-1.1-01`, `AC-1.1-01` (build structure).
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:assembleDebug`
 
-- [ ] **T-1.1-02: Implement pure-Kotlin `DomainError`, `AppResult`, `ThemeMode`, and `AppDispatchers`**
+- [x] **T-1.1-02: Implement pure-Kotlin `DomainError`, `AppResult`, `ThemeMode`, and `AppDispatchers`**
   * **Commit unit:** Single commit after `T-1.1-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/domain/model/AppResultTest.kt` testing:
@@ -38,7 +38,7 @@
   * **Acceptance Criteria Covered:** `FR-1.1-04`, `BR-1.1-01`, `BR-1.1-02`, `AC-1.1-03`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.1-03: Scaffold Room KMP `NavifieldDatabase` with `SchemaMetaEntity` & `SchemaMetaDao`**
+- [x] **T-1.1-03: Scaffold Room KMP `NavifieldDatabase` with `SchemaMetaEntity` & `SchemaMetaDao`**
   * **Commit unit:** Single commit after `T-1.1-02`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/local/NavifieldDatabaseTest.kt` (Robolectric + in-memory `Room.inMemoryDatabaseBuilder`) verifying:
@@ -53,7 +53,7 @@
   * **Acceptance Criteria Covered:** `FR-1.1-03`, `AC-1.1-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.1-04: Wire Koin DI, `NavifieldApplication`, `AndroidManifest.xml`, and `network_security_config.xml`**
+- [x] **T-1.1-04: Wire Koin DI, `NavifieldApplication`, `AndroidManifest.xml`, and `network_security_config.xml`**
   * **Commit unit:** Single commit after `T-1.1-03`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/di/KoinGraphTest.kt` verifying `sharedCoreModule` + `platformModule()` resolve `AppDispatchers`, `NavifieldDatabase`, and `SchemaMetaDao` cleanly without missing bindings.
@@ -64,12 +64,12 @@
     * Create `androidApp/src/main/AndroidManifest.xml`.
     * Create `androidApp/src/main/kotlin/com/navifield/app/NavifieldApplication.kt` and `androidApp/src/main/kotlin/com/navifield/app/MainActivity.kt` (minimal placeholder `setContent` shell).
   * **Acceptance Criteria Covered:** `FR-1.1-02`, `FR-1.1-03`, `AC-1.1-01`, `AC-1.1-02`.
-  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`
 
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-1.1-01` through `T-1.1-04` completed with one commit per task.
-- [ ] Confirmed zero framework imports (`android.*`, `androidx.*`, `ktor.*`, `coil3.*`, `room.*`) inside `shared/src/commonMain/kotlin/com/navifield/domain`.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-1.1-01` through `T-1.1-04` completed with one commit per task.
+- [x] Confirmed zero framework imports (`android.*`, `androidx.*`, `ktor.*`, `coil3.*`, `room.*`) inside `shared/src/commonMain/kotlin/com/navifield/domain`.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

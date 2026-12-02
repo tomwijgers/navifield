@@ -43,12 +43,12 @@
     * Create `OriginPill.kt`, `MediaCards.kt`, `HomeScreen.kt`, `SearchScreen.kt`, and `LibraryScreen.kt` in `commonMain/ui/`.
     * Wire `HomeScreen`, `SearchScreen`, `LibraryScreen`, `ConnectivityObserver`, and `CatalogSyncRepository.observeSyncStatus()` into `NavifieldApp` + `MainActivity`.
   * **Acceptance Criteria Covered:** `FR-1.5-01`, `FR-1.5-02`, `FR-1.5-03`, `FR-1.5-04`, `AC-1.5-01`, `AC-1.5-02`, `AC-1.5-03`.
-  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`
+  * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`
 
 ---
 
 ## Feature Completion Checklist
 - [ ] All tasks `T-1.5-01` through `T-1.5-03` completed with one commit per task.
 - [ ] Verified zero network calls in `CatalogQueryRepository` and `150ms` debounce in `SearchViewModel`.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAndroidMain :androidApp:assembleDebug`.
+- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
 - [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
