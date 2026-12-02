@@ -21,7 +21,7 @@
   * **Acceptance Criteria Covered:** `FR-1.6-01`, `FR-1.6-02`, `FR-1.6-03`, `BR-1.6-01`, `AC-1.6-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.6-02: Implement `DurationFormatter`, `TrackRow`, and `PlaylistCollageArt` with accessibility & 200% font scale tests**
+- [x] **T-1.6-02: Implement `DurationFormatter`, `TrackRow`, and `PlaylistCollageArt` with accessibility & 200% font scale tests**
   * **Commit unit:** Single commit after `T-1.6-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/components/DurationFormatterTest.kt` testing `0:00`, `3:45`, and `1:02:09` formatting.
