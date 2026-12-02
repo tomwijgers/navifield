@@ -8,6 +8,7 @@ import com.navifield.data.local.dao.SchemaMetaDao
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
+import com.navifield.domain.repository.CatalogDetailRepository
 import com.navifield.domain.repository.CatalogQueryRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
@@ -66,6 +67,7 @@ class KoinGraphTest {
         val connectivityObserver = koin.get<ConnectivityObserver>()
         val catalogSyncRepository = koin.get<CatalogSyncRepository>()
         val catalogQueryRepository = koin.get<CatalogQueryRepository>()
+        val catalogDetailRepository = koin.get<CatalogDetailRepository>()
         val coverArtUrlBuilder = koin.get<CoverArtUrlBuilder>()
         val imageLoader = koin.get<ImageLoader>()
         val authRepository = koin.get<AuthRepository>()
@@ -82,6 +84,7 @@ class KoinGraphTest {
         assertNotNull(connectivityObserver)
         assertNotNull(catalogSyncRepository)
         assertNotNull(catalogQueryRepository)
+        assertNotNull(catalogDetailRepository)
         assertNotNull(coverArtUrlBuilder)
         assertNotNull(imageLoader)
         assertNotNull(authRepository)

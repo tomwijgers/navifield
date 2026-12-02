@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-1.6-01: Implement `CatalogDetailDao` and `RoomCatalogDetailRepository`**
+- [x] **T-1.6-01: Implement `CatalogDetailDao` and `RoomCatalogDetailRepository`**
   * **Commit unit:** Single commit on branch `feat/1.6-detail-screens-ui` (chained from `1.5`).
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/repository/RoomCatalogDetailRepositoryTest.kt` (Robolectric + in-memory Room) verifying:

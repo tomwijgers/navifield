@@ -9,6 +9,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import com.navifield.data.local.dao.CatalogDao
+import com.navifield.data.local.dao.CatalogDetailDao
 import com.navifield.data.local.dao.CatalogQueryDao
 import com.navifield.data.local.dao.SchemaMetaDao
 import com.navifield.data.local.entity.AlbumEntity
@@ -45,6 +46,8 @@ abstract class NavifieldDatabase : RoomDatabase() {
     abstract fun catalogDao(): CatalogDao
 
     abstract fun catalogQueryDao(): CatalogQueryDao
+
+    abstract fun catalogDetailDao(): CatalogDetailDao
 
     companion object {
         const val DATABASE_NAME = "navifield.db"

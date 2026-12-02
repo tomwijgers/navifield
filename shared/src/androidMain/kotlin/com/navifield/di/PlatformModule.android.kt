@@ -6,6 +6,7 @@ import coil3.ImageLoader
 import com.navifield.data.local.NavifieldDatabase
 import com.navifield.data.local.createNavifieldDatabase
 import com.navifield.data.local.dao.CatalogDao
+import com.navifield.data.local.dao.CatalogDetailDao
 import com.navifield.data.local.dao.CatalogQueryDao
 import com.navifield.data.local.dao.SchemaMetaDao
 import com.navifield.data.network.AndroidConnectivityObserver
@@ -41,6 +42,7 @@ actual fun platformModule(): Module =
         single<SchemaMetaDao> { get<NavifieldDatabase>().schemaMetaDao() }
         single<CatalogDao> { get<NavifieldDatabase>().catalogDao() }
         single<CatalogQueryDao> { get<NavifieldDatabase>().catalogQueryDao() }
+        single<CatalogDetailDao> { get<NavifieldDatabase>().catalogDetailDao() }
         single<DataStore<Preferences>>(PREFERENCES_DATASTORE_QUALIFIER) {
             createPreferencesDataStore(context = androidContext(), fileName = APP_PREFERENCES_FILE)
         }
