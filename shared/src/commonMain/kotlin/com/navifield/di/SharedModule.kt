@@ -11,6 +11,7 @@ import com.navifield.data.network.NavidromeAuthApi
 import com.navifield.data.network.NavidromeCatalogApi
 import com.navifield.data.preferences.DataStoreAppPreferencesRepository
 import com.navifield.data.repository.DefaultAuthRepository
+import com.navifield.data.repository.RoomCatalogQueryRepository
 import com.navifield.data.sync.CatalogLocalStore
 import com.navifield.data.sync.CatalogPostAuthSyncTrigger
 import com.navifield.data.sync.DefaultCatalogSyncRepository
@@ -24,11 +25,15 @@ import com.navifield.domain.auth.SubsonicAuthSigner
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
+import com.navifield.domain.repository.CatalogQueryRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PostAuthSyncTrigger
+import com.navifield.ui.home.HomeViewModel
+import com.navifield.ui.library.LibraryViewModel
 import com.navifield.ui.onboarding.OnboardingViewModel
+import com.navifield.ui.search.SearchViewModel
 import com.navifield.ui.settings.SettingsViewModel
 import io.ktor.client.HttpClient
 import org.koin.core.module.Module
@@ -95,6 +100,11 @@ val sharedCoreModule: Module =
                 dispatchers = get(),
             )
         } bind DisconnectCleaner::class
+        single<CatalogQueryRepository> {
+            RoomCatalogQueryRepository(
+                catalogQueryDao = get(),
+            )
+        }
         single<AuthRepository> {
             DefaultAuthRepository(
                 authApi = get(),
@@ -116,6 +126,26 @@ val sharedCoreModule: Module =
                 authRepository = get(),
                 preferencesRepository = get(),
                 catalogSyncRepository = get(),
+                dispatchers = get(),
+            )
+        }
+        viewModel {
+            HomeViewModel(
+                catalogQueryRepository = get(),
+                catalogSyncRepository = get(),
+                connectivityObserver = get(),
+                dispatchers = get(),
+            )
+        }
+        viewModel {
+            SearchViewModel(
+                catalogQueryRepository = get(),
+                dispatchers = get(),
+            )
+        }
+        viewModel {
+            LibraryViewModel(
+                catalogQueryRepository = get(),
                 dispatchers = get(),
             )
         }
