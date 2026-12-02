@@ -1,9 +1,11 @@
 package com.navifield.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
@@ -60,6 +62,7 @@ fun NavifieldRoot(
     secretStore: SecretStore = koinInject(),
     connectivityObserver: ConnectivityObserver = koinInject(),
     catalogSyncRepository: CatalogSyncRepository = koinInject(),
+    onDarkThemeChanged: (Boolean) -> Unit = {},
 ) {
     var authRefreshToken by remember { mutableIntStateOf(0) }
     val initialState by produceState<RootAppState?>(
@@ -98,6 +101,17 @@ fun NavifieldRoot(
     }
 
     val state = initialState
+    val systemDark = isSystemInDarkTheme()
+    val resolvedDarkTheme =
+        when (state?.themeMode ?: ThemeMode.DARK) {
+            ThemeMode.DARK -> true
+            ThemeMode.LIGHT -> false
+            ThemeMode.SYSTEM -> systemDark
+        }
+    LaunchedEffect(resolvedDarkTheme) {
+        onDarkThemeChanged(resolvedDarkTheme)
+    }
+
     if (state == null) {
         NavifieldTheme(themeMode = ThemeMode.DARK) {
             Surface(

@@ -34,18 +34,22 @@ fun NavifieldNavHost(
     var previousConfigured by remember { mutableStateOf(isServerConfigured) }
 
     LaunchedEffect(isServerConfigured) {
-        val currentDestination = navController.currentBackStackEntry?.destination
+        val currentEntry = navController.currentBackStackEntry
+        val currentDestination = currentEntry?.destination
+        val isInitialOnboarding =
+            currentDestination?.hasRoute<AppRoute.Onboarding>() == true &&
+                runCatching { !currentEntry.toRoute<AppRoute.Onboarding>().isEditMode }.getOrDefault(false)
         if (previousConfigured && !isServerConfigured) {
-            if (currentDestination?.hasRoute<AppRoute.Onboarding>() != true) {
+            if (!isInitialOnboarding) {
                 navController.navigate(AppRoute.Onboarding(isEditMode = false)) {
-                    popUpTo(0) { inclusive = true }
+                    popUpTo(navController.graph.id) { inclusive = true }
                     launchSingleTop = true
                 }
             }
         } else if (!previousConfigured && isServerConfigured) {
             if (currentDestination?.hasRoute<AppRoute.Home>() != true) {
                 navController.navigate(AppRoute.Home) {
-                    popUpTo(0) { inclusive = true }
+                    popUpTo(navController.graph.id) { inclusive = true }
                     launchSingleTop = true
                 }
             }
@@ -64,7 +68,7 @@ fun NavifieldNavHost(
                 route.isEditMode,
                 {
                     navController.navigate(AppRoute.Home) {
-                        popUpTo(0) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
                         launchSingleTop = true
                     }
                 },
@@ -106,7 +110,7 @@ fun NavifieldNavHost(
                 { navController.navigate(AppRoute.Onboarding(isEditMode = true)) },
                 {
                     navController.navigate(AppRoute.Onboarding(isEditMode = false)) {
-                        popUpTo(0) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
                         launchSingleTop = true
                     }
                 },

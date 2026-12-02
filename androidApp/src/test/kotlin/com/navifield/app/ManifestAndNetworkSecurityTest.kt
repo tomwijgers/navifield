@@ -3,18 +3,25 @@ package com.navifield.app
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.security.NetworkSecurityPolicy
 import androidx.test.core.app.ApplicationProvider
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.stopKoin
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.xmlpull.v1.XmlPullParser
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = NavifieldApplication::class)
 class ManifestAndNetworkSecurityTest {
+    @After
+    fun tearDown() {
+        stopKoin()
+    }
+
     @Test
     fun manifestDeclaresRequiredPermissionsAndSdkBaselines() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -38,14 +45,43 @@ class ManifestAndNetworkSecurityTest {
         }
 
         val appInfo = context.applicationInfo
-        assertTrue("Expected minSdk >= 28, was ${appInfo.minSdkVersion}", appInfo.minSdkVersion >= 28)
+        assertEquals(28, appInfo.minSdkVersion)
         assertEquals(35, appInfo.targetSdkVersion)
+        assertEquals(R.style.Theme_Navifield, appInfo.theme)
+
+        var manifestHasNetworkSecurityConfig = false
+        context.assets.openXmlResourceParser("AndroidManifest.xml").use { parser ->
+            var eventType = parser.eventType
+            while (eventType != XmlPullParser.END_DOCUMENT) {
+                if (eventType == XmlPullParser.START_TAG && parser.name == "application") {
+                    val resValue =
+                        parser.getAttributeResourceValue(
+                            "http://schemas.android.com/apk/res/android",
+                            "networkSecurityConfig",
+                            0,
+                        )
+                    manifestHasNetworkSecurityConfig = resValue == R.xml.network_security_config
+                }
+                eventType = parser.next()
+            }
+        }
+        assertTrue("Expected android:networkSecurityConfig in AndroidManifest.xml", manifestHasNetworkSecurityConfig)
     }
 
     @Test
-    fun networkSecurityConfigPermitsCleartextHttpForLanAndTailscaleServers() {
-        val policy = NetworkSecurityPolicy.getInstance()
-        assertTrue(policy.isCleartextTrafficPermitted)
-        assertTrue(policy.isCleartextTrafficPermitted("192.168.1.50"))
+    fun networkSecurityConfigXmlPermitsCleartextHttpForLanAndTailscaleServers() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        var foundCleartextBaseConfig = false
+        context.resources.getXml(R.xml.network_security_config).use { parser ->
+            var eventType = parser.eventType
+            while (eventType != XmlPullParser.END_DOCUMENT) {
+                if (eventType == XmlPullParser.START_TAG && parser.name == "base-config") {
+                    val attr = parser.getAttributeValue(null, "cleartextTrafficPermitted")
+                    foundCleartextBaseConfig = attr == "true"
+                }
+                eventType = parser.next()
+            }
+        }
+        assertTrue("Expected <base-config cleartextTrafficPermitted=\"true\"> in network_security_config.xml", foundCleartextBaseConfig)
     }
 }

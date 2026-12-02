@@ -38,7 +38,7 @@
   * **Acceptance Criteria Covered:** `FR-1.7-03`, `BR-1.7-03`, `AC-1.7-03`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.7-04: Fix M3 typography tinting, dark-first edge-to-edge, nav disconnect guard, core components, and manifest/isolation tests**
+- [x] **T-1.7-04: Fix M3 typography tinting, dark-first edge-to-edge, nav disconnect guard, core components, and manifest/isolation tests**
   * **Commit unit:** Single commit after `T-1.7-03`.
   * **Tests First:**
     * Update `NavifieldThemeTokensTest.kt`, `DomainErrorMapperTest.kt`, `VerificationBadgeUiTest.kt`, `NavifieldAppShellUiTest.kt`, `ManifestAndNetworkSecurityTest.kt`, and `DomainLayerIsolationTest.kt`.

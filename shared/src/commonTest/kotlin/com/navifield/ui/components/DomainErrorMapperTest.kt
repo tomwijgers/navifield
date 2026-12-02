@@ -41,5 +41,24 @@ class DomainErrorMapperTest {
 
         val server = DomainError.ServerError(code = 70, message = "Data not found").toUserMessage()
         assertTrue(server.contains("Data not found"))
+
+        val blankVerification = DomainError.VerificationFailed(trackId = "trk-1", reason = "   ").toUserMessage()
+        assertFalse(blankVerification.contains("()"))
+        assertTrue(blankVerification.contains("integrity check failed"))
+
+        val tightStorage =
+            DomainError.InsufficientStorage(
+                requiredBytes = 105_500_000L,
+                availableBytes = 104_857_600L,
+            ).toUserMessage()
+        assertTrue(tightStorage.contains("100 MB free"))
+        assertTrue(tightStorage.contains("101 MB needed"))
+
+        val subMbStorage =
+            DomainError.InsufficientStorage(
+                requiredBytes = 512_000L,
+                availableBytes = 0L,
+            ).toUserMessage()
+        assertTrue(subMbStorage.contains("1 MB needed"))
     }
 }

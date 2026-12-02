@@ -2,6 +2,8 @@ package com.navifield.ui.components
 
 import com.navifield.domain.model.DomainError
 
+private const val BYTES_PER_MB = 1024L * 1024L
+
 /**
  * Maps typed [DomainError] values to user-facing copy without exposing raw exceptions.
  */
@@ -15,10 +17,18 @@ fun DomainError.toUserMessage(): String =
             "Invalid username or password. Please check your Navidrome credentials."
         is DomainError.InvalidUrl ->
             "Invalid server URL. Include http:// or https:// and a valid host."
-        is DomainError.InsufficientStorage ->
-            "Not enough free device storage (${availableBytes / (1024 * 1024)} MB free, ${requiredBytes / (1024 * 1024)} MB needed)."
+        is DomainError.InsufficientStorage -> {
+            val availableMb = availableBytes.coerceAtLeast(0L) / BYTES_PER_MB
+            val requiredMb =
+                if (requiredBytes <= 0L) {
+                    0L
+                } else {
+                    (requiredBytes + BYTES_PER_MB - 1L) / BYTES_PER_MB
+                }
+            "Not enough free device storage ($availableMb MB free, $requiredMb MB needed)."
+        }
         is DomainError.VerificationFailed ->
-            "Downloaded audio failed verification ($reason) and was discarded."
+            "Downloaded audio failed verification (${reason.ifBlank { "integrity check failed" }}) and was discarded."
         is DomainError.ServerError ->
             "Server error ($code): ${message.ifBlank { "unexpected server response" }}"
         is DomainError.AiUnavailable ->

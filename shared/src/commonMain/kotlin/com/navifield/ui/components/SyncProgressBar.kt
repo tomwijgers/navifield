@@ -29,7 +29,7 @@ fun SyncProgressBar(
                 contentDescription = "Syncing library"
             }
 
-    if (progress != null) {
+    if (progress != null && progress.isFinite()) {
         LinearProgressIndicator(
             progress = { progress.coerceIn(0f, 1f) },
             modifier = barModifier,

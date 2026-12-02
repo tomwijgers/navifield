@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.navifield.ui.theme.NavifieldTheme
 
@@ -34,13 +35,14 @@ fun OfflineBanner(
             modifier
                 .fillMaxWidth()
                 .background(colors.surfaceElevated)
+                .semantics(mergeDescendants = true) {}
                 .padding(horizontal = spacing.spaceLG, vertical = spacing.spaceSM),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.spaceSM),
     ) {
         Icon(
             imageVector = Icons.Filled.CloudOff,
-            contentDescription = "Offline",
+            contentDescription = null,
             tint = colors.textSecondary,
             modifier = Modifier.size(spacing.spaceLG),
         )
