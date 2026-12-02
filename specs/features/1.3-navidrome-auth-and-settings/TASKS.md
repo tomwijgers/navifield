@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-1.3-01: Implement pure-Kotlin `ServerUrlValidator`, MD5 `SubsonicAuthSigner`, and JSON DTOs**
+- [x] **T-1.3-01: Implement pure-Kotlin `ServerUrlValidator`, MD5 `SubsonicAuthSigner`, and JSON DTOs**
   * **Commit unit:** Single commit on branch `feat/1.3-navidrome-auth-and-settings` (chained from `1.2`).
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/domain/auth/ServerUrlValidatorTest.kt` testing `https://`, LAN/Tailscale `http://`, custom ports, base paths, trailing slash trimming, and rejection of missing schemes (`192.168.1.10:4533`) or malformed URLs with `DomainError.InvalidUrl`.
