@@ -32,7 +32,7 @@
   * **Acceptance Criteria Covered:** `FR-1.2-03`, `FR-1.2-04`, `BR-1.2-03`, `AC-1.2-03`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.2-03: Implement `@Serializable` `AppRoute`, `navigation-compose` `NavifieldNavHost`, and 3-tab `NavifieldApp` shell**
+- [x] **T-1.2-03: Implement `@Serializable` `AppRoute`, `navigation-compose` `NavifieldNavHost`, and 3-tab `NavifieldApp` shell**
   * **Commit unit:** Single commit after `T-1.2-02`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/navigation/AppRouteConfigTest.kt` testing `startDestination` selection, `Onboarding(isEditMode)` serialization/config, bottom-bar visibility rules per route, and top-level tab definitions.
@@ -49,7 +49,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-1.2-01` through `T-1.2-03` completed with one commit per task.
-- [ ] Confirmed zero raw hex colors or arbitrary `.dp` literals in `commonMain/ui` outside theme token definitions.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
+- [x] All tasks `T-1.2-01` through `T-1.2-03` completed with one commit per task.
+- [x] Confirmed zero raw hex colors or arbitrary `.dp` literals in `commonMain/ui` outside theme token definitions.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
 - [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
