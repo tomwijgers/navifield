@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.2-01: Add Media3 dependencies (`androidMain` only) and implement `Media3MetadataMapper`, `CoilMedia3BitmapLoader`, and `ResolvingPlaybackDataSource`**
+- [x] **T-2.2-01: Add Media3 dependencies (`androidMain` only) and implement `Media3MetadataMapper`, `CoilMedia3BitmapLoader`, and `ResolvingPlaybackDataSource`**
   * **Commit unit:** Single commit on branch `feat/2.2-media3-playback-service-and-controls` (chained from `2.1`).
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/playback/Media3MetadataMapperTest.kt` verifying `Track` maps to `MediaItem` with `mediaId = track.id`, `navifield://track/<id>` URI, title/artist/album metadata, and `navifield://cover/<coverArtId>?size=512` artwork URI (or `null` when `coverArtId == null`), with zero auth tokens.
