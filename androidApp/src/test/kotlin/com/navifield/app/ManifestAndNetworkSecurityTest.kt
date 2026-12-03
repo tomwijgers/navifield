@@ -1,8 +1,11 @@
 package com.navifield.app
 
 import android.Manifest
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -83,5 +86,32 @@ class ManifestAndNetworkSecurityTest {
             }
         }
         assertTrue("Expected <base-config cleartextTrafficPermitted=\"true\"> in network_security_config.xml", foundCleartextBaseConfig)
+    }
+
+    @Test
+    fun manifestDeclaresMediaPlaybackForegroundServiceWithSessionIntentFilter() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val serviceComponent = ComponentName(context, "com.navifield.playback.NavifieldPlaybackService")
+        val serviceInfo =
+            context.packageManager.getServiceInfo(
+                serviceComponent,
+                PackageManager.GET_META_DATA,
+            )
+
+        assertTrue("Expected NavifieldPlaybackService to be exported", serviceInfo.exported)
+        assertEquals(
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+            serviceInfo.foregroundServiceType,
+        )
+
+        val resolved =
+            context.packageManager.queryIntentServices(
+                Intent("androidx.media3.session.MediaSessionService"),
+                0,
+            )
+        assertTrue(
+            "Expected MediaSessionService intent filter for NavifieldPlaybackService",
+            resolved.any { it.serviceInfo.name == "com.navifield.playback.NavifieldPlaybackService" },
+        )
     }
 }

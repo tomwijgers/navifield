@@ -19,7 +19,7 @@
   * **Acceptance Criteria Covered:** `FR-2.2-02`, `FR-2.2-04`, `BR-2.2-01`, `BR-2.2-02`, `AC-2.2-01`, `AC-2.2-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.2-02: Implement `NavifieldPlaybackService`, `NotificationPermissionHelper`, and Manifest registration**
+- [x] **T-2.2-02: Implement `NavifieldPlaybackService`, `NotificationPermissionHelper`, and Manifest registration**
   * **Commit unit:** Single commit after `T-2.2-01`.
   * **Tests First:**
     * Update `androidApp/src/test/kotlin/com/navifield/app/ManifestAndNetworkSecurityTest.kt` to verify `<service android:name="com.navifield.playback.NavifieldPlaybackService" android:foregroundServiceType="mediaPlayback" android:exported="true">` and its `androidx.media3.session.MediaSessionService` intent filter.
