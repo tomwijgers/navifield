@@ -78,7 +78,7 @@ class RemoteOnlyPlaybackSourceResolverTest {
 
             connectivity.transport.value = NetworkTransport.WIFI
             urlBuilder.failWith = DomainError.Unauthorized
-            assertEquals(ResolvedMediaSource.UnavailableOffline, resolver.resolve(track, isOnline = true))
+            assertEquals(ResolvedMediaSource.Error(DomainError.Unauthorized), resolver.resolve(track, isOnline = true))
         }
 
     private fun sampleTrack() =
@@ -145,10 +145,18 @@ class RemoteOnlyPlaybackSourceResolverTest {
             wifiFlow.value = config
         }
 
+        override suspend fun updateWifiStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig) {
+            wifiFlow.value = transform(wifiFlow.value)
+        }
+
         override fun observeCellularStreamQuality(): Flow<StreamQualityConfig> = cellularFlow
 
         override suspend fun setCellularStreamQuality(config: StreamQualityConfig) {
             cellularFlow.value = config
+        }
+
+        override suspend fun updateCellularStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig) {
+            cellularFlow.value = transform(cellularFlow.value)
         }
     }
 

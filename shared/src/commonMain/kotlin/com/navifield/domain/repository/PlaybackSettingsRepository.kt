@@ -8,7 +8,11 @@ interface PlaybackSettingsRepository {
 
     suspend fun setWifiStreamQuality(config: StreamQualityConfig)
 
+    suspend fun updateWifiStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig)
+
     fun observeCellularStreamQuality(): Flow<StreamQualityConfig>
 
     suspend fun setCellularStreamQuality(config: StreamQualityConfig)
+
+    suspend fun updateCellularStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig)
 }

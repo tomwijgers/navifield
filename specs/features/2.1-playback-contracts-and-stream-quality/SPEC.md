@@ -78,6 +78,7 @@ sealed interface PlaybackStatus {
 sealed interface ResolvedMediaSource {
     data class LocalFile(val filePath: String, val tier: StorageTier, val qualityLabel: String) : ResolvedMediaSource
     data class RemoteStream(val url: String, val qualityLabel: String) : ResolvedMediaSource
+    data class Error(val error: DomainError) : ResolvedMediaSource
     data object UnavailableOffline : ResolvedMediaSource
 }
 
@@ -150,8 +151,10 @@ import kotlinx.coroutines.flow.Flow
 interface PlaybackSettingsRepository {
     fun observeWifiStreamQuality(): Flow<StreamQualityConfig>
     suspend fun setWifiStreamQuality(config: StreamQualityConfig)
+    suspend fun updateWifiStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig)
     fun observeCellularStreamQuality(): Flow<StreamQualityConfig>
     suspend fun setCellularStreamQuality(config: StreamQualityConfig)
+    suspend fun updateCellularStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig)
 }
 ```
 

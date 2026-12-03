@@ -12,5 +12,7 @@ sealed interface ResolvedMediaSource {
         val qualityLabel: String,
     ) : ResolvedMediaSource
 
+    data class Error(val error: DomainError) : ResolvedMediaSource
+
     data object UnavailableOffline : ResolvedMediaSource
 }

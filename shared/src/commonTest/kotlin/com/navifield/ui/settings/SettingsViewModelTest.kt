@@ -65,7 +65,14 @@ class SettingsViewModelTest {
             val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
             val authRepo = FakeAuthRepo(prefsRepo)
             val syncRepo = FakeCatalogSyncRepo()
-            val viewModel = SettingsViewModel(authRepo, prefsRepo, syncRepo, dispatchers)
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = authRepo,
+                    preferencesRepository = prefsRepo,
+                    catalogSyncRepository = syncRepo,
+                    dispatchers = dispatchers,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
+                )
             advanceUntilIdle()
 
             assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
@@ -99,7 +106,14 @@ class SettingsViewModelTest {
             val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
             val authRepo = FakeAuthRepo(prefsRepo, disconnectDeferred = disconnectGate)
             val syncRepo = FakeCatalogSyncRepo()
-            val viewModel = SettingsViewModel(authRepo, prefsRepo, syncRepo, dispatchers)
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = authRepo,
+                    preferencesRepository = prefsRepo,
+                    catalogSyncRepository = syncRepo,
+                    dispatchers = dispatchers,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
+                )
             advanceUntilIdle()
 
             viewModel.onRequestDisconnect()
@@ -122,7 +136,14 @@ class SettingsViewModelTest {
             val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
             val authRepo = FakeAuthRepo(prefsRepo)
             val syncRepo = FakeCatalogSyncRepo()
-            val viewModel = SettingsViewModel(authRepo, prefsRepo, syncRepo, dispatchers)
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = authRepo,
+                    preferencesRepository = prefsRepo,
+                    catalogSyncRepository = syncRepo,
+                    dispatchers = dispatchers,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
+                )
             advanceUntilIdle()
 
             syncRepo.statusFlow.value = SyncStatus.Syncing(completedAlbums = 3, totalAlbums = 10)
@@ -186,6 +207,15 @@ class SettingsViewModelTest {
 
             assertEquals(newWifi, viewModel.uiState.value.wifiStreamQuality)
             assertEquals(newCellular, viewModel.uiState.value.cellularStreamQuality)
+
+            // Concurrent rapid functional updates apply against latest state without dropping either change.
+            viewModel.onCellularStreamQualityUpdated { it.copy(codec = AudioCodec.AAC) }
+            viewModel.onCellularStreamQualityUpdated { it.copy(maxBitrateKbps = 128) }
+            advanceUntilIdle()
+            assertEquals(
+                StreamQualityConfig(StreamQualityConfig.Mode.TRANSCODED, AudioCodec.AAC, 128),
+                viewModel.uiState.value.cellularStreamQuality,
+            )
         }
 
     @Test
@@ -197,7 +227,15 @@ class SettingsViewModelTest {
             val syncRepo = FakeCatalogSyncRepo(syncDeferred = syncGate)
             val appScope = CoroutineScope(SupervisorJob() + testDispatcher)
             val store = ViewModelStore()
-            val viewModel = SettingsViewModel(authRepo, prefsRepo, syncRepo, dispatchers, syncScope = appScope)
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = authRepo,
+                    preferencesRepository = prefsRepo,
+                    catalogSyncRepository = syncRepo,
+                    dispatchers = dispatchers,
+                    syncScope = appScope,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
+                )
             store.put("settings", viewModel)
             advanceUntilIdle()
 
@@ -238,7 +276,14 @@ class SettingsViewModelTest {
                     }
                     override fun observeServerConfig(): Flow<ServerConfig?> = failingPrefsRepo.serverConfig
                 }
-            val viewModel = SettingsViewModel(failingAuthRepo, failingPrefsRepo, FakeCatalogSyncRepo(), dispatchers)
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = failingAuthRepo,
+                    preferencesRepository = failingPrefsRepo,
+                    catalogSyncRepository = FakeCatalogSyncRepo(),
+                    dispatchers = dispatchers,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
+                )
             advanceUntilIdle()
 
             viewModel.onThemeModeSelected(ThemeMode.LIGHT)
@@ -339,10 +384,18 @@ class SettingsViewModelTest {
             wifi.value = config
         }
 
+        override suspend fun updateWifiStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig) {
+            wifi.value = transform(wifi.value)
+        }
+
         override fun observeCellularStreamQuality(): Flow<StreamQualityConfig> = cellular
 
         override suspend fun setCellularStreamQuality(config: StreamQualityConfig) {
             cellular.value = config
+        }
+
+        override suspend fun updateCellularStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig) {
+            cellular.value = transform(cellular.value)
         }
     }
 }

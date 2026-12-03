@@ -52,6 +52,14 @@ class PlaybackSettingsMappingTest {
 
             assertEquals(wifiUpdated, repo.observeWifiStreamQuality().first())
             assertEquals(cellularUpdated, repo.observeCellularStreamQuality().first())
+
+            // Sequential functional transforms compose atomically against latest persisted state.
+            repo.updateCellularStreamQuality { it.copy(codec = AudioCodec.AAC) }
+            repo.updateCellularStreamQuality { it.copy(maxBitrateKbps = 128) }
+            assertEquals(
+                StreamQualityConfig(StreamQualityConfig.Mode.TRANSCODED, AudioCodec.AAC, 128),
+                repo.observeCellularStreamQuality().first(),
+            )
         }
 
     @Test

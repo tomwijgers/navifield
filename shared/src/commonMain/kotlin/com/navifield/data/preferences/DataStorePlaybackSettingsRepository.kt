@@ -45,8 +45,20 @@ class DataStorePlaybackSettingsRepository(
             .distinctUntilChanged()
 
     override suspend fun setWifiStreamQuality(config: StreamQualityConfig) {
-        val normalized = normalizeConfig(config)
+        updateWifiStreamQuality { config }
+    }
+
+    override suspend fun updateWifiStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig) {
         dataStore.edit { prefs ->
+            val current =
+                readConfig(
+                    prefs = prefs,
+                    modeKey = KEY_WIFI_MODE,
+                    codecKey = KEY_WIFI_CODEC,
+                    bitrateKey = KEY_WIFI_BITRATE_KBPS,
+                    defaultConfig = DEFAULT_WIFI_QUALITY,
+                )
+            val normalized = normalizeConfig(transform(current))
             prefs[KEY_WIFI_MODE] = normalized.mode.name
             prefs[KEY_WIFI_CODEC] = normalized.codec.name
             prefs[KEY_WIFI_BITRATE_KBPS] = normalized.maxBitrateKbps
@@ -74,8 +86,20 @@ class DataStorePlaybackSettingsRepository(
             .distinctUntilChanged()
 
     override suspend fun setCellularStreamQuality(config: StreamQualityConfig) {
-        val normalized = normalizeConfig(config)
+        updateCellularStreamQuality { config }
+    }
+
+    override suspend fun updateCellularStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig) {
         dataStore.edit { prefs ->
+            val current =
+                readConfig(
+                    prefs = prefs,
+                    modeKey = KEY_CELLULAR_MODE,
+                    codecKey = KEY_CELLULAR_CODEC,
+                    bitrateKey = KEY_CELLULAR_BITRATE_KBPS,
+                    defaultConfig = DEFAULT_CELLULAR_QUALITY,
+                )
+            val normalized = normalizeConfig(transform(current))
             prefs[KEY_CELLULAR_MODE] = normalized.mode.name
             prefs[KEY_CELLULAR_CODEC] = normalized.codec.name
             prefs[KEY_CELLULAR_BITRATE_KBPS] = normalized.maxBitrateKbps

@@ -38,7 +38,7 @@ class RemoteOnlyPlaybackSourceResolver(
                     url = urlResult.value,
                     qualityLabel = streamUrlBuilder.formatQualityLabel(quality, track),
                 )
-            is AppResult.Failure -> ResolvedMediaSource.UnavailableOffline
+            is AppResult.Failure -> ResolvedMediaSource.Error(urlResult.error)
         }
     }
 }

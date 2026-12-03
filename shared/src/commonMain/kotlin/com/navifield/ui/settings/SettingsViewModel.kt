@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -59,8 +58,8 @@ class SettingsViewModel(
     private val preferencesRepository: AppPreferencesRepository,
     private val catalogSyncRepository: CatalogSyncRepository,
     private val dispatchers: AppDispatchers,
+    private val playbackSettingsRepository: PlaybackSettingsRepository,
     private val syncScope: CoroutineScope? = null,
-    private val playbackSettingsRepository: PlaybackSettingsRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
@@ -70,24 +69,12 @@ class SettingsViewModel(
 
     init {
         viewModelScope.launch(dispatchers.io) {
-            val wifiFlow =
-                playbackSettingsRepository?.observeWifiStreamQuality()
-                    ?: flowOf(StreamQualityConfig(StreamQualityConfig.Mode.ORIGINAL_RAW))
-            val cellularFlow =
-                playbackSettingsRepository?.observeCellularStreamQuality()
-                    ?: flowOf(
-                        StreamQualityConfig(
-                            mode = StreamQualityConfig.Mode.TRANSCODED,
-                            codec = AudioCodec.OPUS,
-                            maxBitrateKbps = 192,
-                        ),
-                    )
             combine(
                 authRepository.observeServerConfig(),
                 preferencesRepository.observeThemeMode(),
                 catalogSyncRepository.observeSyncStatus(),
-                wifiFlow,
-                cellularFlow,
+                playbackSettingsRepository.observeWifiStreamQuality(),
+                playbackSettingsRepository.observeCellularStreamQuality(),
             ) { serverConfig, themeMode, syncStatus, wifiQuality, cellularQuality ->
                 SettingsObservedData(
                     serverConfig = serverConfig,
@@ -113,11 +100,14 @@ class SettingsViewModel(
     }
 
     fun onWifiStreamQualityChanged(config: StreamQualityConfig) {
-        val repo = playbackSettingsRepository ?: return
+        onWifiStreamQualityUpdated { config }
+    }
+
+    fun onWifiStreamQualityUpdated(transform: (StreamQualityConfig) -> StreamQualityConfig) {
         viewModelScope.launch(dispatchers.io) {
             _uiState.update { it.copy(error = null) }
             try {
-                repo.setWifiStreamQuality(config)
+                playbackSettingsRepository.updateWifiStreamQuality(transform)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -131,11 +121,14 @@ class SettingsViewModel(
     }
 
     fun onCellularStreamQualityChanged(config: StreamQualityConfig) {
-        val repo = playbackSettingsRepository ?: return
+        onCellularStreamQualityUpdated { config }
+    }
+
+    fun onCellularStreamQualityUpdated(transform: (StreamQualityConfig) -> StreamQualityConfig) {
         viewModelScope.launch(dispatchers.io) {
             _uiState.update { it.copy(error = null) }
             try {
-                repo.setCellularStreamQuality(config)
+                playbackSettingsRepository.updateCellularStreamQuality(transform)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

@@ -10,6 +10,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.navifield.domain.model.AudioCodec
 import com.navifield.domain.model.StreamQualityConfig
 import com.navifield.ui.theme.NavifieldTheme
@@ -24,8 +26,8 @@ private val TRANSCODE_BITRATES_KBPS = listOf(128, 192, 256, 320)
 fun PlaybackQualitySettingsSection(
     wifiQuality: StreamQualityConfig,
     cellularQuality: StreamQualityConfig,
-    onWifiQualityChange: (StreamQualityConfig) -> Unit,
-    onCellularQualityChange: (StreamQualityConfig) -> Unit,
+    onWifiQualityUpdate: ((StreamQualityConfig) -> StreamQualityConfig) -> Unit,
+    onCellularQualityUpdate: ((StreamQualityConfig) -> StreamQualityConfig) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SettingsSectionCard(
@@ -36,13 +38,13 @@ fun PlaybackQualitySettingsSection(
             label = "Wi-Fi Streaming",
             tagPrefix = "wifi",
             config = wifiQuality,
-            onConfigChange = onWifiQualityChange,
+            onQualityUpdate = onWifiQualityUpdate,
         )
         TransportQualitySelector(
             label = "Cellular Streaming",
             tagPrefix = "cellular",
             config = cellularQuality,
-            onConfigChange = onCellularQualityChange,
+            onQualityUpdate = onCellularQualityUpdate,
         )
     }
 }
@@ -52,7 +54,7 @@ private fun TransportQualitySelector(
     label: String,
     tagPrefix: String,
     config: StreamQualityConfig,
-    onConfigChange: (StreamQualityConfig) -> Unit,
+    onQualityUpdate: ((StreamQualityConfig) -> StreamQualityConfig) -> Unit,
 ) {
     val colors = NavifieldTheme.colors
     val spacing = NavifieldTheme.spacing
@@ -75,9 +77,10 @@ private fun TransportQualitySelector(
                     StreamQualityConfig.Mode.TRANSCODED -> "Transcoded"
                 }
             QualityFilterChip(
+                sectionLabel = label,
                 selected = config.mode == mode,
                 label = modeLabel,
-                onClick = { onConfigChange(config.copy(mode = mode)) },
+                onClick = { onQualityUpdate { current -> current.copy(mode = mode) } },
                 modifier = Modifier.testTag("${tagPrefix}_mode_${mode.name}"),
             )
         }
@@ -96,9 +99,10 @@ private fun TransportQualitySelector(
         ) {
             TRANSCODE_CODECS.forEach { codec ->
                 QualityFilterChip(
+                    sectionLabel = label,
                     selected = config.codec == codec,
                     label = codec.name,
-                    onClick = { onConfigChange(config.copy(codec = codec)) },
+                    onClick = { onQualityUpdate { current -> current.copy(codec = codec) } },
                     modifier = Modifier.testTag("${tagPrefix}_codec_${codec.name}"),
                 )
             }
@@ -116,9 +120,10 @@ private fun TransportQualitySelector(
         ) {
             TRANSCODE_BITRATES_KBPS.forEach { kbps ->
                 QualityFilterChip(
+                    sectionLabel = label,
                     selected = config.maxBitrateKbps == kbps,
                     label = "$kbps kbps",
-                    onClick = { onConfigChange(config.copy(maxBitrateKbps = kbps)) },
+                    onClick = { onQualityUpdate { current -> current.copy(maxBitrateKbps = kbps) } },
                     modifier = Modifier.testTag("${tagPrefix}_bitrate_$kbps"),
                 )
             }
@@ -128,6 +133,7 @@ private fun TransportQualitySelector(
 
 @Composable
 private fun QualityFilterChip(
+    sectionLabel: String,
     selected: Boolean,
     label: String,
     onClick: () -> Unit,
@@ -149,9 +155,11 @@ private fun QualityFilterChip(
                 labelColor = colors.textPrimary,
             ),
         modifier =
-            modifier.sizeIn(
-                minWidth = spacing.minTouchTarget,
-                minHeight = spacing.minTouchTarget,
-            ),
+            modifier
+                .semantics { contentDescription = "$sectionLabel: $label" }
+                .sizeIn(
+                    minWidth = spacing.minTouchTarget,
+                    minHeight = spacing.minTouchTarget,
+                ),
     )
 }

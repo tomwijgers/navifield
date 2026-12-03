@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -72,13 +73,13 @@ class PlaybackQualitySettingsUiTest {
                         PlaybackQualitySettingsSection(
                             wifiQuality = wifiQuality,
                             cellularQuality = cellularQuality,
-                            onWifiQualityChange = {
-                                wifiQuality = it
-                                updatedWifi = it
+                            onWifiQualityUpdate = { transform ->
+                                wifiQuality = transform(wifiQuality)
+                                updatedWifi = wifiQuality
                             },
-                            onCellularQualityChange = {
-                                cellularQuality = it
-                                updatedCellular = it
+                            onCellularQualityUpdate = { transform ->
+                                cellularQuality = transform(cellularQuality)
+                                updatedCellular = cellularQuality
                             },
                         )
                     },
@@ -90,19 +91,19 @@ class PlaybackQualitySettingsUiTest {
         composeRule.onNodeWithText("Wi-Fi Streaming").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Cellular Streaming").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithTag("wifi_mode_TRANSCODED")
+        composeRule.onNodeWithContentDescription("Wi-Fi Streaming: Transcoded")
             .performScrollTo()
             .assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
             .performClick()
 
-        composeRule.onNodeWithTag("cellular_codec_AAC")
+        composeRule.onNodeWithContentDescription("Cellular Streaming: AAC")
             .performScrollTo()
             .assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
             .performClick()
 
-        composeRule.onNodeWithTag("cellular_bitrate_256")
+        composeRule.onNodeWithContentDescription("Cellular Streaming: 256 kbps")
             .performScrollTo()
             .assertWidthIsAtLeast(48.dp)
             .assertHeightIsAtLeast(48.dp)
@@ -148,8 +149,8 @@ class PlaybackQualitySettingsUiTest {
                                         codec = AudioCodec.MP3,
                                         maxBitrateKbps = 320,
                                     ),
-                                onWifiQualityChange = {},
-                                onCellularQualityChange = {},
+                                onWifiQualityUpdate = {},
+                                onCellularQualityUpdate = {},
                             )
                         },
                     )

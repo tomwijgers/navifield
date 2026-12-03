@@ -88,8 +88,8 @@ fun SettingsScreen(
                 PlaybackQualitySettingsSection(
                     wifiQuality = state.wifiStreamQuality,
                     cellularQuality = state.cellularStreamQuality,
-                    onWifiQualityChange = viewModel::onWifiStreamQualityChanged,
-                    onCellularQualityChange = viewModel::onCellularStreamQualityChanged,
+                    onWifiQualityUpdate = viewModel::onWifiStreamQualityUpdated,
+                    onCellularQualityUpdate = viewModel::onCellularStreamQualityUpdated,
                 )
             },
         scrobblingSlot = scrobblingSlot,
