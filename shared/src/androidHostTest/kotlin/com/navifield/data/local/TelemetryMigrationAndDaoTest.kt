@@ -115,7 +115,7 @@ class TelemetryMigrationAndDaoTest {
                         stmt.getInt(0)
                     }
                 }
-            assertEquals(4, version)
+            assertEquals(NavifieldDatabase.CURRENT_VERSION, version)
 
             val catalogDao = db.catalogDao()
             catalogDao.upsertAlbums(

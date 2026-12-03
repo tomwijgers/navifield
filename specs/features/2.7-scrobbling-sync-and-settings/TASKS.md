@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.7-01: Upgrade `NavifieldDatabase` to v5 (`MIGRATION_4_5`) and implement `NavidromeFeedbackApi`**
+- [x] **T-2.7-01: Upgrade `NavifieldDatabase` to v5 (`MIGRATION_4_5`) and implement `NavidromeFeedbackApi`**
   * **Commit unit:** Single commit on branch `feat/2.7-scrobbling-sync-and-settings` (chained from `2.6`).
   * **Tests First:**
     * Add saved JSON fixtures `scrobble_ok.json` and `star_ok.json` under `shared/src/commonTest/resources/fixtures/`.
