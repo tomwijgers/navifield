@@ -74,7 +74,7 @@
   * **Acceptance Criteria Covered:** `FR-1.7-01`, `FR-1.7-02`, `FR-1.7-03`, `AC-1.7-01`, `AC-1.7-02`, `AC-1.7-03`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.7-08: Prevent cover art disk-cache poisoning on non-image HTTP 200 bodies, add disk-full fallback, and clean Coil pipeline**
+- [x] **T-1.7-08: Prevent cover art disk-cache poisoning on non-image HTTP 200 bodies, add disk-full fallback, and clean Coil pipeline**
   * **Commit unit:** Single commit after `T-1.7-07`.
   * **Tests First:**
     * Update `CoverArtCacheKeyTest.kt` to cover `200 OK` JSON/HTML poisoning protection, max-size guard, and disk-full fallback.

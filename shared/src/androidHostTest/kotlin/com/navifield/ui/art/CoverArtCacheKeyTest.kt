@@ -6,7 +6,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.core.app.ApplicationProvider
+import coil3.ImageLoader
 import coil3.decode.BitmapFactoryDecoder
+import coil3.decode.DataSource
+import coil3.disk.DiskCache
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
@@ -31,9 +34,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
+import okio.FileSystem
+import okio.ForwardingFileSystem
+import okio.Path
+import okio.Path.Companion.toOkioPath
+import okio.Sink
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -42,6 +51,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -122,7 +132,6 @@ class CoverArtCacheKeyTest {
             val loader =
                 CoilImageLoaderFactory.create(
                     context = context,
-                    httpClient = httpClient,
                     coverArtKeyer = keyer,
                     coverArtFetcherFactory = fetcherFactory,
                     extraDecoderFactory = BitmapFactoryDecoder.Factory(),
@@ -210,6 +219,134 @@ class CoverArtCacheKeyTest {
         }
         composeRule.onNodeWithContentDescription("Missing album art").assertIsDisplayed()
     }
+
+    @Test
+    fun http200JsonHtmlOrOversizedResponsesNeverPoisonDiskCacheAndDiskWriteErrorFallsBackToMemoryBuffer() =
+        runTest {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            File(context.cacheDir, COVER_ART_CACHE_DIR).deleteRecursively()
+
+            val pngBytes = createSamplePngBytes()
+            var mode = "json"
+            val engine =
+                MockEngine {
+                    when (mode) {
+                        "json" ->
+                            respond(
+                                content = """{"subsonic-response":{"status":"failed","error":{"code":70,"message":"Cover art not found"}}}""",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        "html" ->
+                            respond(
+                                content = "<html><body>Captive Portal Login</body></html>",
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, "text/html"),
+                            )
+                        "spoofed_header_bad_magic" ->
+                            respond(
+                                content = "<html>not actually a png</html>".encodeToByteArray(),
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, "image/png"),
+                            )
+                        "oversized" ->
+                            respond(
+                                content = pngBytes,
+                                status = HttpStatusCode.OK,
+                                headers =
+                                    headersOf(
+                                        HttpHeaders.ContentType to listOf("image/png"),
+                                        HttpHeaders.ContentLength to listOf((MAX_COVER_ART_BYTES + 1L).toString()),
+                                    ),
+                            )
+                        else ->
+                            respond(
+                                content = pngBytes,
+                                status = HttpStatusCode.OK,
+                                headers = headersOf(HttpHeaders.ContentType, "image/png"),
+                            )
+                    }
+                }
+            val onlineFlow = MutableStateFlow(true)
+            val connectivityObserver =
+                object : ConnectivityObserver {
+                    override fun observeIsOnline(): Flow<Boolean> = onlineFlow
+                    override suspend fun isCurrentlyOnline(): Boolean = onlineFlow.value
+                    override fun observeTransport(): Flow<NetworkTransport> = MutableStateFlow(NetworkTransport.WIFI)
+                    override suspend fun currentTransport(): NetworkTransport = NetworkTransport.WIFI
+                }
+            val urlBuilder =
+                object : CoverArtUrlBuilder {
+                    override suspend fun buildUrl(coverArtId: String, sizeBucket: CoverArtSizeBucket): String =
+                        "https://music.example.com/rest/getCoverArt?id=$coverArtId&size=${sizeBucket.px}"
+
+                    override fun cacheKey(coverArtId: String, sizeBucket: CoverArtSizeBucket): String =
+                        "cover_${coverArtId}_${sizeBucket.px}"
+                }
+            val httpClient = HttpClientFactory.create(engine)
+            val fetcherFactory = CoverArtFetcher.Factory(urlBuilder, connectivityObserver, httpClient)
+            val loader =
+                CoilImageLoaderFactory.create(
+                    context = context,
+                    coverArtKeyer = CoverArtKeyer(urlBuilder),
+                    coverArtFetcherFactory = fetcherFactory,
+                    extraDecoderFactory = BitmapFactoryDecoder.Factory(),
+                ).also { createdImages += it }
+
+            val request = ImageRequest.Builder(context).data(CoverArtRequest("al-poison", CoverArtSizeBucket.CARD)).build()
+            val expectedKey = "cover_al-poison_512"
+
+            for (badMode in listOf("json", "html", "spoofed_header_bad_magic", "oversized")) {
+                mode = badMode
+                val result = loader.execute(request)
+                assertTrue("Expected ErrorResult for $badMode", result is ErrorResult)
+                assertNull("Disk cache must not store poisoned entry for $badMode", loader.diskCache?.openSnapshot(expectedKey))
+            }
+
+            // Once upstream recovers, the next request succeeds cleanly
+            mode = "png"
+            val recovered = loader.execute(request)
+            assertTrue("Expected SuccessResult after recovery", recovered is SuccessResult)
+
+            // Simulate disk-full IOException on disk cache data write -> image load still succeeds via memory Buffer fallback
+            val fullDiskFs =
+                object : ForwardingFileSystem(FileSystem.SYSTEM) {
+                    override fun sink(file: Path, mustCreate: Boolean): Sink =
+                        if (!file.name.startsWith("journal")) {
+                            throw IOException("ENOSPC: No space left on device")
+                        } else {
+                            super.sink(file, mustCreate)
+                        }
+                }
+            val diskFullCacheDir = File(context.cacheDir, "cover_art_disk_full_test").apply { deleteRecursively() }
+            val diskFullLoader =
+                ImageLoader.Builder(context)
+                    .components {
+                        add(BitmapFactoryDecoder.Factory())
+                        add(CoverArtKeyer(urlBuilder))
+                        add(fetcherFactory)
+                    }
+                    .diskCache {
+                        DiskCache.Builder()
+                            .directory(diskFullCacheDir.toOkioPath())
+                            .fileSystem(fullDiskFs)
+                            .maxSizeBytes(1024L * 1024L)
+                            .build()
+                    }
+                    .build()
+                    .also { createdImages += it }
+
+            val fallbackResult =
+                diskFullLoader.execute(
+                    ImageRequest.Builder(context).data(CoverArtRequest("al-fallback", CoverArtSizeBucket.CARD)).build(),
+                )
+            assertTrue(
+                "Expected in-memory Buffer fallback on disk write IOException but got ${(fallbackResult as? ErrorResult)?.throwable}",
+                fallbackResult is SuccessResult,
+            )
+            assertEquals(DataSource.NETWORK, (fallbackResult as SuccessResult).dataSource)
+            diskFullCacheDir.deleteRecursively()
+        }
 
     private fun createSamplePngBytes(): ByteArray {
         val image = java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_ARGB)

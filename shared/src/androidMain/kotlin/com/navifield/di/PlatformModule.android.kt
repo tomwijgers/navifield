@@ -75,7 +75,6 @@ actual fun platformModule(): Module =
         single<ImageLoader> {
             CoilImageLoaderFactory.create(
                 context = androidContext(),
-                httpClient = get(),
                 coverArtKeyer = get(),
                 coverArtFetcherFactory = get(),
             )

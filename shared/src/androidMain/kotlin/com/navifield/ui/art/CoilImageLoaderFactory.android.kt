@@ -4,8 +4,6 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.decode.Decoder
 import coil3.disk.DiskCache
-import coil3.network.ktor3.KtorNetworkFetcherFactory
-import io.ktor.client.HttpClient
 import okio.Path.Companion.toOkioPath
 import java.io.File
 
@@ -19,7 +17,6 @@ const val COVER_ART_MAX_DISK_BYTES = 250L * 1024L * 1024L
 object CoilImageLoaderFactory {
     fun create(
         context: Context,
-        httpClient: HttpClient,
         coverArtKeyer: CoverArtKeyer,
         coverArtFetcherFactory: CoverArtFetcher.Factory,
         extraDecoderFactory: Decoder.Factory? = null,
@@ -30,7 +27,6 @@ object CoilImageLoaderFactory {
                 extraDecoderFactory?.let { add(it) }
                 add(coverArtKeyer)
                 add(coverArtFetcherFactory)
-                add(KtorNetworkFetcherFactory(httpClient = { httpClient }))
             }
             .diskCache {
                 DiskCache.Builder()
