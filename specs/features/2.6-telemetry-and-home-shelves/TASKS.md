@@ -54,7 +54,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-2.6-01` through `T-2.6-03` completed with one commit per task.
-- [ ] Verified single-completion-per-session (`BR-2.6-02`), 20s skip rule (`BR-2.6-01`), and `4.json` schema committed.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-2.6-01` through `T-2.6-03` completed with one commit per task.
+- [x] Verified single-completion-per-session (`BR-2.6-02`), 20s skip rule (`BR-2.6-01`), and `4.json` schema committed.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

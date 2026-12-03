@@ -209,6 +209,7 @@ class TelemetryMigrationAndDaoTest {
                     observerScope = observerScope,
                     clock = { Instant.fromEpochMilliseconds(tick++) },
                 )
+            assertTrue(observer.priority > DisconnectCleaner.PRIORITY_CANCEL_WORK)
             assertTrue(observer.priority < DisconnectCleaner.PRIORITY_STORAGE)
             observer.start()
             observer.start() // Idempotent check

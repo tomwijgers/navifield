@@ -91,6 +91,21 @@ class TelemetrySessionTrackerTest {
         assertTrue(tracker.onEvent(PlaybackEvent.EarlySkip("tr-2", 20_000L)).isEmpty())
     }
 
+    @Test
+    fun previousTrackCompletionEventStillResolvesIfNextTrackSnapshotArrivesFirst() {
+        val tracker = TelemetrySessionTracker()
+        val t1 = sampleTrack("tr-1", durationSec = 180)
+        val t2 = sampleTrack("tr-2", durationSec = 180)
+
+        tracker.onSnapshot(playing(t1, 10_000L, 180_000L), t0)
+        // Snapshot transitions to t2 before TrackCompleted(t1) event arrives
+        tracker.onSnapshot(playing(t2, 500L, 180_000L), t0)
+        val completed = tracker.onEvent(PlaybackEvent.TrackCompleted("tr-1", t0))
+        assertEquals(listOf(TelemetryAction.TrackCompleted(t1, t0)), completed)
+        // Duplicate TrackCompleted for previous track ignored
+        assertTrue(tracker.onEvent(PlaybackEvent.TrackCompleted("tr-1", t0)).isEmpty())
+    }
+
     private fun playing(
         track: Track,
         positionMs: Long,

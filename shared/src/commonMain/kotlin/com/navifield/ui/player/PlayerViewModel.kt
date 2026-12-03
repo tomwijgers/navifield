@@ -170,8 +170,8 @@ class PlayerViewModel(
         pendingSeekTimeoutJob?.cancel()
         positionOverride.value = null
         activeSourceKey.value = sourceKey
-        onContainerStarted(containerContext)
         viewModelScope.launch(dispatchers.io) {
+            onContainerStarted(containerContext)
             queueRepository.setQueue(tracks = tracks, startIndex = startIndex, shuffle = shuffle)
         }
     }

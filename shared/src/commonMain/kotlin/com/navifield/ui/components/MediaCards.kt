@@ -428,19 +428,35 @@ fun QuickResumeTile(
 fun TrackCard(
     track: Track,
     onClick: (() -> Unit)? = null,
+    isOffline: Boolean = false,
+    isLocallyAvailable: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = NavifieldTheme.colors
     val spacing = NavifieldTheme.spacing
     val typography = NavifieldTheme.typography
     val cardWidth = spacing.spaceXL * 6
+    val unavailableOffline = isOffline && !isLocallyAvailable
+    val contentAlpha = if (unavailableOffline) SEARCH_ROW_OFFLINE_ALPHA else 1f
+
+    val clickableModifier =
+        if (onClick != null) {
+            Modifier.clickable(enabled = !unavailableOffline, onClick = onClick)
+        } else {
+            Modifier
+        }
 
     Column(
         modifier =
             modifier
                 .width(cardWidth)
                 .sizeIn(minWidth = spacing.minTouchTarget, minHeight = spacing.minTouchTarget)
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .then(clickableModifier)
+                .semantics(mergeDescendants = onClick == null) {
+                    if (unavailableOffline) {
+                        stateDescription = "Unavailable offline"
+                    }
+                }
                 .padding(spacing.spaceXS)
                 .testTag("track_card_${track.id}"),
         verticalArrangement = Arrangement.spacedBy(spacing.spaceXS),
@@ -450,7 +466,7 @@ fun TrackCard(
             sizeBucket = CoverArtSizeBucket.CARD,
             contentDescription = "${track.albumTitle} cover art",
             shape = NavifieldTheme.shapes.coverArt,
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).alpha(contentAlpha),
         )
         Text(
             text = track.title,
@@ -458,6 +474,7 @@ fun TrackCard(
             color = colors.textPrimary,
             maxLines = titleTrackMaxLines(LocalDensity.current.fontScale),
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.alpha(contentAlpha),
         )
         Text(
             text = track.artistName,
@@ -465,6 +482,28 @@ fun TrackCard(
             color = colors.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.alpha(contentAlpha),
         )
+        if (unavailableOffline) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.spaceXS),
+                modifier = Modifier.clearAndSetSemantics {},
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CloudOff,
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(spacing.spaceMD),
+                )
+                Text(
+                    text = "Unavailable offline",
+                    style = typography.labelMono,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }

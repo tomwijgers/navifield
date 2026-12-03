@@ -1,7 +1,9 @@
 package com.navifield.ui.home
 
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -125,6 +127,40 @@ class HomeDiscoveryShelvesUiTest {
         composeRule.onNodeWithText("Server Playlists").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Most Played").assertDoesNotExist()
         composeRule.onNodeWithText("Recently Played").assertDoesNotExist()
+    }
+
+    @Test
+    fun offlineTrackCardIsDisabledAndExposedAsUnavailableOffline() {
+        var played = false
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                HomeScreenContent(
+                    state =
+                        HomeUiState(
+                            mostPlayedTracks = listOf(sampleTrack("tr-off", "Locked Offline")),
+                            isOffline = true,
+                            isLoading = false,
+                        ),
+                    onSyncNow = {},
+                    onOpenSettings = {},
+                    onOpenAlbum = {},
+                    onOpenPlaylist = {},
+                    onPlayTrack = { played = true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("track_card_tr-off")
+            .assertIsNotEnabled()
+            .performClick()
+        val offlineState =
+            composeRule.onNodeWithTag("track_card_tr-off")
+                .fetchSemanticsNode()
+                .config
+                .getOrElse(SemanticsProperties.StateDescription) { "" }
+        assertEquals("Unavailable offline", offlineState)
+        assertEquals(false, played)
     }
 
     private fun sampleTrack(

@@ -238,6 +238,8 @@ fun HomeScreenContent(
                                 items(state.mostPlayedTracks, key = { "most_${it.id}" }) { track ->
                                     TrackCard(
                                         track = track,
+                                        isOffline = state.isOffline,
+                                        isLocallyAvailable = false,
                                         onClick = onPlayTrack?.let { play -> { play(track) } },
                                     )
                                 }
@@ -257,6 +259,8 @@ fun HomeScreenContent(
                                 items(state.recentlyPlayedTracks, key = { "recent_${it.id}" }) { track ->
                                     TrackCard(
                                         track = track,
+                                        isOffline = state.isOffline,
+                                        isLocallyAvailable = false,
                                         onClick = onPlayTrack?.let { play -> { play(track) } },
                                     )
                                 }
