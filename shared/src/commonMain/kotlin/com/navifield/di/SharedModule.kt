@@ -204,6 +204,7 @@ val sharedCoreModule: Module =
         viewModel {
             HomeViewModel(
                 catalogQueryRepository = get(),
+                telemetryRepository = get(),
                 catalogSyncRepository = get(),
                 connectivityObserver = get(),
                 dispatchers = get(),
@@ -253,6 +254,7 @@ val sharedCoreModule: Module =
                 playbackController = get(),
                 queueRepository = get(),
                 dispatchers = get(),
+                onContainerStarted = get<PlaybackTelemetryObserver>()::setActiveContainer,
             )
         }
         viewModel {

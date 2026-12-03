@@ -18,6 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.navifield.domain.model.PlaybackContainerContext
+import com.navifield.domain.model.QuickResumeType
 import com.navifield.domain.model.ServerConfig
 import com.navifield.domain.model.SyncStatus
 import com.navifield.domain.model.ThemeMode
@@ -230,6 +232,7 @@ fun NavifieldRoot(
                 onOpenSettings = onOpenSettings,
                 onOpenAlbum = onOpenAlbum,
                 onOpenPlaylist = onOpenPlaylist,
+                onPlayTrack = { track -> playerViewModel.playTracks(listOf(track), startIndex = 0) },
             )
         },
         searchContent = { onOpenAlbum, onOpenArtist, onOpenPlaylist ->
@@ -278,7 +281,13 @@ fun NavifieldRoot(
                 activeTrackId = highlight.activeTrackIdFor(sourceKey),
                 activeTrackIndex = highlight.activeTrackIndexFor(sourceKey),
                 onPlayTracks = { tracks, startIndex, shuffle ->
-                    playerViewModel.playTracks(tracks, startIndex, shuffle, sourceKey = sourceKey)
+                    playerViewModel.playTracks(
+                        tracks = tracks,
+                        startIndex = startIndex,
+                        shuffle = shuffle,
+                        sourceKey = sourceKey,
+                        containerContext = PlaybackContainerContext(albumId, QuickResumeType.ALBUM),
+                    )
                 },
                 onPlayNext = playerViewModel::playNext,
                 onAddToQueue = playerViewModel::addToQueue,
@@ -313,7 +322,13 @@ fun NavifieldRoot(
                 activeTrackId = highlight.activeTrackIdFor(sourceKey),
                 activeTrackIndex = highlight.activeTrackIndexFor(sourceKey),
                 onPlayTracks = { tracks, startIndex, shuffle ->
-                    playerViewModel.playTracks(tracks, startIndex, shuffle, sourceKey = sourceKey)
+                    playerViewModel.playTracks(
+                        tracks = tracks,
+                        startIndex = startIndex,
+                        shuffle = shuffle,
+                        sourceKey = sourceKey,
+                        containerContext = PlaybackContainerContext(playlistId, QuickResumeType.SERVER_PLAYLIST),
+                    )
                 },
                 onPlayNext = playerViewModel::playNext,
                 onAddToQueue = playerViewModel::addToQueue,

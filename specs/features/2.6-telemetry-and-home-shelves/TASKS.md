@@ -35,7 +35,7 @@
   * **Acceptance Criteria Covered:** `FR-2.6-01`, `FR-2.6-02`, `BR-2.6-03`, `AC-2.6-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.6-03: Upgrade `HomeViewModel` and `HomeScreen` with Quick-Resume grid, Most/Recently Played carousels, and container hooks**
+- [x] **T-2.6-03: Upgrade `HomeViewModel` and `HomeScreen` with Quick-Resume grid, Most/Recently Played carousels, and container hooks**
   * **Commit unit:** Single commit after `T-2.6-02`.
   * **Tests First:**
     * Update `HomeViewModelTest.kt` (and `KoinGraphTest.kt`) to assert Quick-Resume, Most Played, and Recently Played state emissions.

@@ -4,11 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.model.Album
+import com.navifield.domain.model.QuickResumeItem
 import com.navifield.domain.model.ServerPlaylist
 import com.navifield.domain.model.SyncStatus
+import com.navifield.domain.model.Track
 import com.navifield.domain.repository.CatalogQueryRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
+import com.navifield.domain.repository.TelemetryRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +20,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 data class HomeUiState(
+    val quickResumeItems: List<QuickResumeItem> = emptyList(),
     val recentlyAddedAlbums: List<Album> = emptyList(),
+    val mostPlayedTracks: List<Track> = emptyList(),
+    val recentlyPlayedTracks: List<Track> = emptyList(),
     val serverPlaylists: List<ServerPlaylist> = emptyList(),
     val syncStatus: SyncStatus = SyncStatus.Idle,
     val isOffline: Boolean = false,
@@ -25,14 +31,28 @@ data class HomeUiState(
     val isLoading: Boolean = true,
 ) {
     val isEmpty: Boolean
-        get() = !isLoading && recentlyAddedAlbums.isEmpty() && serverPlaylists.isEmpty()
+        get() =
+            !isLoading &&
+                quickResumeItems.isEmpty() &&
+                recentlyAddedAlbums.isEmpty() &&
+                mostPlayedTracks.isEmpty() &&
+                recentlyPlayedTracks.isEmpty() &&
+                serverPlaylists.isEmpty()
 }
 
+private data class HomeTelemetryShelves(
+    val quickResume: List<QuickResumeItem>,
+    val mostPlayed: List<Track>,
+    val recentlyPlayed: List<Track>,
+)
+
 /**
- * ViewModel backing the base Home screen shelves and manual sync trigger.
+ * ViewModel backing the Home screen Quick-Resume grid, telemetry discovery carousels,
+ * base catalog shelves, and manual sync trigger.
  */
 class HomeViewModel(
     private val catalogQueryRepository: CatalogQueryRepository,
+    private val telemetryRepository: TelemetryRepository,
     private val catalogSyncRepository: CatalogSyncRepository,
     private val connectivityObserver: ConnectivityObserver,
     private val dispatchers: AppDispatchers,
@@ -43,14 +63,31 @@ class HomeViewModel(
 
     init {
         viewModelScope.launch(dispatchers.io) {
+            val telemetryFlow =
+                combine(
+                    telemetryRepository.observeQuickResume(limit = 6),
+                    telemetryRepository.observeMostPlayed(limit = 20),
+                    telemetryRepository.observeRecentlyPlayed(limit = 20),
+                ) { quickResume, mostPlayed, recentlyPlayed ->
+                    HomeTelemetryShelves(
+                        quickResume = quickResume,
+                        mostPlayed = mostPlayed,
+                        recentlyPlayed = recentlyPlayed,
+                    )
+                }
+
             combine(
+                telemetryFlow,
                 catalogQueryRepository.observeRecentlyAddedAlbums(limit = 20),
                 catalogQueryRepository.observeServerPlaylists(limit = 20),
                 catalogSyncRepository.observeSyncStatus(),
                 connectivityObserver.observeIsOnline(),
-            ) { albums, playlists, syncStatus, isOnline ->
+            ) { telemetry, albums, playlists, syncStatus, isOnline ->
                 HomeUiState(
+                    quickResumeItems = telemetry.quickResume,
                     recentlyAddedAlbums = albums,
+                    mostPlayedTracks = telemetry.mostPlayed,
+                    recentlyPlayedTracks = telemetry.recentlyPlayed,
                     serverPlaylists = playlists,
                     syncStatus = syncStatus,
                     isOffline = !isOnline,
