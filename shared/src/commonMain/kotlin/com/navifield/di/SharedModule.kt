@@ -6,6 +6,8 @@ import com.navifield.data.art.DefaultCoverArtUrlBuilder
 import com.navifield.data.auth.DefaultSubsonicAuthSigner
 import com.navifield.data.auth.SecureSaltGenerator
 import com.navifield.data.dispatchers.DefaultAppDispatchers
+import com.navifield.data.local.RoomTransactionRunner
+import com.navifield.data.local.TransactionRunner
 import com.navifield.data.network.HttpClientFactory
 import com.navifield.data.network.NavidromeAuthApi
 import com.navifield.data.network.NavidromeCatalogApi
@@ -15,6 +17,7 @@ import com.navifield.data.playback.RemoteOnlyPlaybackSourceResolver
 import com.navifield.data.preferences.DataStoreAppPreferencesRepository
 import com.navifield.data.preferences.DataStorePlaybackSettingsRepository
 import com.navifield.data.repository.DefaultAuthRepository
+import com.navifield.data.repository.DefaultFavoritesRepository
 import com.navifield.data.repository.DefaultQueueRepository
 import com.navifield.data.repository.DefaultScrobbleRepository
 import com.navifield.data.repository.OfflineQueueFlusher
@@ -45,6 +48,7 @@ import com.navifield.domain.repository.CatalogQueryRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
+import com.navifield.domain.repository.FavoritesRepository
 import com.navifield.domain.repository.PlaybackSettingsRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.domain.repository.QueueRepository
@@ -174,6 +178,19 @@ val sharedCoreModule: Module =
                 telemetryDao = get(),
             )
         }
+        single<TransactionRunner> { RoomTransactionRunner(database = get()) }
+        single {
+            DefaultFavoritesRepository(
+                feedbackApi = get(),
+                catalogDao = get(),
+                catalogQueryDao = get(),
+                offlineSyncQueueDao = get(),
+                transactionRunner = get(),
+                preferencesRepository = get(),
+                secretStore = get(),
+                connectivityObserver = get(),
+            )
+        } binds arrayOf(FavoritesRepository::class, OfflineQueueFlusher::class, DisconnectCleaner::class)
         single {
             DefaultScrobbleRepository(
                 feedbackApi = get(),

@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.8-01: Implement `FavoritesRepository`, `CatalogDao` star helpers, and `DefaultFavoritesRepository`**
+- [x] **T-2.8-01: Implement `FavoritesRepository`, `CatalogDao` star helpers, and `DefaultFavoritesRepository`**
   * **Commit unit:** Single commit on branch `feat/2.8-favorites-sync-and-heart-ui` (chained from `2.7`).
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/repository/DefaultFavoritesRepositoryTest.kt` verifying:

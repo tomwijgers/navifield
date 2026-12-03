@@ -11,6 +11,7 @@ import com.navifield.data.local.entity.ServerPlaylistEntity
 import com.navifield.data.local.entity.ServerPlaylistTrackEntity
 import com.navifield.data.local.entity.SyncStateEntity
 import com.navifield.data.local.entity.TrackEntity
+import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.Instant
 
 data class AlbumSyncSnapshot(
@@ -146,4 +147,25 @@ interface CatalogDao {
 
     @Query("SELECT COUNT(*) FROM genres")
     suspend fun countGenres(): Int
+
+    @Query("SELECT is_starred FROM tracks WHERE id = :trackId LIMIT 1")
+    suspend fun isTrackStarred(trackId: String): Boolean?
+
+    @Query("UPDATE tracks SET is_starred = :isStarred WHERE id = :trackId")
+    suspend fun setTrackStarred(
+        trackId: String,
+        isStarred: Boolean,
+    )
+
+    @Query("SELECT is_starred FROM albums WHERE id = :albumId LIMIT 1")
+    suspend fun isAlbumStarred(albumId: String): Boolean?
+
+    @Query("UPDATE albums SET is_starred = :isStarred WHERE id = :albumId")
+    suspend fun setAlbumStarred(
+        albumId: String,
+        isStarred: Boolean,
+    )
+
+    @Query("SELECT id FROM tracks WHERE is_starred = 1")
+    fun observeStarredTrackIds(): Flow<List<String>>
 }
