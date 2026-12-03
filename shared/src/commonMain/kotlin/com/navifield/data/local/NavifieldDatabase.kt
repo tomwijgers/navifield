@@ -146,6 +146,12 @@ val MIGRATION_3_4: Migration =
             connection.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_container_recency_last_played_at_ms` ON `container_recency` (`last_played_at_ms`)",
             )
+            connection.execSQL(
+                "ALTER TABLE `persisted_queue_state` ADD COLUMN `container_id` TEXT DEFAULT NULL",
+            )
+            connection.execSQL(
+                "ALTER TABLE `persisted_queue_state` ADD COLUMN `container_type` TEXT DEFAULT NULL",
+            )
         }
     }
 

@@ -1,17 +1,22 @@
 package com.navifield.ui.home
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.navifield.domain.model.Album
 import com.navifield.domain.model.QuickResumeItem
@@ -161,6 +166,55 @@ class HomeDiscoveryShelvesUiTest {
                 .getOrElse(SemanticsProperties.StateDescription) { "" }
         assertEquals("Unavailable offline", offlineState)
         assertEquals(false, played)
+    }
+
+    @Test
+    fun homeTrackCardsHighlightActiveTrackAndExposeOverflowActionsWhileCardTapPlaysSingleTrack() {
+        val active = sampleTrack("tr-active", "Active Pulse")
+        var playedTrack: Track? = null
+        var playNextTrack: Track? = null
+        var addToQueueTrack: Track? = null
+        var expectedAccent = Color.Unspecified
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                expectedAccent = NavifieldTheme.colors.accentPrimary
+                HomeScreenContent(
+                    state =
+                        HomeUiState(
+                            mostPlayedTracks = listOf(active),
+                            isLoading = false,
+                        ),
+                    onSyncNow = {},
+                    onOpenSettings = {},
+                    onOpenAlbum = {},
+                    onOpenPlaylist = {},
+                    activeTrackId = "tr-active",
+                    onPlayTrack = { playedTrack = it },
+                    onPlayNext = { playNextTrack = it },
+                    onAddToQueue = { addToQueueTrack = it },
+                )
+            }
+        }
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithTag("track_card_title_tr-active", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(expectedAccent, layouts.single().layoutInput.style.color)
+
+        composeRule.onNodeWithTag("track_card_tr-active").performClick()
+        assertEquals(active, playedTrack)
+
+        composeRule.onNodeWithTag("track_card_overflow_tr-active")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Play Next").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        composeRule.waitForIdle()
+        assertEquals(active, playNextTrack)
     }
 
     private fun sampleTrack(

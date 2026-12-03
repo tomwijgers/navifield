@@ -16,11 +16,12 @@
   * Room v4 telemetry entities & DAO (`MIGRATION_3_4`, exported `4.json`):
     * `TrackTelemetry` (`playCount`, `completedPlayCount`, `skipCount` when skipped within the first 20 seconds, `lastPlayedAt` UTC `Instant`)
     * `ContainerRecency` (`lastPlayedAt` for `ALBUM`, `SERVER_PLAYLIST`, and `LOCAL_PLAYLIST`)
-  * Pure-Kotlin `TelemetrySessionTracker` and `PlaybackTelemetryObserver` hooked into `PlaybackController` (`events` & `state`) plus container-start context from `PlayerViewModel` (`2.4`) and an extensible `PlaybackTelemetryHook` boundary for `2.7`.
+    * Persisting `container_id` and `container_type` on `persisted_queue_state` so cold-start queue restoration preserves Quick-Resume container attribution
+  * Pure-Kotlin `TelemetrySessionTracker` (tracking cumulative active playing elapsed time for 5s play / 80% or 240s completion thresholds) and `PlaybackTelemetryObserver` hooked into `PlaybackController` (`events` & `state`) plus container-start context from `PlayerViewModel` (`2.4`) and an extensible `PlaybackTelemetryHook` boundary for `2.7`.
   * Full Home screen discovery layout per `DESIGN_SYSTEM.md`:
     * **Quick-Resume 2-column compact grid** (top 6 recently played albums/playlists, rendered safely inside `HomeScreen`'s scrollable layout without nested scrolling grid crashes)
     * Horizontal carousels for **Recently Added**, **Most Played**, **Recently Played**, and **Server Playlists** (plus optional slots for **Favorites** wired in `2.8` and conditional **AI Mixes** wired in `5.3`).
-  * Upgrading `LibrarySort.RECENTS` (`1.5` `CatalogQueryDao`) to sort albums and playlists by `ContainerRecency.lastPlayedAt` (falling back to `createdAt`/`changedAt` via `COALESCE` when unplayed).
+  * Upgrading `LibrarySort.RECENTS` (`1.5` `CatalogQueryDao`) to prioritize played items (`(cr.last_played_at_ms IS NOT NULL) DESC`) ahead of unplayed catalog entries by `COALESCE(lastPlayedAt, createdAt/changedAt) DESC`.
 * **Out of Scope:**
   * Navidrome scrobble submissions (`2.7`), Favorites (`/rest/star`) sync (`2.8`), and Gemini consumption of telemetry (`5.2`).
 

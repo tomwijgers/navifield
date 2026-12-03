@@ -20,6 +20,10 @@ data class PersistedQueueStateEntity(
     val positionMs: Long,
     @ColumnInfo(name = "updated_at_ms")
     val updatedAt: Instant,
+    @ColumnInfo(name = "container_id")
+    val containerId: String? = null,
+    @ColumnInfo(name = "container_type")
+    val containerType: String? = null,
 ) {
     companion object {
         const val SINGLETON_ID = 0

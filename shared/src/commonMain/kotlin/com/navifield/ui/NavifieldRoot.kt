@@ -227,12 +227,16 @@ fun NavifieldRoot(
         },
         homeContent = { onOpenSettings, onOpenAlbum, onOpenPlaylist ->
             val homeViewModel: HomeViewModel = koinViewModel()
+            val highlight by playerViewModel.activeHighlight.collectAsStateWithLifecycle()
             HomeScreen(
                 viewModel = homeViewModel,
                 onOpenSettings = onOpenSettings,
                 onOpenAlbum = onOpenAlbum,
                 onOpenPlaylist = onOpenPlaylist,
+                activeTrackId = highlight.trackId,
                 onPlayTrack = { track -> playerViewModel.playTracks(listOf(track), startIndex = 0) },
+                onPlayNext = playerViewModel::playNext,
+                onAddToQueue = playerViewModel::addToQueue,
             )
         },
         searchContent = { onOpenAlbum, onOpenArtist, onOpenPlaylist ->

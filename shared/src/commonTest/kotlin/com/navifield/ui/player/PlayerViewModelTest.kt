@@ -3,6 +3,7 @@ package com.navifield.ui.player
 import app.cash.turbine.test
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.model.PersistedQueueSnapshot
+import com.navifield.domain.model.PlaybackContainerContext
 import com.navifield.domain.model.PlaybackEvent
 import com.navifield.domain.model.PlaybackQueueState
 import com.navifield.domain.model.PlaybackSnapshot
@@ -291,7 +292,12 @@ class PlayerViewModelTest {
 
         override fun observeQueue(): Flow<PlaybackQueueState> = queueFlow
 
-        override suspend fun setQueue(tracks: List<Track>, startIndex: Int, shuffle: Boolean) {
+        override suspend fun setQueue(
+            tracks: List<Track>,
+            startIndex: Int,
+            shuffle: Boolean,
+            containerContext: PlaybackContainerContext?,
+        ) {
             currentShuffle = shuffle
             setQueueCalls += Triple(tracks, startIndex, shuffle)
         }

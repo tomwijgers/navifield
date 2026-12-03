@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 4,
-    "identityHash": "355548685d7ecfd6d45b349d1d09905d",
+    "identityHash": "e885d57bef25a7ba9f0cfd099fbb2c84",
     "entities": [
       {
         "tableName": "schema_meta",
@@ -561,7 +561,7 @@
       },
       {
         "tableName": "persisted_queue_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `current_index` INTEGER NOT NULL, `shuffle_enabled` INTEGER NOT NULL, `repeat_mode` TEXT NOT NULL, `position_ms` INTEGER NOT NULL, `updated_at_ms` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `current_index` INTEGER NOT NULL, `shuffle_enabled` INTEGER NOT NULL, `repeat_mode` TEXT NOT NULL, `position_ms` INTEGER NOT NULL, `updated_at_ms` INTEGER NOT NULL, `container_id` TEXT, `container_type` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -598,6 +598,16 @@
             "columnName": "updated_at_ms",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "containerId",
+            "columnName": "container_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "containerType",
+            "columnName": "container_type",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -693,7 +703,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '355548685d7ecfd6d45b349d1d09905d')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e885d57bef25a7ba9f0cfd099fbb2c84')"
     ]
   }
 }

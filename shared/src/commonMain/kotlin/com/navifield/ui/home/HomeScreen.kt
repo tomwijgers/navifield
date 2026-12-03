@@ -2,10 +2,13 @@ package com.navifield.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,12 +25,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.navifield.domain.model.QuickResumeType
 import com.navifield.domain.model.SyncStatus
 import com.navifield.domain.model.Track
@@ -38,6 +44,7 @@ import com.navifield.ui.components.LoadingState
 import com.navifield.ui.components.PlaylistCard
 import com.navifield.ui.components.QuickResumeTile
 import com.navifield.ui.components.TrackCard
+import com.navifield.ui.components.TrackOverflowMenu
 import com.navifield.ui.theme.NavifieldTheme
 
 /**
@@ -49,12 +56,15 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    activeTrackId: String? = null,
     onPlayTrack: ((Track) -> Unit)? = null,
+    onPlayNext: ((Track) -> Unit)? = null,
+    onAddToQueue: ((Track) -> Unit)? = null,
     favoritesSlot: (@Composable () -> Unit)? = null,
     aiMixesSlot: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     HomeScreenContent(
         state = state,
@@ -62,7 +72,10 @@ fun HomeScreen(
         onOpenSettings = onOpenSettings,
         onOpenAlbum = onOpenAlbum,
         onOpenPlaylist = onOpenPlaylist,
+        activeTrackId = activeTrackId,
         onPlayTrack = onPlayTrack,
+        onPlayNext = onPlayNext,
+        onAddToQueue = onAddToQueue,
         favoritesSlot = favoritesSlot,
         aiMixesSlot = aiMixesSlot,
         modifier = modifier,
@@ -80,7 +93,10 @@ fun HomeScreenContent(
     onOpenSettings: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    activeTrackId: String? = null,
     onPlayTrack: ((Track) -> Unit)? = null,
+    onPlayNext: ((Track) -> Unit)? = null,
+    onAddToQueue: ((Track) -> Unit)? = null,
     favoritesSlot: (@Composable () -> Unit)? = null,
     aiMixesSlot: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -88,6 +104,14 @@ fun HomeScreenContent(
     val colors = NavifieldTheme.colors
     val spacing = NavifieldTheme.spacing
     val typography = NavifieldTheme.typography
+    var overflowTrack by remember { mutableStateOf<Track?>(null) }
+    val overflowClickFor: (Track) -> (() -> Unit)? = { track ->
+        if (onPlayNext != null || onAddToQueue != null) {
+            { overflowTrack = track }
+        } else {
+            null
+        }
+    }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -181,7 +205,7 @@ fun HomeScreenContent(
                             ) {
                                 state.quickResumeItems.take(6).chunked(2).forEach { pair ->
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                                         horizontalArrangement = Arrangement.spacedBy(spacing.spaceSM),
                                     ) {
                                         pair.forEach { item ->
@@ -195,11 +219,11 @@ fun HomeScreenContent(
                                                         -> onOpenPlaylist(item.id)
                                                     }
                                                 },
-                                                modifier = Modifier.weight(1f),
+                                                modifier = Modifier.weight(1f).fillMaxHeight(),
                                             )
                                         }
                                         if (pair.size == 1) {
-                                            Spacer(modifier = Modifier.weight(1f))
+                                            Spacer(modifier = Modifier.weight(1f).fillMaxHeight())
                                         }
                                     }
                                 }
@@ -238,9 +262,11 @@ fun HomeScreenContent(
                                 items(state.mostPlayedTracks, key = { "most_${it.id}" }) { track ->
                                     TrackCard(
                                         track = track,
+                                        isActive = track.id == activeTrackId,
                                         isOffline = state.isOffline,
                                         isLocallyAvailable = false,
                                         onClick = onPlayTrack?.let { play -> { play(track) } },
+                                        onOverflowClick = overflowClickFor(track),
                                     )
                                 }
                             }
@@ -259,9 +285,11 @@ fun HomeScreenContent(
                                 items(state.recentlyPlayedTracks, key = { "recent_${it.id}" }) { track ->
                                     TrackCard(
                                         track = track,
+                                        isActive = track.id == activeTrackId,
                                         isOffline = state.isOffline,
                                         isLocallyAvailable = false,
                                         onClick = onPlayTrack?.let { play -> { play(track) } },
+                                        onOverflowClick = overflowClickFor(track),
                                     )
                                 }
                             }
@@ -294,4 +322,11 @@ fun HomeScreenContent(
             }
         }
     }
+
+    TrackOverflowMenu(
+        track = overflowTrack,
+        onDismiss = { overflowTrack = null },
+        onPlayNext = onPlayNext,
+        onAddToQueue = onAddToQueue,
+    )
 }

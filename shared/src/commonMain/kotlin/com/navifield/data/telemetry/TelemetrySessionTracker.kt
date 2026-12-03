@@ -34,6 +34,8 @@ class TelemetrySessionTracker {
     private var activeTrack: Track? = null
     private var playRecorded: Boolean = false
     private var completionRecorded: Boolean = false
+    private var accumulatedListeningMs: Long = 0L
+    private var lastPlayingSampleAt: Instant? = null
 
     private var previousTrackId: String? = null
     private var previousTrack: Track? = null
@@ -50,6 +52,8 @@ class TelemetrySessionTracker {
             activeTrack = null
             playRecorded = false
             completionRecorded = false
+            accumulatedListeningMs = 0L
+            lastPlayingSampleAt = null
             return emptyList()
         }
         if (track.id != activeTrackId) {
@@ -58,22 +62,31 @@ class TelemetrySessionTracker {
             activeTrack = track
             playRecorded = false
             completionRecorded = false
+            accumulatedListeningMs = 0L
+            lastPlayingSampleAt = null
         } else {
             activeTrack = track
         }
 
         if (snapshot.status !is PlaybackStatus.Playing) {
+            lastPlayingSampleAt = null
             return emptyList()
         }
 
+        val prevSample = lastPlayingSampleAt
+        if (prevSample != null) {
+            accumulatedListeningMs += (now - prevSample).inWholeMilliseconds.coerceAtLeast(0L)
+        }
+        lastPlayingSampleAt = now
+
         val actions = mutableListOf<TelemetryAction>()
-        if (!playRecorded && snapshot.positionMs >= PLAY_THRESHOLD_MS) {
+        if (!playRecorded && accumulatedListeningMs >= PLAY_THRESHOLD_MS) {
             playRecorded = true
             actions += TelemetryAction.PlayStarted(track, now)
         }
 
         val completionThreshold = completionThresholdMs(snapshot.durationMs)
-        if (!completionRecorded && completionThreshold != null && snapshot.positionMs >= completionThreshold) {
+        if (!completionRecorded && completionThreshold != null && accumulatedListeningMs >= completionThreshold) {
             completionRecorded = true
             actions += TelemetryAction.TrackCompleted(track, now)
         }
@@ -84,7 +97,7 @@ class TelemetrySessionTracker {
     fun onEvent(event: PlaybackEvent): List<TelemetryAction> =
         when (event) {
             is PlaybackEvent.TrackStarted -> {
-                if (activeTrackId != event.trackId || completionRecorded || playRecorded) {
+                if (activeTrackId != event.trackId || completionRecorded || playRecorded || accumulatedListeningMs > 0L) {
                     val preservedTrack = activeTrack?.takeIf { it.id == event.trackId }
                     if (activeTrackId != event.trackId) {
                         preserveActiveAsPrevious()
@@ -97,6 +110,8 @@ class TelemetrySessionTracker {
                     activeTrack = preservedTrack
                     playRecorded = false
                     completionRecorded = false
+                    accumulatedListeningMs = 0L
+                    lastPlayingSampleAt = null
                 }
                 emptyList()
             }
@@ -145,6 +160,8 @@ class TelemetrySessionTracker {
         activeTrack = null
         playRecorded = false
         completionRecorded = false
+        accumulatedListeningMs = 0L
+        lastPlayingSampleAt = null
         previousTrackId = null
         previousTrack = null
         previousCompletionRecorded = false

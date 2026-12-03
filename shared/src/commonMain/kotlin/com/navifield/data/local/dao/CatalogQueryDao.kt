@@ -15,7 +15,7 @@ interface CatalogQueryDao {
         SELECT sp.* FROM server_playlists sp
         LEFT JOIN container_recency cr
           ON cr.container_type = 'SERVER_PLAYLIST' AND cr.container_id = sp.id
-        ORDER BY COALESCE(cr.last_played_at_ms, sp.changed_at_ms) DESC, sp.name COLLATE NOCASE ASC
+        ORDER BY (cr.last_played_at_ms IS NOT NULL) DESC, COALESCE(cr.last_played_at_ms, sp.changed_at_ms) DESC, sp.name COLLATE NOCASE ASC
         """,
     )
     fun observePlaylistsByRecents(): Flow<List<ServerPlaylistEntity>>
@@ -31,7 +31,7 @@ interface CatalogQueryDao {
         SELECT al.* FROM albums al
         LEFT JOIN container_recency cr
           ON cr.container_type = 'ALBUM' AND cr.container_id = al.id
-        ORDER BY COALESCE(cr.last_played_at_ms, al.created_at_ms) DESC, al.title COLLATE NOCASE ASC
+        ORDER BY (cr.last_played_at_ms IS NOT NULL) DESC, COALESCE(cr.last_played_at_ms, al.created_at_ms) DESC, al.title COLLATE NOCASE ASC
         """,
     )
     fun observeAlbumsByRecents(): Flow<List<AlbumEntity>>

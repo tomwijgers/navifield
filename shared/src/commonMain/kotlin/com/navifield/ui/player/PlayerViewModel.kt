@@ -156,7 +156,10 @@ class PlayerViewModel(
         if (hasAttemptedRestore) return
         hasAttemptedRestore = true
         viewModelScope.launch(dispatchers.io) {
-            queueRepository.restorePersistedQueue()
+            val restored = queueRepository.restorePersistedQueue()
+            if (restored?.containerContext != null) {
+                onContainerStarted(restored.containerContext)
+            }
         }
     }
 
@@ -172,7 +175,12 @@ class PlayerViewModel(
         activeSourceKey.value = sourceKey
         viewModelScope.launch(dispatchers.io) {
             onContainerStarted(containerContext)
-            queueRepository.setQueue(tracks = tracks, startIndex = startIndex, shuffle = shuffle)
+            queueRepository.setQueue(
+                tracks = tracks,
+                startIndex = startIndex,
+                shuffle = shuffle,
+                containerContext = containerContext,
+            )
         }
     }
 

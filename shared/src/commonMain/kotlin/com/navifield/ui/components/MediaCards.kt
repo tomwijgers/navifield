@@ -428,8 +428,10 @@ fun QuickResumeTile(
 fun TrackCard(
     track: Track,
     onClick: (() -> Unit)? = null,
+    isActive: Boolean = false,
     isOffline: Boolean = false,
     isLocallyAvailable: Boolean = false,
+    onOverflowClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = NavifieldTheme.colors
@@ -468,22 +470,53 @@ fun TrackCard(
             shape = NavifieldTheme.shapes.coverArt,
             modifier = Modifier.fillMaxWidth().aspectRatio(1f).alpha(contentAlpha),
         )
-        Text(
-            text = track.title,
-            style = typography.titleTrack,
-            color = colors.textPrimary,
-            maxLines = titleTrackMaxLines(LocalDensity.current.fontScale),
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.alpha(contentAlpha),
-        )
-        Text(
-            text = track.artistName,
-            style = typography.bodySubtitle,
-            color = colors.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.alpha(contentAlpha),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(spacing.spaceXS),
+            ) {
+                Text(
+                    text = track.title,
+                    style = typography.titleTrack,
+                    color = if (isActive) colors.accentPrimary else colors.textPrimary,
+                    maxLines = titleTrackMaxLines(LocalDensity.current.fontScale),
+                    overflow = TextOverflow.Ellipsis,
+                    modifier =
+                        Modifier
+                            .testTag("track_card_title_${track.id}")
+                            .alpha(contentAlpha),
+                )
+                Text(
+                    text = track.artistName,
+                    style = typography.bodySubtitle,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.alpha(contentAlpha),
+                )
+            }
+            if (onOverflowClick != null) {
+                IconButton(
+                    onClick = onOverflowClick,
+                    modifier =
+                        Modifier
+                            .sizeIn(
+                                minWidth = spacing.minTouchTarget,
+                                minHeight = spacing.minTouchTarget,
+                            )
+                            .testTag("track_card_overflow_${track.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "Track options",
+                        tint = colors.textSecondary,
+                    )
+                }
+            }
+        }
         if (unavailableOffline) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

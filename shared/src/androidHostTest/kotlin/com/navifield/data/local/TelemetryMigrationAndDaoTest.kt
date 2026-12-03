@@ -122,12 +122,14 @@ class TelemetryMigrationAndDaoTest {
                 listOf(
                     AlbumEntity("al-old", "ar-1", "Artist", "Old Album", 2000, "Rock", 5, 500, "c-old", Instant.fromEpochMilliseconds(1_000L), false),
                     AlbumEntity("al-new", "ar-1", "Artist", "New Album", 2024, "Rock", 5, 500, "c-new", Instant.fromEpochMilliseconds(5_000L), false),
+                    AlbumEntity("al-brandnew", "ar-1", "Artist", "Brand New Unplayed", 2025, "Rock", 5, 500, "c-bn", Instant.fromEpochMilliseconds(100_000L), false),
                 ),
             )
             catalogDao.upsertPlaylists(
                 listOf(
                     ServerPlaylistEntity("pl-old", "Old Mix", 5, 500, "cp-old", Instant.fromEpochMilliseconds(1_000L), "SERVER"),
                     ServerPlaylistEntity("pl-new", "New Mix", 5, 500, "cp-new", Instant.fromEpochMilliseconds(5_000L), "SERVER"),
+                    ServerPlaylistEntity("pl-brandnew", "Brand New Mix", 5, 500, "cp-bn", Instant.fromEpochMilliseconds(100_000L), "SERVER"),
                 ),
             )
             catalogDao.upsertTracks(
@@ -156,10 +158,10 @@ class TelemetryMigrationAndDaoTest {
             val quickResume = repo.observeQuickResume(6).first()
             assertEquals(listOf("al-old", "pl-old"), quickResume.map { it.id })
 
-            // RECENTS sort puts played al-old & pl-old before newer unplayed server entries
+            // RECENTS sort puts played al-old & pl-old before ALL unplayed server entries (even newer 100_000L ones)
             val queryDao = db.catalogQueryDao()
-            assertEquals(listOf("al-old", "al-new"), queryDao.observeAlbumsByRecents().first().map { it.id })
-            assertEquals(listOf("pl-old", "pl-new"), queryDao.observePlaylistsByRecents().first().map { it.id })
+            assertEquals(listOf("al-old", "al-brandnew", "al-new"), queryDao.observeAlbumsByRecents().first().map { it.id })
+            assertEquals(listOf("pl-old", "pl-brandnew", "pl-new"), queryDao.observePlaylistsByRecents().first().map { it.id })
 
             val allTelemetry = repo.getAllTelemetry().associateBy { it.trackId }
             assertEquals(2, allTelemetry.getValue("tr-1").playCount)
@@ -200,14 +202,14 @@ class TelemetryMigrationAndDaoTest {
                     }
                 }
             val observerScope = CoroutineScope(SupervisorJob() + testDispatcher)
-            var tick = 100_000L
+            var nowMs = 100_000L
             val observer =
                 PlaybackTelemetryObserver(
                     playbackController = controller,
                     telemetryRepository = repo,
                     hooks = listOf(hook),
                     observerScope = observerScope,
-                    clock = { Instant.fromEpochMilliseconds(tick++) },
+                    clock = { Instant.fromEpochMilliseconds(nowMs) },
                 )
             assertTrue(observer.priority > DisconnectCleaner.PRIORITY_CANCEL_WORK)
             assertTrue(observer.priority < DisconnectCleaner.PRIORITY_STORAGE)
@@ -217,8 +219,12 @@ class TelemetryMigrationAndDaoTest {
 
             val track = Track("tr-1", "al-1", "ar-1", "Drift", "Artist", "Album 1", 180, 1, 1, null, 2024, 320, "mp3", 10L, "c-1", null, false)
             observer.setActiveContainer(PlaybackContainerContext("pl-9", QuickResumeType.SERVER_PLAYLIST))
+            controller.stateFlow.value = PlaybackSnapshot(track, PlaybackStatus.Playing, 0L, 180_000L, null)
+            runCurrent()
+            nowMs = 105_500L
             controller.stateFlow.value = PlaybackSnapshot(track, PlaybackStatus.Playing, 5_500L, 180_000L, null)
             runCurrent()
+            nowMs = 250_000L
             controller.stateFlow.value = PlaybackSnapshot(track, PlaybackStatus.Playing, 150_000L, 180_000L, null)
             runCurrent()
             controller.eventsFlow.emit(PlaybackEvent.EarlySkip("tr-1", 4_000L))

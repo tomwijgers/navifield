@@ -32,4 +32,5 @@ data class PlaybackQueueState(
 data class PersistedQueueSnapshot(
     val state: PlaybackQueueState,
     val positionMs: Long,
+    val containerContext: PlaybackContainerContext? = null,
 )

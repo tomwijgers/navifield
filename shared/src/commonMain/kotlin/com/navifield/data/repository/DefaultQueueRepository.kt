@@ -5,6 +5,7 @@ import com.navifield.data.local.entity.PersistedQueueItemEntity
 import com.navifield.data.local.entity.PersistedQueueStateEntity
 import com.navifield.data.local.mapper.toDomain
 import com.navifield.domain.model.PersistedQueueSnapshot
+import com.navifield.domain.model.PlaybackContainerContext
 import com.navifield.domain.model.PlaybackEvent
 import com.navifield.domain.model.PlaybackQueueState
 import com.navifield.domain.model.PlaybackStatus
@@ -12,6 +13,7 @@ import com.navifield.domain.model.QueueItem
 import com.navifield.domain.model.QueueItemSource
 import com.navifield.domain.model.QueueRemoveOutcome
 import com.navifield.domain.model.QueueStateMachine
+import com.navifield.domain.model.QuickResumeType
 import com.navifield.domain.model.RepeatMode
 import com.navifield.domain.model.Track
 import com.navifield.domain.playback.PlaybackController
@@ -58,6 +60,7 @@ class DefaultQueueRepository(
     private var lastPositionWriteAtMs: Long = Long.MIN_VALUE
     private var previousStatus: PlaybackStatus = PlaybackStatus.Idle
     private var previousObservedTrackId: String? = null
+    private var activeContainerContext: PlaybackContainerContext? = null
 
     override val priority: Int
         get() = DisconnectCleaner.PRIORITY_CANCEL_WORK
@@ -84,11 +87,13 @@ class DefaultQueueRepository(
         tracks: List<Track>,
         startIndex: Int,
         shuffle: Boolean,
+        containerContext: PlaybackContainerContext?,
     ) {
         queueMutex.withLock {
             hasRestoredOrInitialized = true
             val state = stateMachine.setQueue(tracks, startIndex, shuffle)
             _queueState.value = state
+            activeContainerContext = if (state.items.isEmpty()) null else containerContext
             lastPersistedPositionMs = 0L
             lastPositionWriteAtMs = nowMsProvider()
             if (state.items.isEmpty()) {
@@ -177,6 +182,7 @@ class DefaultQueueRepository(
             _queueState.value = state
             when (outcome) {
                 QueueRemoveOutcome.Emptied -> {
+                    activeContainerContext = null
                     lastPersistedPositionMs = 0L
                     queuePersistenceDao.clearAll()
                     playbackController.clearPlayback()
@@ -294,7 +300,7 @@ class DefaultQueueRepository(
                     return@withLock if (existing.items.isEmpty()) {
                         null
                     } else {
-                        PersistedQueueSnapshot(existing, lastPersistedPositionMs)
+                        PersistedQueueSnapshot(existing, lastPersistedPositionMs, activeContainerContext)
                     }
                 }
                 hasRestoredOrInitialized = true
@@ -340,6 +346,15 @@ class DefaultQueueRepository(
                         0L
                     }
 
+                val restoredContainer =
+                    savedState.containerId
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { id ->
+                            val type = QuickResumeType.entries.firstOrNull { it.name == savedState.containerType }
+                            type?.let { PlaybackContainerContext(id, it) }
+                        }
+                activeContainerContext = restoredContainer
+
                 val state =
                     stateMachine.restoreSnapshot(
                         activeItems = survivingActiveItems,
@@ -363,7 +378,11 @@ class DefaultQueueRepository(
                     startPositionMs = restoredPos,
                     autoPlay = false,
                 )
-                PersistedQueueSnapshot(state = state, positionMs = restoredPos)
+                PersistedQueueSnapshot(
+                    state = state,
+                    positionMs = restoredPos,
+                    containerContext = restoredContainer,
+                )
             }
         return restored
     }
@@ -371,6 +390,7 @@ class DefaultQueueRepository(
     override suspend fun clearLocalData() {
         queueMutex.withLock {
             hasRestoredOrInitialized = false
+            activeContainerContext = null
             lastPersistedPositionMs = 0L
             lastPositionWriteAtMs = Long.MIN_VALUE
             previousStatus = PlaybackStatus.Idle
@@ -441,6 +461,8 @@ class DefaultQueueRepository(
                 repeatMode = state.repeatMode.name,
                 positionMs = positionMs.coerceAtLeast(0L),
                 updatedAt = Instant.fromEpochMilliseconds(nowMsProvider()),
+                containerId = activeContainerContext?.id,
+                containerType = activeContainerContext?.type?.name,
             )
         queuePersistenceDao.replaceQueueAndState(itemEntities, stateEntity)
     }
