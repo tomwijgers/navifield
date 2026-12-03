@@ -6,7 +6,7 @@
 **Est. PR Size:** M  
 **Priority:** P2  
 **Status:** Ready v1.1  
-**Dependencies:** `2.2`, `2.3`, `2.4`, `3.4`, `4.1`  
+**Dependencies:** `2.3`, `2.5`, `2.6`, `3.4`, `4.1`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
 ## 1. Overview & Scope
@@ -35,7 +35,7 @@
 
 * **BR-4.2-01 (In-Flight Trigger Debounce & Deduplication):** While an infinite continuation batch is already being fetched for the current queue tail, duplicate triggers (`<= 3` remaining) must be ignored; returned tracks must exclude all `trackId`s currently in the queue.
 * **BR-4.2-02 (Repeat Precedence):** When `RepeatMode` is `ALL` or `ONE`, Infinite Play auto-extension must pause (does not append endless tracks while repeating).
-* **BR-4.2-03 (Client-Side Isolation):** Infinite continuation operates strictly inside the active local queue (`2.2`) and never writes back to Navidrome server playlists.
+* **BR-4.2-03 (Client-Side Isolation):** Infinite continuation operates strictly inside the active local queue (`2.3`) and never writes back to Navidrome server playlists.
 
 ## 4. Data Contracts & Interfaces
 

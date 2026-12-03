@@ -6,7 +6,7 @@
 **Est. PR Size:** M  
 **Priority:** P2  
 **Status:** Ready v1.1  
-**Dependencies:** `1.5`, `1.6`, `2.2`, `2.3`, `3.2`  
+**Dependencies:** `1.5`, `1.6`, `2.3`, `2.5`, `3.2`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
 ## 1. Overview & Scope
@@ -16,7 +16,7 @@
   * Room-backed **Local Playlists** (`LocalPlaylist`, `LocalPlaylistEntry`, reusing `PlaylistOrigin` (`SERVER` / `LOCAL` / `LOCAL_AI`) defined in `1.4`).
   * `LocalPlaylistRepository` supporting:
     * Manual CRUD: Create playlist (`+` in Your Library or from Track `⋮` "Add to Local Playlist"), observe playlists & entries, rename, add tracks, reorder tracks, remove track entries, and delete playlist.
-    * **"Save Current Queue as Local Playlist"** (`saveQueueAsLocalPlaylist`) action inside Queue Bottom Sheet (`2.3`).
+    * **"Save Current Queue as Local Playlist"** (`saveQueueAsLocalPlaylist`) action inside Queue Bottom Sheet (`2.5`).
   * Unified integration across `CatalogQueryRepository` (`1.5`: `LibraryFilter.PLAYLISTS` & `Search`), `CatalogDetailRepository` (`1.6`: `PlaylistDetail` with `PlaylistOrigin.LOCAL`/`LOCAL_AI`), and `PlaylistTrackIdResolver` (`3.2`) so `OfflineDownloadManager` pins/unpins local playlists seamlessly.
   * Visual **Local** source pill in Your Library & Playlist Detail (distinguished from read-only Navidrome **Server** playlists).
 * **Out of Scope:**

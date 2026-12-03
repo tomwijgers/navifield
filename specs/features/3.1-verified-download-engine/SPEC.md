@@ -6,7 +6,7 @@
 **Est. PR Size:** M/L  
 **Priority:** P1  
 **Status:** Ready v1.1  
-**Dependencies:** `1.3`, `1.4`, `2.1`  
+**Dependencies:** `1.3`, `1.4`, `2.1`, `2.2`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
 ## 1. Overview & Scope
@@ -22,7 +22,7 @@
     * Transcoded verification (`DownloadVerificationMode.TranscodedStream`) using Media3 `MetadataRetriever` (extractor-based) as primary container/duration inspector and platform `MediaMetadataRetriever` only as fallback.
   * Disk-space reserve checks via `DiskSpaceProvider` before initiating any download.
   * Room registry (`LocalMediaRegistry`) tracking verified file path, storage tier (`StorageTier` from `2.1`), verification mode, verified byte size, quality label, synced server metadata snapshot (`sizeBytes`, `durationSec`, `bitRateKbps`, `suffix`, `createdAt`), optional server `ETag` / `Last-Modified`, and `isStale` flag.
-  * `OfflineFirstPlaybackSourceResolver` implementing `PlaybackSourceResolver` (`2.1`) with strict offline-first audio source resolution (`FR-3.1-04`), replacing `RemoteOnlyPlaybackSourceResolver` inside `NavifieldPlaybackService` (`2.1`).
+  * `OfflineFirstPlaybackSourceResolver` implementing `PlaybackSourceResolver` (`2.1`) with strict offline-first audio source resolution (`FR-3.1-04`), replacing `RemoteOnlyPlaybackSourceResolver` inside `NavifieldPlaybackService` (`2.2`).
   * Offline playback handling when a user attempts to play an uncached track while offline (clear inline notice + skip to next locally verified track or pause cleanly).
 * **Out of Scope:**
   * Explicit user download queue UI / WorkManager scheduling (`3.2`), stale-file replacement & Settings storage UI (`3.3`), and automatic 5-track lookahead window orchestration (`3.4`).

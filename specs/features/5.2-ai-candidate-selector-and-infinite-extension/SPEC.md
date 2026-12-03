@@ -6,7 +6,7 @@
 **Est. PR Size:** M  
 **Priority:** P3 (Lowest Priority)  
 **Status:** Ready v1.1  
-**Dependencies:** `2.4`, `4.1`, `4.2`, `5.1`  
+**Dependencies:** `2.6`, `4.1`, `4.2`, `5.1`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
 ## 1. Overview & Scope

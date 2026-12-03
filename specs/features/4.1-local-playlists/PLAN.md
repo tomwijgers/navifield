@@ -3,7 +3,7 @@
 **Project:** Navifield  
 **Milestone:** 4 — Client-Local Playlists & Infinite Queue Continuation  
 **Feature ID:** `4.1`  
-**Dependencies:** `1.5`, `1.6`, `2.2`, `2.3`, `3.2`  
+**Dependencies:** `1.5`, `1.6`, `2.3`, `2.5`, `3.2`  
 **Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.2), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
 
 ---

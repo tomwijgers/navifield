@@ -3,7 +3,7 @@
 **Project:** Navifield  
 **Milestone:** 5 — Gemini BYOK AI Curation (Lowest Priority)  
 **Feature ID:** `5.2`  
-**Dependencies:** `2.4`, `4.1`, `4.2`, `5.1`  
+**Dependencies:** `2.6`, `4.1`, `4.2`, `5.1`  
 **Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.2), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
 
 ---

@@ -1,12 +1,12 @@
 # Navifield SDD Roadmap & Feature Index
 
 **Project:** Navifield  
-**Version:** 1.2  
+**Version:** 1.3  
 **Governed By:** [CONSTITUTION.md](./CONSTITUTION.md), [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)
 
 This roadmap defines the delivery milestones and PR-sized feature specifications for Navifield. Each feature lives under `specs/features/<milestone>.<number>-<feature-name>/` with its own `SPEC.md` (followed by `PLAN.md` and `TASKS.md` before implementation) and is scoped to fit inside a single focused PR (~350–850 LOC + tests).
 
-> **Traceability Note:** The original monolithic specification (`specs/core-mvp/SPEC.md`) was decomposed into 20 PR-sized feature specs across 5 milestones (plus Feature `1.7` hardening Milestone 1 from adversarial review) to align with incremental SDD execution, clean code review boundaries, and confirmed architectural decisions.
+> **Traceability Note:** The original monolithic specification (`specs/core-mvp/SPEC.md`) was decomposed into PR-sized feature specs across 5 milestones (plus Feature `1.7` hardening Milestone 1 from adversarial review, and Milestone 2 refined into 8 focused PRs `2.1`–`2.8`) to align with incremental SDD execution, clean code review boundaries, and confirmed architectural decisions.
 
 ---
 
@@ -34,11 +34,14 @@ This roadmap defines the delivery milestones and PR-sized feature specifications
 
 | Feature ID | Feature Directory | Est. PR Size | Priority | Dependencies | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `2.1` | [`2.1-media3-playback-and-controls`](./features/2.1-media3-playback-and-controls/SPEC.md) | M/L | P0 | `1.3`, `1.4` | Media3 `ExoPlayer` + `MediaSessionService`, notification permissions, lock-screen/Bluetooth controls, audio focus/noisy, Wi-Fi vs Cellular stream quality |
-| `2.2` | [`2.2-queue-engine-and-persistence`](./features/2.2-queue-engine-and-persistence/SPEC.md) | M | P0 | `1.4`, `2.1` | Pure-Kotlin `QueueRepository` (playNext, addToQueue, move, remove, reversible shuffle, repeat), Room queue & debounced position persistence |
-| `2.3` | [`2.3-mini-player-now-playing-and-queue-ui`](./features/2.3-mini-player-now-playing-and-queue-ui/SPEC.md) | M/L | P0 | `1.2`, `1.6`, `2.1`, `2.2` | Floating Mini-Player, Full-Screen Now Playing sheet, interactive Queue sheet (drag-reorder/swipe-remove), Play/Queue overflow actions |
-| `2.4` | [`2.4-telemetry-and-home-shelves`](./features/2.4-telemetry-and-home-shelves/SPEC.md) | M | P0 | `1.4`, `1.5`, `2.1`, `2.2` | Local Room `TrackTelemetry` (plays, completions, skips <20s, recency), Home Quick-Resume 2-col grid & discovery carousels |
-| `2.5` | [`2.5-scrobbling-and-favorites-sync`](./features/2.5-scrobbling-and-favorites-sync/SPEC.md) | M | P0 | `1.4`, `2.3`, `2.4` | Navidrome `/rest/scrobble` + `PendingScrobble` queue, Favorites (`/rest/star`/`unstar`) + `PendingStarMutation` queue, Heart toggles & Home Favorites |
+| `2.1` | [`2.1-playback-contracts-and-stream-quality`](./features/2.1-playback-contracts-and-stream-quality/SPEC.md) | M | P0 | `1.3`, `1.4` | Pure-Kotlin playback contracts, `StreamUrlBuilder`, `RemoteOnlyPlaybackSourceResolver`, DataStore Wi-Fi/Cellular quality presets & Settings UI |
+| `2.2` | [`2.2-media3-playback-service-and-controls`](./features/2.2-media3-playback-service-and-controls/SPEC.md) | M | P0 | `1.3`, `1.4`, `2.1` | Media3 `ExoPlayer` + `MediaSessionService`, `ResolvingPlaybackDataSource`, `CoilMedia3BitmapLoader`, notification permissions, `AndroidMedia3PlaybackController` |
+| `2.3` | [`2.3-queue-engine-and-persistence`](./features/2.3-queue-engine-and-persistence/SPEC.md) | M | P0 | `1.4`, `2.1`, `2.2` | Pure-Kotlin `QueueRepository` (playNext, addToQueue, move, remove, reversible shuffle, repeat), Room v3 queue & debounced position persistence |
+| `2.4` | [`2.4-mini-player-and-now-playing-ui`](./features/2.4-mini-player-and-now-playing-ui/SPEC.md) | M | P0 | `1.2`, `1.6`, `2.1`, `2.2`, `2.3` | `PlayerViewModel`, floating `MiniPlayerBar`, Full-Screen `NowPlayingSheet`, cold-start restore, Play/Shuffle/indexed Track-tap wiring |
+| `2.5` | [`2.5-queue-sheet-and-track-overflow-ui`](./features/2.5-queue-sheet-and-track-overflow-ui/SPEC.md) | M | P0 | `1.2`, `1.6`, `2.3`, `2.4` | `QueueSheetViewModel`, interactive `QueueBottomSheet` (drag/customActions reorder & swipe-remove), `TrackOverflowMenu` (`Play Next`, `Add to Queue`) |
+| `2.6` | [`2.6-telemetry-and-home-shelves`](./features/2.6-telemetry-and-home-shelves/SPEC.md) | M | P0 | `1.4`, `1.5`, `2.2`, `2.3`, `2.4` | Room v4 `TrackTelemetry` & `ContainerRecency`, `RECENTS` sort upgrade, Home 2-col Quick-Resume grid & Most/Recently Played carousels |
+| `2.7` | [`2.7-scrobbling-sync-and-settings`](./features/2.7-scrobbling-sync-and-settings/SPEC.md) | M | P0 | `1.4`, `2.6` | Room v5 offline feedback queues, `/rest/scrobble` + `PendingScrobble`, `ReconnectSyncFlusher`, Settings Scrobbling section |
+| `2.8` | [`2.8-favorites-sync-and-heart-ui`](./features/2.8-favorites-sync-and-heart-ui/SPEC.md) | M | P0 | `1.4`, `2.4`, `2.6`, `2.7` | Favorites (`/rest/star`/`unstar`) + coalesced `PendingStarMutation`, `FavoritesPreSyncHook`, `FavoriteHeartButton` across all views & Home Favorites |
 
 **Milestone 2 Exit Criteria:** Streaming playback runs smoothly in background and lock screen with gapless transitions, persistent queue state, Home discovery shelves, and queued offline scrobbles/favorites that flush automatically on reconnect.
 
@@ -50,10 +53,10 @@ This roadmap defines the delivery milestones and PR-sized feature specifications
 
 | Feature ID | Feature Directory | Est. PR Size | Priority | Dependencies | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `3.1` | [`3.1-verified-download-engine`](./features/3.1-verified-download-engine/SPEC.md) | M/L | P1 | `1.3`, `1.4`, `2.1` | Isolated `files/offline_verified/` & `cache/lookahead_verified/` with same-mount `.staging/` `.part` files, raw/transcoded verification, disk-space reserves, `PlaybackSourceResolver` |
-| `3.2` | [`3.2-offline-download-worker-and-ui`](./features/3.2-offline-download-worker-and-ui/SPEC.md) | M/L | P1 | `1.6`, `2.3`, `3.1` | Reference-counted `DownloadPin`s, `WorkManager` `OfflineDownloadWorker` + Wi-Fi-only toggle, track/album/playlist triggers, status badges & Retry |
+| `3.1` | [`3.1-verified-download-engine`](./features/3.1-verified-download-engine/SPEC.md) | M/L | P1 | `1.3`, `1.4`, `2.1`, `2.2` | Isolated `files/offline_verified/` & `cache/lookahead_verified/` with same-mount `.staging/` `.part` files, raw/transcoded verification, disk-space reserves, `PlaybackSourceResolver` |
+| `3.2` | [`3.2-offline-download-worker-and-ui`](./features/3.2-offline-download-worker-and-ui/SPEC.md) | M/L | P1 | `1.6`, `2.4`, `2.5`, `3.1` | Reference-counted `DownloadPin`s, `WorkManager` `OfflineDownloadWorker` + Wi-Fi-only toggle, track/album/playlist triggers, status badges & Retry |
 | `3.3` | [`3.3-stale-download-sync-and-storage-ui`](./features/3.3-stale-download-sync-and-storage-ui/SPEC.md) | S/M | P1 | `1.4`, `3.1`, `3.2` | Stale track detection on sync with zero-downtime replacement, Settings Storage & Cache usage breakdown & bulk cleanup actions |
-| `3.4` | [`3.4-lookahead-queue-cache`](./features/3.4-lookahead-queue-cache/SPEC.md) | M | P1 | `2.2`, `2.3`, `3.1`, `3.3` | Automatic pre-fetching of next 5 queue tracks in `cache/lookahead_verified/`, sliding window eviction, Wi-Fi & Cellular default with Wi-Fi-only toggle |
+| `3.4` | [`3.4-lookahead-queue-cache`](./features/3.4-lookahead-queue-cache/SPEC.md) | M | P1 | `2.3`, `2.4`, `2.5`, `3.1`, `3.3` | Automatic pre-fetching of next 5 queue tracks in `cache/lookahead_verified/`, sliding window eviction, Wi-Fi & Cellular default with Wi-Fi-only toggle |
 
 **Milestone 3 Exit Criteria:** Both explicit downloads and automatic 5-track lookahead files pass strict verification before promotion, survive Airplane Mode, never delete permanent downloads during cache eviction, and reject/discard truncated transfers cleanly.
 
@@ -65,8 +68,8 @@ This roadmap defines the delivery milestones and PR-sized feature specifications
 
 | Feature ID | Feature Directory | Est. PR Size | Priority | Dependencies | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `4.1` | [`4.1-local-playlists`](./features/4.1-local-playlists/SPEC.md) | M | P2 | `1.5`, `1.6`, `2.2`, `2.3`, `3.2` | Room `LocalPlaylist` CRUD, "Save Current Queue as Local Playlist", Local vs Server origin pill, offline downloads on local playlists, zero server writes |
-| `4.2` | [`4.2-infinite-queue-continuation`](./features/4.2-infinite-queue-continuation/SPEC.md) | M | P2 | `2.2`, `2.3`, `2.4`, `3.4`, `4.1` | Infinite Play toggle, auto-extension at <=3 remaining (+10 tracks), deterministic local + `/rest/getSimilarSongs2` engine, Auto-Queued Queue UI & lookahead handoff |
+| `4.1` | [`4.1-local-playlists`](./features/4.1-local-playlists/SPEC.md) | M | P2 | `1.5`, `1.6`, `2.3`, `2.5`, `3.2` | Room `LocalPlaylist` CRUD, "Save Current Queue as Local Playlist", Local vs Server origin pill, offline downloads on local playlists, zero server writes |
+| `4.2` | [`4.2-infinite-queue-continuation`](./features/4.2-infinite-queue-continuation/SPEC.md) | M | P2 | `2.3`, `2.5`, `2.6`, `3.4`, `4.1` | Infinite Play toggle, auto-extension at <=3 remaining (+10 tracks), deterministic local + `/rest/getSimilarSongs2` engine, Auto-Queued Queue UI & lookahead handoff |
 
 **Milestone 4 Exit Criteria:** Users can create/edit local playlists and save queues locally, and Infinite Play appends compatible tracks seamlessly online or offline without touching Navidrome server playlists.
 
@@ -79,7 +82,7 @@ This roadmap defines the delivery milestones and PR-sized feature specifications
 | Feature ID | Feature Directory | Est. PR Size | Priority | Dependencies | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `5.1` | [`5.1-gemini-byok-settings-and-client`](./features/5.1-gemini-byok-settings-and-client/SPEC.md) | M | P3 | `1.3`, `1.4` | Optional BYOK API key & model config in Settings (`SecretStore`) with privacy notice, Ktor Gemini REST client (`responseSchema`), catalog validation & deduplication |
-| `5.2` | [`5.2-ai-candidate-selector-and-infinite-extension`](./features/5.2-ai-candidate-selector-and-infinite-extension/SPEC.md) | M | P3 | `2.4`, `4.1`, `4.2`, `5.1` | Single-shot deterministic candidate pre-filtering (`<= 300` tracks for >1,000-track libraries), `GeminiInfiniteProvider` with silent deterministic fallback, manual "Extend Playlist" |
+| `5.2` | [`5.2-ai-candidate-selector-and-infinite-extension`](./features/5.2-ai-candidate-selector-and-infinite-extension/SPEC.md) | M | P3 | `2.6`, `4.1`, `4.2`, `5.1` | Single-shot deterministic candidate pre-filtering (`<= 300` tracks for >1,000-track libraries), `GeminiInfiniteProvider` with silent deterministic fallback, manual "Extend Playlist" |
 | `5.3` | [`5.3-ai-playlist-generator-ui`](./features/5.3-ai-playlist-generator-ui/SPEC.md) | M | P3 | `1.2`, `1.5`, `4.1`, `5.1`, `5.2` | Natural-language AI Playlist Prompt Sheet (duration/count shaping, preview, non-blocking error banner, Save/Play) & conditional Home "AI Mixes" shelf |
 
 **Milestone 5 Exit Criteria:** Users with a valid BYOK key can generate and extend local playlists grounded strictly in verified catalog track IDs, while invalid keys, quotas, or offline state fall back gracefully without affecting playback.
