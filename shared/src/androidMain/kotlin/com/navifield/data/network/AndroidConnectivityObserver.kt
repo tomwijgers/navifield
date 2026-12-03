@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Android [ConnectivityObserver] inspecting active [ConnectivityManager] capabilities and transports
@@ -27,26 +28,33 @@ class AndroidConnectivityObserver(
 ) : ConnectivityObserver {
     private val connectivityManager =
         context.applicationContext.getSystemService(ConnectivityManager::class.java)
+    private val activeNetworkRef = AtomicReference<Network?>(null)
+    private val trackedTransportRef = AtomicReference<NetworkTransport?>(null)
 
     private val sharedTransportFlow: Flow<NetworkTransport> =
         callbackFlow {
             val cm = connectivityManager
-            var activeNetwork: Network? = runCatching { cm?.activeNetwork }.getOrNull()
-            trySend(readCurrentTransport())
+            activeNetworkRef.set(runCatching { cm?.activeNetwork }.getOrNull())
+            val initial = readCurrentTransport()
+            trackedTransportRef.set(initial)
+            trySend(initial)
             if (cm == null) {
                 close()
                 return@callbackFlow
             }
 
+            fun emitTransport(transport: NetworkTransport) {
+                trackedTransportRef.set(transport)
+                trySend(transport)
+            }
+
             val callback =
                 object : ConnectivityManager.NetworkCallback() {
                     override fun onAvailable(network: Network) {
-                        activeNetwork = network
+                        activeNetworkRef.set(network)
                         val caps = runCatching { cm.getNetworkCapabilities(network) }.getOrNull()
                         if (caps != null) {
-                            trySend(transportFromCapabilities(caps))
-                        } else {
-                            trySend(readCurrentTransport())
+                            emitTransport(transportFromCapabilities(caps))
                         }
                     }
 
@@ -54,31 +62,42 @@ class AndroidConnectivityObserver(
                         network: Network,
                         networkCapabilities: NetworkCapabilities,
                     ) {
-                        activeNetwork = network
-                        trySend(transportFromCapabilities(networkCapabilities))
+                        activeNetworkRef.set(network)
+                        emitTransport(transportFromCapabilities(networkCapabilities))
                     }
 
                     override fun onLost(network: Network) {
-                        if (activeNetwork == null || activeNetwork == network) {
-                            activeNetwork = null
-                            trySend(NetworkTransport.NONE)
+                        val current = activeNetworkRef.get()
+                        if (current == null || current == network) {
+                            activeNetworkRef.compareAndSet(current, null)
+                            emitTransport(NetworkTransport.NONE)
                         }
                     }
 
                     override fun onUnavailable() {
-                        activeNetwork = null
-                        trySend(NetworkTransport.NONE)
+                        activeNetworkRef.set(null)
+                        emitTransport(NetworkTransport.NONE)
                     }
                 }
-            runCatching { cm.registerDefaultNetworkCallback(callback) }
+            val registered = runCatching { cm.registerDefaultNetworkCallback(callback) }.isSuccess
+            if (!registered) {
+                close()
+                return@callbackFlow
+            }
             awaitClose {
                 runCatching { cm.unregisterNetworkCallback(callback) }
+                activeNetworkRef.set(null)
+                trackedTransportRef.set(null)
             }
         }
             .distinctUntilChanged()
             .shareIn(
                 scope = scope,
-                started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000L),
+                started =
+                    SharingStarted.WhileSubscribed(
+                        stopTimeoutMillis = 5_000L,
+                        replayExpirationMillis = 0L,
+                    ),
                 replay = 1,
             )
 
@@ -91,7 +110,7 @@ class AndroidConnectivityObserver(
 
     override fun observeTransport(): Flow<NetworkTransport> = sharedTransportFlow
 
-    override suspend fun currentTransport(): NetworkTransport = readCurrentTransport()
+    override suspend fun currentTransport(): NetworkTransport = trackedTransportRef.get() ?: readCurrentTransport()
 
     private fun readCurrentTransport(): NetworkTransport {
         val cm = connectivityManager ?: return NetworkTransport.NONE

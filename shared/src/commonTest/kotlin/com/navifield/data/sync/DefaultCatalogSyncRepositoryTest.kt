@@ -455,6 +455,112 @@ class DefaultCatalogSyncRepositoryTest {
 
             connectivity.onlineFlow.value = true
             assertEquals(SyncStatus.Idle, repo.observeSyncStatus().first())
+
+            // Going offline again without attempting another sync MUST stay Idle (not resurrect stale Offline)
+            connectivity.onlineFlow.value = false
+            assertEquals(SyncStatus.Idle, repo.observeSyncStatus().first())
+        }
+
+    @Test
+    fun albumShrinkingToZeroTracksIsRefetchedAndDataStoreIoErrorMapsToServerError() =
+        runTest {
+            val localStore = InMemoryCatalogLocalStore()
+            // Pre-seed album that shrunk to 0 tracks on server while still having an orphaned local track
+            localStore.upsertAlbumWithTracks(
+                Album("al-empty", "ar-1", "Artist 1", "Emptied", 2025, null, 1, 100, null, Instant.parse("2025-10-01T00:00:00Z"), false),
+                listOf(Track("tr-orphan", "al-empty", "ar-1", "Orphan", "Artist 1", "Emptied", 100, 1, 1, null, null, null, null, 10L, null, null, false)),
+            )
+
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/rest/getScanStatus" -> jsonOk(scanStatusJson(scanning = false, count = 0, lastScan = "s2"))
+                        "/rest/getArtists" -> jsonOk(artistsJson(listOf("ar-1" to "Artist 1")))
+                        "/rest/getAlbumList2" -> jsonOk(albumListJson(listOf(sampleAlbumJson("al-empty", 0, "2025-10-01T00:00:00Z"))))
+                        "/rest/getAlbum" -> jsonOk(albumDetailJson("al-empty", "ar-1", emptyList()))
+                        "/rest/getGenres" -> jsonOk(genresJson("Ambient", 0, 1))
+                        "/rest/getPlaylists" -> jsonOk("""{"subsonic-response":{"status":"ok","playlists":{"playlist":[]}}}""")
+                        "/rest/getStarred2" -> jsonOk(starredJson(emptyList(), emptyList(), emptyList()))
+                        else -> error("Unexpected ${request.url.encodedPath}")
+                    }
+                }
+            val repo = createRepo(engine, localStore)
+            assertIs<AppResult.Success<*>>(repo.syncCatalog())
+            assertFalse("tr-orphan" in localStore.tracks)
+
+            // DataStore/SecretStore IOException during syncCatalog() must map to ServerError rather than throwing uncaught
+            val ioFailingSecretStore =
+                object : SecretStore {
+                    override suspend fun getNavidromePassword(): String? = throw IOException("DataStore read failed")
+                    override suspend fun saveNavidromePassword(password: String) = Unit
+                    override suspend fun clearNavidromePassword() = Unit
+                    override suspend fun getGeminiApiKey(): String? = null
+                    override suspend fun saveGeminiApiKey(apiKey: String) = Unit
+                    override suspend fun clearGeminiApiKey() = Unit
+                    override suspend fun clearAll() = Unit
+                }
+            val failingRepo =
+                DefaultCatalogSyncRepository(
+                    catalogApi = NavidromeCatalogApi(HttpClientFactory.create(engine), fixedSigner),
+                    localStore = localStore,
+                    preferencesRepository = FakePrefsRepository(serverConfig),
+                    secretStore = ioFailingSecretStore,
+                    connectivityObserver = FakeConnectivityObserver(true),
+                    nowProvider = { fixedNow },
+                    albumPageSize = 500,
+                )
+            val ioFailure = assertIs<AppResult.Failure>(failingRepo.syncCatalog())
+            assertIs<DomainError.ServerError>(ioFailure.error)
+        }
+
+    @Test
+    fun clearLocalDataCancelsSyncSuspendedInSecretReadAndSupersedesQueuedSync() =
+        runTest {
+            val enteredSecretRead = CompletableDeferred<Unit>()
+            val releaseSecretRead = CompletableDeferred<Unit>()
+            var networkCalls = 0
+            val engine =
+                MockEngine {
+                    networkCalls++
+                    jsonOk(scanStatusJson(scanning = false, count = 0, lastScan = "s1"))
+                }
+            val blockingSecretStore =
+                object : SecretStore {
+                    override suspend fun getNavidromePassword(): String? {
+                        enteredSecretRead.complete(Unit)
+                        releaseSecretRead.await()
+                        return "pw"
+                    }
+                    override suspend fun saveNavidromePassword(password: String) = Unit
+                    override suspend fun clearNavidromePassword() = Unit
+                    override suspend fun getGeminiApiKey(): String? = null
+                    override suspend fun saveGeminiApiKey(apiKey: String) = Unit
+                    override suspend fun clearGeminiApiKey() = Unit
+                    override suspend fun clearAll() = Unit
+                }
+            val repo =
+                DefaultCatalogSyncRepository(
+                    catalogApi = NavidromeCatalogApi(HttpClientFactory.create(engine), fixedSigner),
+                    localStore = InMemoryCatalogLocalStore(),
+                    preferencesRepository = FakePrefsRepository(serverConfig),
+                    secretStore = blockingSecretStore,
+                    connectivityObserver = FakeConnectivityObserver(true),
+                    nowProvider = { fixedNow },
+                    albumPageSize = 500,
+                )
+
+            val firstSync = launch { repo.syncCatalog() }
+            enteredSecretRead.await()
+            val queuedSync = launch { repo.syncCatalog() }
+            testScheduler.runCurrent()
+
+            repo.clearLocalData()
+            firstSync.join()
+            queuedSync.join()
+
+            assertTrue(firstSync.isCancelled)
+            assertEquals(0, networkCalls)
+            assertEquals(SyncStatus.Idle, repo.observeSyncStatus().first())
         }
 
     @Test

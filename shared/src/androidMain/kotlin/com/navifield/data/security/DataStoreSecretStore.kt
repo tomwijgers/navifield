@@ -9,6 +9,7 @@ import com.navifield.domain.repository.SecretStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.ProviderException
 import java.util.Base64
@@ -63,7 +64,14 @@ class DataStoreSecretStore(
     }
 
     private suspend fun readSecret(key: Preferences.Key<String>): String? {
-        val encoded = dataStore.data.first()[key] ?: return null
+        val encoded =
+            try {
+                dataStore.data.first()[key]
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IOException) {
+                return null
+            } ?: return null
         return try {
             runInCryptoContext {
                 val payload = Base64.getDecoder().decode(encoded)
@@ -74,8 +82,10 @@ class DataStoreSecretStore(
         } catch (_: GeneralSecurityException) {
             clearIfUnchanged(key, encoded)
             null
-        } catch (_: ProviderException) {
-            clearIfUnchanged(key, encoded)
+        } catch (e: ProviderException) {
+            if (AndroidKeystoreAead.isPermanentKeyInvalidation(e)) {
+                clearIfUnchanged(key, encoded)
+            }
             null
         } catch (_: IllegalArgumentException) {
             clearIfUnchanged(key, encoded)
@@ -87,10 +97,16 @@ class DataStoreSecretStore(
         key: Preferences.Key<String>,
         expectedEncoded: String,
     ) {
-        dataStore.edit { prefs ->
-            if (prefs[key] == expectedEncoded) {
-                prefs.remove(key)
+        try {
+            dataStore.edit { prefs ->
+                if (prefs[key] == expectedEncoded) {
+                    prefs.remove(key)
+                }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IOException) {
+            // Ignore transient storage write errors when cleaning corrupted ciphertexts.
         }
     }
 

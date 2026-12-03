@@ -1,14 +1,17 @@
 package com.navifield.data.preferences
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.IOException
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.navifield.domain.model.ServerConfig
 import com.navifield.domain.model.ThemeMode
 import com.navifield.domain.repository.AppPreferencesRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 /**
@@ -18,7 +21,15 @@ class DataStoreAppPreferencesRepository(
     private val dataStore: DataStore<Preferences>,
 ) : AppPreferencesRepository {
     override fun observeServerConfig(): Flow<ServerConfig?> =
-        dataStore.data.map { prefs ->
+        dataStore.data
+            .catch { exception ->
+                if (exception is IOException) {
+                    emit(emptyPreferences())
+                } else {
+                    throw exception
+                }
+            }
+            .map { prefs ->
             val baseUrl = prefs[KEY_SERVER_BASE_URL]
             val username = prefs[KEY_SERVER_USERNAME]
             if (baseUrl.isNullOrBlank() || username.isNullOrBlank()) {
@@ -63,7 +74,15 @@ class DataStoreAppPreferencesRepository(
     }
 
     override fun observeThemeMode(): Flow<ThemeMode> =
-        dataStore.data.map { prefs ->
+        dataStore.data
+            .catch { exception ->
+                if (exception is IOException) {
+                    emit(emptyPreferences())
+                } else {
+                    throw exception
+                }
+            }
+            .map { prefs ->
             val raw = prefs[KEY_THEME_MODE]
             ThemeMode.entries.firstOrNull { it.name == raw } ?: ThemeMode.DARK
         }

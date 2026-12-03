@@ -76,10 +76,24 @@ class AndroidConnectivityObserverTest {
                 callback.onLost(wifiNetwork)
                 expectNoEvents()
 
-                // Losing the active network immediately emits NONE even before cm.activeNetwork clears
+                // Losing the active network immediately emits NONE AND updates currentTransport()/isCurrentlyOnline()
                 callback.onLost(vpnNetwork)
                 assertEquals(NetworkTransport.NONE, awaitItem())
+                assertEquals(NetworkTransport.NONE, observer.currentTransport())
+                assertFalse(observer.isCurrentlyOnline())
                 assertFalse(observer.observeIsOnline().first())
+
+                // onAvailable without capabilities yet must NOT flicker a spurious emission before onCapabilitiesChanged
+                val pendingNetwork = ShadowNetwork.newInstance(400)
+                callback.onAvailable(pendingNetwork)
+                expectNoEvents()
+                val restoredCaps =
+                    ShadowNetworkCapabilities.newInstance().apply {
+                        shadowOf(this).addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                        shadowOf(this).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    }
+                callback.onCapabilitiesChanged(pendingNetwork, restoredCaps)
+                assertEquals(NetworkTransport.WIFI, awaitItem())
 
                 secondJob.cancel()
                 cancelAndIgnoreRemainingEvents()

@@ -1,19 +1,24 @@
 package com.navifield.data.security
 
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.IOException
 import java.security.ProviderException
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -81,18 +86,42 @@ class DataStoreSecretStoreTest {
             assertNull(storeAfterReset.getGeminiApiKey())
             assertNull(dataStore.data.first()[stringPreferencesKey("encrypted_gemini_api_key")])
 
-            // Simulate ProviderException from hardware Keystore
-            val providerFailCipher =
+            // Simulate permanent key invalidation wrapped in ProviderException -> clears entry
+            val permanentProviderFailCipher =
                 object : AeadCipher {
                     override fun encrypt(plaintext: ByteArray): ByteArray = originalKey.encrypt(plaintext)
 
                     override fun decrypt(payload: ByteArray): ByteArray =
-                        throw ProviderException("Keystore operation failed")
+                        throw ProviderException("Key invalidated", KeyPermanentlyInvalidatedException("biometric reset"))
                 }
-            val storeWithProviderFail = DataStoreSecretStore(dataStore = dataStore, aeadCipher = providerFailCipher)
-            storeWithProviderFail.saveNavidromePassword("pass-to-fail")
-            assertNull(storeWithProviderFail.getNavidromePassword())
+            val storeWithPermanentFail = DataStoreSecretStore(dataStore = dataStore, aeadCipher = permanentProviderFailCipher)
+            storeWithPermanentFail.saveNavidromePassword("pass-to-clear")
+            assertNull(storeWithPermanentFail.getNavidromePassword())
             assertNull(dataStore.data.first()[stringPreferencesKey("encrypted_navidrome_password")])
+
+            // Simulate transient ProviderException (binder pressure) -> returns null WITHOUT wiping encrypted DataStore entry
+            val transientProviderFailCipher =
+                object : AeadCipher {
+                    override fun encrypt(plaintext: ByteArray): ByteArray = originalKey.encrypt(plaintext)
+
+                    override fun decrypt(payload: ByteArray): ByteArray =
+                        throw ProviderException("Transient KeyMint binder failure")
+                }
+            val storeWithTransientFail = DataStoreSecretStore(dataStore = dataStore, aeadCipher = transientProviderFailCipher)
+            storeWithTransientFail.saveNavidromePassword("pass-to-preserve")
+            assertNull(storeWithTransientFail.getNavidromePassword())
+            assertNotNull(dataStore.data.first()[stringPreferencesKey("encrypted_navidrome_password")])
+
+            // DataStore IOException returns null safely instead of throwing uncaught
+            val ioFailingDataStore =
+                object : DataStore<Preferences> {
+                    override val data: Flow<Preferences> = flow { throw IOException("Disk busy") }
+
+                    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+                        throw IOException("Disk busy")
+                }
+            val storeWithIoFail = DataStoreSecretStore(dataStore = ioFailingDataStore, aeadCipher = originalKey)
+            assertNull(storeWithIoFail.getNavidromePassword())
         }
 
     private fun createTempDataStore(fileName: String): DataStore<Preferences> =

@@ -95,7 +95,13 @@ class KoinGraphTest {
         assertNotNull(coverArtUrlBuilder)
         assertNotNull(imageLoader)
         assertNotNull(authRepository)
-        assertTrue(cleaners.size >= 2)
+        assertTrue(cleaners.size >= 3)
+        val syncCleaner = catalogSyncRepository as DisconnectCleaner
+        val storageCleaners = cleaners.filter { it !== syncCleaner }
+        assertTrue(
+            "Expected CatalogSyncRepository cleaner priority (${syncCleaner.priority}) < storage cleaners",
+            storageCleaners.all { syncCleaner.priority < it.priority },
+        )
         assertNotNull(albumVm)
         assertNotNull(artistVm)
         assertNotNull(playlistVm)

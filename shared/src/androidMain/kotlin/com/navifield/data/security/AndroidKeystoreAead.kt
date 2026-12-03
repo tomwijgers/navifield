@@ -1,8 +1,11 @@
 package com.navifield.data.security
 
+import android.os.Build
+import android.security.KeyStoreException
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import androidx.annotation.RequiresApi
 import java.security.GeneralSecurityException
 import java.security.InvalidKeyException
 import java.security.KeyStore
@@ -39,11 +42,15 @@ class AndroidKeystoreAead(
     override fun encrypt(plaintext: ByteArray): ByteArray =
         try {
             encryptWithCurrentKey(plaintext)
-        } catch (_: GeneralSecurityException) {
-            deleteKeyAlias()
+        } catch (e: GeneralSecurityException) {
+            if (isPermanentKeyInvalidation(e)) {
+                deleteKeyAlias()
+            }
             encryptWithCurrentKey(plaintext)
-        } catch (_: ProviderException) {
-            deleteKeyAlias()
+        } catch (e: ProviderException) {
+            if (isPermanentKeyInvalidation(e)) {
+                deleteKeyAlias()
+            }
             encryptWithCurrentKey(plaintext)
         }
 
@@ -63,10 +70,14 @@ class AndroidKeystoreAead(
             deleteKeyAlias()
             throw e
         } catch (e: InvalidKeyException) {
-            deleteKeyAlias()
+            if (isPermanentKeyInvalidation(e)) {
+                deleteKeyAlias()
+            }
             throw e
         } catch (e: ProviderException) {
-            deleteKeyAlias()
+            if (isPermanentKeyInvalidation(e)) {
+                deleteKeyAlias()
+            }
             throw e
         }
     }
@@ -108,6 +119,36 @@ class AndroidKeystoreAead(
                 if (keyStore.containsAlias(keyAlias)) {
                     keyStore.deleteEntry(keyAlias)
                 }
+            }
+        }
+    }
+
+    internal companion object {
+        fun isPermanentKeyInvalidation(throwable: Throwable): Boolean {
+            var current: Throwable? = throwable
+            while (current != null) {
+                when (current) {
+                    is UnrecoverableKeyException,
+                    is KeyPermanentlyInvalidatedException,
+                    -> return true
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && current is KeyStoreException) {
+                    return isPermanentApi33KeyStoreException(current)
+                }
+                current = current.cause
+            }
+            return throwable is InvalidKeyException
+        }
+
+        @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+        private fun isPermanentApi33KeyStoreException(ksEx: KeyStoreException): Boolean {
+            if (ksEx.isTransientFailure) return false
+            return when (ksEx.numericErrorCode) {
+                KeyStoreException.ERROR_KEY_CORRUPTED,
+                KeyStoreException.ERROR_KEY_DOES_NOT_EXIST,
+                KeyStoreException.ERROR_INCORRECT_USAGE,
+                -> true
+                else -> false
             }
         }
     }

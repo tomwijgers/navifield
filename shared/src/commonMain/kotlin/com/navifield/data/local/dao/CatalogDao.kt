@@ -69,6 +69,18 @@ interface CatalogDao {
     @Query("SELECT id FROM tracks WHERE album_id IN (:albumIds)")
     suspend fun selectTrackIdsByAlbumIds(albumIds: List<String>): List<String>
 
+    @Query("SELECT id FROM tracks WHERE album_id = :albumId")
+    suspend fun selectTrackIdsForAlbum(albumId: String): List<String>
+
+    @Query("SELECT id FROM artists WHERE is_starred = 1")
+    suspend fun selectStarredArtistIds(): List<String>
+
+    @Query("SELECT id FROM albums WHERE is_starred = 1")
+    suspend fun selectStarredAlbumIds(): List<String>
+
+    @Query("SELECT id FROM tracks WHERE is_starred = 1")
+    suspend fun selectStarredTrackIds(): List<String>
+
     @Query("SELECT name FROM genres")
     suspend fun selectAllGenreNames(): List<String>
 

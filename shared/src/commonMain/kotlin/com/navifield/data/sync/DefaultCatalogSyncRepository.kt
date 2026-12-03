@@ -52,9 +52,16 @@ class DefaultCatalogSyncRepository(
     @Volatile
     private var activeSyncJob: Job? = null
 
+    @Volatile
+    private var clearGeneration: Long = 0L
+
+    override val priority: Int
+        get() = DisconnectCleaner.PRIORITY_CANCEL_WORK
+
     override fun observeSyncStatus(): Flow<SyncStatus> =
         combine(_syncStatus, connectivityObserver.observeIsOnline()) { status, isOnline ->
             if (status is SyncStatus.Offline && isOnline) {
+                _syncStatus.compareAndSet(SyncStatus.Offline, SyncStatus.Idle)
                 SyncStatus.Idle
             } else {
                 status
@@ -62,32 +69,44 @@ class DefaultCatalogSyncRepository(
         }.distinctUntilChanged()
 
     override suspend fun clearLocalData() {
-        val running = activeSyncJob
-        if (running != null && running != currentCoroutineContext()[Job]) {
-            running.cancelAndJoin()
+        clearGeneration += 1L
+        while (true) {
+            val running = activeSyncJob
+            if (running != null && running != currentCoroutineContext()[Job]) {
+                running.cancelAndJoin()
+            } else {
+                break
+            }
         }
         syncMutex.withLock {
+            clearGeneration += 1L
             _syncStatus.value = SyncStatus.Idle
         }
     }
 
-    override suspend fun syncCatalog(forceFull: Boolean): AppResult<SyncSummary> =
-        syncMutex.withLock {
-            if (!connectivityObserver.isCurrentlyOnline()) {
-                _syncStatus.value = SyncStatus.Offline
-                return@withLock AppResult.Failure(DomainError.NetworkUnavailable)
-            }
-
-            val config = preferencesRepository.observeServerConfig().firstOrNull()
-            val password = secretStore.getNavidromePassword()
-            if (config == null || password.isNullOrEmpty()) {
-                _syncStatus.value = SyncStatus.Error(DomainError.Unauthorized)
+    override suspend fun syncCatalog(forceFull: Boolean): AppResult<SyncSummary> {
+        val startGeneration = clearGeneration
+        return syncMutex.withLock {
+            if (clearGeneration != startGeneration) {
                 return@withLock AppResult.Failure(DomainError.Unauthorized)
             }
-
             activeSyncJob = currentCoroutineContext()[Job]
             return@withLock try {
-                executeSyncLocked(config = config, password = password, forceFull = forceFull)
+                if (!connectivityObserver.isCurrentlyOnline()) {
+                    _syncStatus.value = SyncStatus.Offline
+                    AppResult.Failure(DomainError.NetworkUnavailable)
+                } else {
+                    val config = preferencesRepository.observeServerConfig().firstOrNull()
+                    val password = secretStore.getNavidromePassword()
+                    if (clearGeneration != startGeneration || config == null || password.isNullOrEmpty()) {
+                        if (clearGeneration == startGeneration) {
+                            _syncStatus.value = SyncStatus.Error(DomainError.Unauthorized)
+                        }
+                        AppResult.Failure(DomainError.Unauthorized)
+                    } else {
+                        executeSyncLocked(config = config, password = password, forceFull = forceFull)
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 if (_syncStatus.value is SyncStatus.Syncing) {
                     _syncStatus.value = SyncStatus.Idle
@@ -101,6 +120,7 @@ class DefaultCatalogSyncRepository(
                 activeSyncJob = null
             }
         }
+    }
 
     private suspend fun executeSyncLocked(
         config: ServerConfig,
@@ -195,7 +215,7 @@ class DefaultCatalogSyncRepository(
                     snapshot == null ||
                     snapshot.songCount != incoming.songCount ||
                     snapshot.createdAt != incoming.createdAt ||
-                    (incoming.songCount > 0 && snapshot.actualTrackCount != incoming.songCount)
+                    snapshot.actualTrackCount != incoming.songCount
             if (needsFetch) {
                 albumsToFetch += incoming
             } else {

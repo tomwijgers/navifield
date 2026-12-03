@@ -18,7 +18,7 @@ expect fun isTlsException(throwable: Throwable): Boolean
  * Maps Subsonic API error codes and network/TLS exceptions into typed [DomainError] values.
  */
 object SubsonicErrorMapper {
-    private val exceptionPrefixRegex = Regex("^(?:[a-zA-Z0-9_.]+(?:Exception|Throwable)):\\s*")
+    private val exceptionPrefixRegex = Regex("^(?:[a-zA-Z0-9_.]+(?:Exception|Throwable):\\s*)+")
 
     fun mapHttpStatus(status: HttpStatusCode): DomainError =
         if (status.value == 401 || status.value == 403) {

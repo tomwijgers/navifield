@@ -39,6 +39,8 @@ import com.navifield.ui.settings.SettingsScreen
 import com.navifield.ui.settings.SettingsViewModel
 import com.navifield.ui.theme.NavifieldTheme
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -73,13 +75,19 @@ fun NavifieldRoot(
         catalogSyncRepository,
         authRefreshToken,
     ) {
+        val authStateFlow =
+            preferencesRepository.observeServerConfig()
+                .distinctUntilChanged()
+                .map { config ->
+                    val hasPassword = config != null && !secretStore.getNavidromePassword().isNullOrEmpty()
+                    config to hasPassword
+                }
         combine(
-            preferencesRepository.observeServerConfig(),
+            authStateFlow,
             preferencesRepository.observeThemeMode(),
             connectivityObserver.observeIsOnline(),
             catalogSyncRepository.observeSyncStatus(),
-        ) { config, theme, isOnline, syncStatus ->
-            val hasPassword = config != null && !secretStore.getNavidromePassword().isNullOrEmpty()
+        ) { (config, hasPassword), theme, isOnline, syncStatus ->
             val progress =
                 (syncStatus as? SyncStatus.Syncing)?.let { syncing ->
                     val total = syncing.totalAlbums

@@ -35,28 +35,41 @@ class DefaultAuthRepository(
     ) {
         withContext(NonCancellable) {
             val previous = preferencesRepository.observeServerConfig().firstOrNull()
-            if (previous != null && (previous.baseUrl != config.baseUrl || previous.username != config.username)) {
-                runDisconnectCleanersSafely()
+            val isSwitching = previous != null && (previous.baseUrl != config.baseUrl || previous.username != config.username)
+            val orderedCleaners = disconnectCleaners.sortedBy { it.priority }
+            if (isSwitching) {
+                runCleanersSafely(orderedCleaners.filter { it.priority < DisconnectCleaner.PRIORITY_STORAGE })
             }
             secretStore.saveNavidromePassword(password)
+            if (isSwitching) {
+                runCleanersSafely(orderedCleaners.filter { it.priority >= DisconnectCleaner.PRIORITY_STORAGE })
+            }
             preferencesRepository.saveServerConfig(config)
         }
     }
 
     override suspend fun disconnect(clearAllSecrets: Boolean) {
         withContext(NonCancellable) {
-            runDisconnectCleanersSafely()
-            if (clearAllSecrets) {
-                secretStore.clearAll()
-            } else {
-                secretStore.clearNavidromePassword()
+            val orderedCleaners = disconnectCleaners.sortedBy { it.priority }
+            runCleanersSafely(orderedCleaners.filter { it.priority < DisconnectCleaner.PRIORITY_STORAGE })
+            try {
+                if (clearAllSecrets) {
+                    secretStore.clearAll()
+                } else {
+                    secretStore.clearNavidromePassword()
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Continue executing storage cleaners and clearing server config so disconnect always completes.
             }
+            runCleanersSafely(orderedCleaners.filter { it.priority >= DisconnectCleaner.PRIORITY_STORAGE })
             preferencesRepository.clearServerConfig()
         }
     }
 
-    private suspend fun runDisconnectCleanersSafely() {
-        for (cleaner in disconnectCleaners) {
+    private suspend fun runCleanersSafely(cleaners: List<DisconnectCleaner>) {
+        for (cleaner in cleaners) {
             try {
                 cleaner.clearLocalData()
             } catch (cancelled: CancellationException) {

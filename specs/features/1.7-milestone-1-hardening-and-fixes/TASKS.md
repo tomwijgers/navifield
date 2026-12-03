@@ -65,7 +65,7 @@
   * **Acceptance Criteria Covered:** `FR-1.7-06`, `BR-1.7-04`, `AC-1.7-06`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`
 
-- [ ] **T-1.7-07: Harden disconnect cleaner ordering, Keystore/DataStore recovery, sync races, connectivity observer, and URL/error mapping**
+- [x] **T-1.7-07: Harden disconnect cleaner ordering, Keystore/DataStore recovery, sync races, connectivity observer, and URL/error mapping**
   * **Commit unit:** Single commit after `docs(1.7)` follow-up spec/tasks commit.
   * **Tests First:**
     * Update `DefaultAuthRepositoryTest.kt`, `KoinGraphTest.kt`, `DefaultCatalogSyncRepositoryTest.kt`, `RoomCatalogLocalStoreTest.kt`, `DataStoreSecretStoreTest.kt`, `AndroidConnectivityObserverTest.kt`, `ServerUrlValidatorTest.kt`, and `SubsonicTlsErrorMappingTest.kt`.

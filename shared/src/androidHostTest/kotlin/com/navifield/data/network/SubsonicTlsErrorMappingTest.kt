@@ -21,11 +21,12 @@ class SubsonicTlsErrorMappingTest {
 
         val certValidator =
             SubsonicErrorMapper.mapThrowable(
-                CertPathValidatorException("java.security.cert.CertPathValidatorException: Trust anchor for https://x/rest/ping?t=secret&s=salt not found"),
+                CertPathValidatorException("javax.net.ssl.SSLHandshakeException: java.security.cert.CertPathValidatorException: Trust anchor for https://x/rest/ping?t=secret&s=salt not found"),
             )
         assertTrue(certValidator is DomainError.TlsError)
         val msg = (certValidator as DomainError.TlsError).message
         assertFalse(msg.contains("secret"))
+        assertFalse(msg.contains("SSLHandshakeException:"))
         assertFalse(msg.contains("CertPathValidatorException:"))
 
         val certBuilder = SubsonicErrorMapper.mapThrowable(CertPathBuilderException("Unable to find valid certification path"))
