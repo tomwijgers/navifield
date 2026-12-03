@@ -34,15 +34,15 @@ fun LoadingState(
     val colors = NavifieldTheme.colors
     val spacing = NavifieldTheme.spacing
 
-    val description = message?.takeIf { it.isNotBlank() } ?: "Loading"
-
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
                 .padding(spacing.spaceXL)
                 .semantics(mergeDescendants = true) {
-                    contentDescription = description
+                    if (message.isNullOrBlank()) {
+                        contentDescription = "Loading"
+                    }
                 },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(spacing.spaceMD),

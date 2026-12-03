@@ -80,7 +80,7 @@ fun HomeScreenContent(
         contentColor = colors.textPrimary,
     ) {
         PullToRefreshBox(
-            isRefreshing = state.isSyncing,
+            isRefreshing = state.isSyncing && !state.isEmpty,
             onRefresh = onSyncNow,
             modifier = Modifier.fillMaxSize(),
         ) {

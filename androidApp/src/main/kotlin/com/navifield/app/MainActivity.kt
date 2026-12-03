@@ -6,7 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
         )
         setContent {
             var isDarkTheme by remember { mutableStateOf(true) }
-            SideEffect {
+            DisposableEffect(isDarkTheme) {
                 val barStyle =
                     if (isDarkTheme) {
                         SystemBarStyle.dark(Color.TRANSPARENT)
@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
                     statusBarStyle = barStyle,
                     navigationBarStyle = barStyle,
                 )
+                onDispose {}
             }
             NavifieldRoot(
                 onDarkThemeChanged = { isDarkTheme = it },

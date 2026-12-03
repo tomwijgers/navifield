@@ -3,6 +3,7 @@ package com.navifield.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.model.DomainError
 import com.navifield.domain.model.ServerConfig
 import com.navifield.domain.model.SyncStatus
 import com.navifield.domain.model.ThemeMode
@@ -31,6 +32,7 @@ data class SettingsUiState(
     val isDisconnecting: Boolean = false,
     val showDisconnectDialog: Boolean = false,
     val clearAllSecretsChecked: Boolean = false,
+    val error: DomainError? = null,
 )
 
 sealed interface SettingsEvent {
@@ -102,12 +104,17 @@ class SettingsViewModel(
 
     fun onThemeModeSelected(mode: ThemeMode) {
         viewModelScope.launch(dispatchers.io) {
+            _uiState.update { it.copy(error = null) }
             try {
                 preferencesRepository.setThemeMode(mode)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                // Ignore transient preference write failure without crashing UI.
+                _uiState.update {
+                    it.copy(
+                        error = DomainError.ServerError(code = 0, message = "Could not save theme preference."),
+                    )
+                }
             }
         }
     }
@@ -117,6 +124,7 @@ class SettingsViewModel(
             it.copy(
                 showDisconnectDialog = true,
                 clearAllSecretsChecked = false,
+                error = null,
             )
         }
     }
@@ -139,7 +147,7 @@ class SettingsViewModel(
         if (current.isDisconnecting) return
         val clearAll = current.clearAllSecretsChecked
         viewModelScope.launch(dispatchers.io) {
-            _uiState.update { it.copy(isDisconnecting = true, showDisconnectDialog = false) }
+            _uiState.update { it.copy(isDisconnecting = true, showDisconnectDialog = false, error = null) }
             try {
                 authRepository.disconnect(clearAllSecrets = clearAll)
                 _uiState.update { it.copy(clearAllSecretsChecked = false) }
@@ -147,7 +155,11 @@ class SettingsViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                // Ensure UI recovers cleanly if storage/cleanup raises unexpectedly.
+                _uiState.update {
+                    it.copy(
+                        error = DomainError.ServerError(code = 0, message = "Could not disconnect server cleanly. Please try again."),
+                    )
+                }
             } finally {
                 _uiState.update { it.copy(isDisconnecting = false) }
             }

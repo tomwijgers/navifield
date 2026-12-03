@@ -199,6 +199,7 @@ fun LibraryScreenContent(
                 LibraryItemsContent(
                     items = state.items,
                     offlineOnly = state.offlineOnly,
+                    isSyncing = state.isSyncing,
                     onOpenAlbum = onOpenAlbum,
                     onOpenArtist = onOpenArtist,
                     onOpenPlaylist = onOpenPlaylist,
@@ -214,6 +215,7 @@ fun LibraryScreenContent(
 private fun LibraryItemsContent(
     items: LibraryItems,
     offlineOnly: Boolean,
+    isSyncing: Boolean,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
@@ -256,13 +258,17 @@ private fun LibraryItemsContent(
         }
 
     if (isEmptyCollection) {
-        EmptyState(
-            title = "Nothing in this view yet",
-            message = "Sync your Navidrome catalog to populate your playlists, albums, artists, and favorites.",
-            actionLabel = if (onSyncNow != null) "Sync Now" else null,
-            onAction = onSyncNow,
-            modifier = modifier,
-        )
+        if (isSyncing) {
+            LoadingState(message = "Syncing your library...", modifier = modifier)
+        } else {
+            EmptyState(
+                title = "Nothing in this view yet",
+                message = "Sync your Navidrome catalog to populate your playlists, albums, artists, and favorites.",
+                actionLabel = if (onSyncNow != null) "Sync Now" else null,
+                onAction = onSyncNow,
+                modifier = modifier,
+            )
+        }
         return
     }
 
@@ -296,11 +302,7 @@ private fun LibraryItemsContent(
                 items(items.tracks, key = { it.id }) { track ->
                     TrackSearchRow(
                         track = track,
-                        onClick = {
-                            if (track.albumId.isNotBlank()) {
-                                onOpenAlbum(track.albumId)
-                            }
-                        },
+                        onClick = if (track.albumId.isNotBlank()) ({ onOpenAlbum(track.albumId) }) else null,
                     )
                 }
             is LibraryItems.Favorites -> {
@@ -332,11 +334,7 @@ private fun LibraryItemsContent(
                     items(items.tracks, key = { "fav_tr_${it.id}" }) { track ->
                         TrackSearchRow(
                             track = track,
-                            onClick = {
-                                if (track.albumId.isNotBlank()) {
-                                    onOpenAlbum(track.albumId)
-                                }
-                            },
+                            onClick = if (track.albumId.isNotBlank()) ({ onOpenAlbum(track.albumId) }) else null,
                         )
                     }
                 }

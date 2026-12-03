@@ -22,7 +22,7 @@ class DomainLayerIsolationTest {
 
     private val inlineForbiddenRegex =
         Regex(
-            "(?<![A-Za-z0-9_.])(?:android|androidx|io\\.ktor|coil3|org\\.koin|org\\.jetbrains\\.compose|org\\.jetbrains\\.androidx)\\.[A-Za-z0-9_]+",
+            "(?<![A-Za-z0-9_.])(?:android|androidx|io\\.ktor|ktor|coil3|org\\.koin|org\\.jetbrains\\.compose|org\\.jetbrains\\.androidx|java|javax|com\\.navifield\\.data|com\\.navifield\\.ui)\\.[A-Za-z0-9_]+",
         )
 
     @Test

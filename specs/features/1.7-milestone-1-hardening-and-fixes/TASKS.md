@@ -83,7 +83,7 @@
   * **Acceptance Criteria Covered:** `FR-1.7-03`, `BR-1.7-03`, `AC-1.7-03`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.7-09: Fix SearchViewModel spinner lockup, TrackRow/LoadingState/VerificationBadge accessibility, WCAG contrast, and UI/test nits**
+- [x] **T-1.7-09: Fix SearchViewModel spinner lockup, TrackRow/LoadingState/VerificationBadge accessibility, WCAG contrast, and UI/test nits**
   * **Commit unit:** Single commit after `T-1.7-08`.
   * **Tests First:**
     * Update `SearchViewModelTest.kt`, `SearchScreenUiTest.kt`, `TrackRowUiTest.kt`, `StateViewsAccessibilityTest.kt`, `LibraryViewModelTest.kt`, `DomainErrorMapperTest.kt`, and `SettingsViewModelTest.kt`.
@@ -96,6 +96,6 @@
 
 ## Feature Completion Checklist
 - [x] All tasks `T-1.7-01` through `T-1.7-06` completed with one commit per task.
-- [ ] All follow-up hardening tasks `T-1.7-07` through `T-1.7-09` completed with one commit per task.
+- [x] All follow-up hardening tasks `T-1.7-07` through `T-1.7-09` completed with one commit per task.
 - [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
 - [x] PR created for `feat/1.7-milestone-1-hardening-and-fixes` against `feat/1.6-detail-screens-ui`.

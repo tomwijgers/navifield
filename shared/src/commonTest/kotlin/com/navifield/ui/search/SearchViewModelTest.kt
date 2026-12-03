@@ -116,6 +116,43 @@ class SearchViewModelTest {
             }
         }
 
+    @Test
+    fun rapidEditReturningToSameQueryOrConcurrentGenreToggleNeverLocksIsSearchingTrue() =
+        runTest(testDispatcher) {
+            val queryRepo = RecordingQueryRepo()
+            val viewModel = SearchViewModel(queryRepo, dispatchers)
+            advanceUntilIdle()
+
+            // Initial query "boaz" (0 results)
+            viewModel.onQueryChanged("boaz")
+            advanceTimeBy(160)
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isSearching)
+
+            // Backspace to "boa" and re-type "boaz" within 50ms (< 150ms debounce) -> must NOT lock in isSearching = true
+            viewModel.onQueryChanged("boa")
+            advanceTimeBy(30)
+            testScheduler.runCurrent()
+            viewModel.onQueryChanged("boaz")
+            assertTrue(viewModel.uiState.value.isSearching)
+            advanceTimeBy(200)
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isSearching)
+
+            // Re-emitting identical query keeps isSearching = false
+            viewModel.onQueryChanged("boaz")
+            assertFalse(viewModel.uiState.value.isSearching)
+
+            // Typing a new query and selecting a genre within 50ms completes with combined filter & isSearching = false
+            viewModel.onQueryChanged("a")
+            advanceTimeBy(40)
+            testScheduler.runCurrent()
+            viewModel.onGenreSelected("Electronic")
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isSearching)
+            assertEquals("a" to "Electronic", queryRepo.searchCalls.lastOrNull())
+        }
+
     private fun assertFalseOrEmptyNonBlankQueries(calls: List<Pair<String, String?>>) {
         assertTrue(calls.none { it.first.isNotEmpty() || it.second != null })
     }

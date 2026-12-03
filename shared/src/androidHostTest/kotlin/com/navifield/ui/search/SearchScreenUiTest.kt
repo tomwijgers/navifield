@@ -1,5 +1,6 @@
 package com.navifield.ui.search
 
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -156,6 +157,42 @@ class SearchScreenUiTest {
         }
 
         composeRule.onNodeWithText("No results").assertDoesNotExist()
+        assertEquals(null, openedAlbumId)
+    }
+
+    @Test
+    fun blankAlbumIdTrackRowIsNotClickableAndDoesNotNavigate() {
+        var openedAlbumId: String? = null
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                SearchScreenContent(
+                    state =
+                        SearchUiState(
+                            query = "Orphan",
+                            result =
+                                CatalogSearchResult(
+                                    tracks =
+                                        listOf(
+                                            Track("tr-orphan", "", "ar-1", "Orphan Track", "Artist", "Single", 180, 1, 1, null, null, 320, "mp3", 10L, null, null, false),
+                                        ),
+                                ),
+                        ),
+                    onQueryChanged = {},
+                    onGenreSelected = {},
+                    onClearFilters = {},
+                    onOpenAlbum = { openedAlbumId = it },
+                    onOpenArtist = {},
+                    onOpenPlaylist = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("Orphan Track"))
+        composeRule.onNodeWithText("Orphan Track")
+            .assertIsDisplayed()
+            .assertHasNoClickAction()
+            .performClick()
         assertEquals(null, openedAlbumId)
     }
 }

@@ -262,7 +262,7 @@ fun ArtistRow(
 @Composable
 fun TrackSearchRow(
     track: Track,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = NavifieldTheme.colors
@@ -274,7 +274,7 @@ fun TrackSearchRow(
             modifier
                 .fillMaxWidth()
                 .sizeIn(minHeight = spacing.minTouchTarget)
-                .clickable(onClick = onClick)
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                 .padding(vertical = spacing.spaceSM),
         horizontalArrangement = Arrangement.spacedBy(spacing.spaceMD),
         verticalAlignment = Alignment.CenterVertically,

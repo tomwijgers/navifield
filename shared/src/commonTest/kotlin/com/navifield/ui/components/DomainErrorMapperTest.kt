@@ -60,5 +60,22 @@ class DomainErrorMapperTest {
                 availableBytes = 0L,
             ).toUserMessage()
         assertTrue(subMbStorage.contains("1 MB needed"))
+
+        val localZeroError =
+            DomainError.ServerError(code = 0, message = "Could not save server credentials securely.").toUserMessage()
+        assertFalse(localZeroError.contains("Server error (0)"))
+        assertTrue(localZeroError.contains("Could not save server credentials securely."))
+
+        val localNegError =
+            DomainError.ServerError(code = -1, message = "Failed to save synced catalog locally").toUserMessage()
+        assertFalse(localNegError.contains("Server error (-1)"))
+        assertTrue(localNegError.contains("Failed to save synced catalog locally"))
+
+        val maxStorage =
+            DomainError.InsufficientStorage(
+                availableBytes = 100L * 1024L * 1024L,
+                requiredBytes = Long.MAX_VALUE,
+            ).toUserMessage()
+        assertFalse(maxStorage.contains("-"))
     }
 }

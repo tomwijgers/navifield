@@ -107,7 +107,7 @@ fun VerificationBadge(
         }
     } else {
         badgeContent(
-            modifier.semantics(mergeDescendants = true) {
+            modifier.semantics {
                 contentDescription = description
             },
         )

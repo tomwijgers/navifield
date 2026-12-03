@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,13 +56,11 @@ fun TrackRow(
     val fontScale = LocalDensity.current.fontScale
     val unavailableOffline = isOffline && !isLocallyAvailable
 
-    val offlineSemantics =
-        if (unavailableOffline) {
-            Modifier.semantics {
+    val rowSemantics =
+        Modifier.semantics(mergeDescendants = onClick == null) {
+            if (unavailableOffline) {
                 stateDescription = "Unavailable offline"
             }
-        } else {
-            Modifier
         }
 
     val clickableModifier =
@@ -77,7 +76,7 @@ fun TrackRow(
                 .fillMaxWidth()
                 .sizeIn(minHeight = spacing.minTouchTarget)
                 .then(clickableModifier)
-                .then(offlineSemantics)
+                .then(rowSemantics)
                 .testTag("track_row_${track.id}")
                 .padding(horizontal = spacing.spaceLG, vertical = spacing.spaceSM),
         verticalAlignment = Alignment.CenterVertically,
@@ -96,11 +95,7 @@ fun TrackRow(
         }
 
         Column(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .semantics(mergeDescendants = true) {}
-                    .alpha(if (unavailableOffline) OFFLINE_UNAVAILABLE_ALPHA else 1f),
+            modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(spacing.spaceXS),
         ) {
             Text(
@@ -109,7 +104,10 @@ fun TrackRow(
                 color = if (isActive) colors.accentPrimary else colors.textPrimary,
                 maxLines = titleTrackMaxLines(fontScale),
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.testTag("track_title_${track.id}"),
+                modifier =
+                    Modifier
+                        .testTag("track_title_${track.id}")
+                        .alpha(if (unavailableOffline) OFFLINE_UNAVAILABLE_ALPHA else 1f),
             )
             Text(
                 text = track.artistName,
@@ -117,11 +115,16 @@ fun TrackRow(
                 color = colors.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.alpha(if (unavailableOffline) OFFLINE_UNAVAILABLE_ALPHA else 1f),
             )
             if (unavailableOffline) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(spacing.spaceXS),
+                    modifier =
+                        Modifier
+                            .testTag("track_offline_cue_${track.id}")
+                            .clearAndSetSemantics {},
                 ) {
                     Icon(
                         imageVector = Icons.Filled.CloudOff,

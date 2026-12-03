@@ -2,7 +2,6 @@ package com.navifield.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +13,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,12 +32,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.navifield.domain.model.ThemeMode
+import com.navifield.ui.components.toUserMessage
 import com.navifield.ui.theme.NavifieldTheme
 
 /**
@@ -59,11 +61,12 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
+    val currentOnDisconnected by rememberUpdatedState(onDisconnected)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                SettingsEvent.Disconnected -> onDisconnected()
+                SettingsEvent.Disconnected -> currentOnDisconnected()
             }
         }
     }
@@ -91,7 +94,6 @@ fun SettingsScreen(
 /**
  * Stateless Settings layout following the Navifield Design System section anatomy.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreenContent(
     state: SettingsUiState,
@@ -158,6 +160,31 @@ fun SettingsScreenContent(
             }
 
             // Server & Sync
+            if (state.error != null) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = colors.surfaceElevated),
+                    shape = NavifieldTheme.shapes.coverArt,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(spacing.spaceMD),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.spaceSM),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ErrorOutline,
+                            contentDescription = "Settings error",
+                            tint = colors.statusError,
+                        )
+                        Text(
+                            text = state.error.toUserMessage(),
+                            style = typography.bodySubtitle,
+                            color = colors.statusError,
+                        )
+                    }
+                }
+            }
+
             SettingsSectionCard(title = "Server & Sync") {
                 val config = state.serverConfig
                 if (config != null) {

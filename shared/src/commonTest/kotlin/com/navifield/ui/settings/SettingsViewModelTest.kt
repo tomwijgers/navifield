@@ -176,6 +176,48 @@ class SettingsViewModelTest {
             assertIsSummarySuccess(syncRepo.statusFlow.value)
         }
 
+    @Test
+    fun themeOrDisconnectFailureSurfacesTypedErrorInUiState() =
+        runTest(testDispatcher) {
+            val failingPrefsRepo =
+                object : AppPreferencesRepository {
+                    val serverConfig = MutableStateFlow<ServerConfig?>(ServerConfig("https://music.example.com", "alex"))
+                    val themeMode = MutableStateFlow(ThemeMode.DARK)
+
+                    override fun observeServerConfig(): Flow<ServerConfig?> = serverConfig
+                    override suspend fun saveServerConfig(config: ServerConfig) = Unit
+                    override suspend fun clearServerConfig() = Unit
+                    override fun observeThemeMode(): Flow<ThemeMode> = themeMode
+                    override suspend fun setThemeMode(mode: ThemeMode) {
+                        throw IllegalStateException("Disk write failed")
+                    }
+                }
+            val failingAuthRepo =
+                object : AuthRepository {
+                    override suspend fun testConnection(baseUrl: String, username: String, password: String): AppResult<ConnectionTestResult> =
+                        AppResult.Failure(DomainError.NetworkUnavailable)
+                    override suspend fun saveConnection(config: ServerConfig, password: String) = Unit
+                    override suspend fun disconnect(clearAllSecrets: Boolean) {
+                        throw IllegalStateException("Disconnect failed")
+                    }
+                    override fun observeServerConfig(): Flow<ServerConfig?> = failingPrefsRepo.serverConfig
+                }
+            val viewModel = SettingsViewModel(failingAuthRepo, failingPrefsRepo, FakeCatalogSyncRepo(), dispatchers)
+            advanceUntilIdle()
+
+            viewModel.onThemeModeSelected(ThemeMode.LIGHT)
+            advanceUntilIdle()
+            assertNotNull(viewModel.uiState.value.error)
+
+            viewModel.onRequestDisconnect()
+            assertEquals(null, viewModel.uiState.value.error)
+
+            viewModel.onConfirmDisconnect()
+            advanceUntilIdle()
+            assertNotNull(viewModel.uiState.value.error)
+            assertFalse(viewModel.uiState.value.isDisconnecting)
+        }
+
     private fun assertIsSummarySuccess(status: SyncStatus) {
         assertTrue(status is SyncStatus.Success)
     }

@@ -23,14 +23,18 @@ fun DomainError.toUserMessage(): String =
                 if (requiredBytes <= 0L) {
                     0L
                 } else {
-                    (requiredBytes + BYTES_PER_MB - 1L) / BYTES_PER_MB
+                    ((requiredBytes - 1L) / BYTES_PER_MB) + 1L
                 }
             "Not enough free device storage ($availableMb MB free, $requiredMb MB needed)."
         }
         is DomainError.VerificationFailed ->
             "Downloaded audio failed verification (${reason.ifBlank { "integrity check failed" }}) and was discarded."
         is DomainError.ServerError ->
-            "Server error ($code): ${message.ifBlank { "unexpected server response" }}"
+            if (code <= 0) {
+                message.ifBlank { "An unexpected local error occurred." }
+            } else {
+                "Server error ($code): ${message.ifBlank { "unexpected server response" }}"
+            }
         is DomainError.AiUnavailable ->
             "AI mix unavailable (${reason.ifBlank { "using local catalog recommendations" }})."
     }

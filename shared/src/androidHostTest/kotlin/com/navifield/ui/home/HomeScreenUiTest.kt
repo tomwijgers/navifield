@@ -100,8 +100,6 @@ class HomeScreenUiTest {
 
     @Test
     fun homeShowsSyncProgressAndErrorRetryWhenCatalogIsEmpty() {
-        var retryClicks = 0
-
         composeRule.setContent {
             NavifieldTheme(themeMode = ThemeMode.DARK) {
                 HomeScreenContent(
@@ -121,7 +119,6 @@ class HomeScreenUiTest {
 
         composeRule.onNodeWithText("Syncing your library...").assertIsDisplayed()
         composeRule.onNodeWithText("Your library is empty").assertDoesNotExist()
-        assertEquals(0, retryClicks)
     }
 
     @Test

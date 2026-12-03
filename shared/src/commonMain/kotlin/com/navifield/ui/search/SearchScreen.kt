@@ -208,11 +208,7 @@ fun SearchScreenContent(
                         items(state.result.tracks, key = { "tr_${it.id}" }) { track ->
                             TrackSearchRow(
                                 track = track,
-                                onClick = {
-                                    if (track.albumId.isNotBlank()) {
-                                        onOpenAlbum(track.albumId)
-                                    }
-                                },
+                                onClick = if (track.albumId.isNotBlank()) ({ onOpenAlbum(track.albumId) }) else null,
                             )
                         }
                     }
