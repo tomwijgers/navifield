@@ -20,7 +20,7 @@
   * **Acceptance Criteria Covered:** `FR-2.7-01`, `AC-2.7-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.7-02: Implement `DefaultScrobbleRepository`, `ScrobbleTelemetryHook`, and `ReconnectSyncFlusher`**
+- [x] **T-2.7-02: Implement `DefaultScrobbleRepository`, `ScrobbleTelemetryHook`, and `ReconnectSyncFlusher`**
   * **Commit unit:** Single commit after `T-2.7-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/repository/DefaultScrobbleRepositoryTest.kt` verifying:

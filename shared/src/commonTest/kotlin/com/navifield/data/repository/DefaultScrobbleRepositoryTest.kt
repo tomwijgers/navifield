@@ -1,0 +1,216 @@
+package com.navifield.data.repository
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import com.navifield.data.auth.DefaultSubsonicAuthSigner
+import com.navifield.data.local.dao.OfflineSyncQueueDao
+import com.navifield.data.local.entity.PendingScrobbleEntity
+import com.navifield.data.local.entity.PendingStarMutationEntity
+import com.navifield.data.network.HttpClientFactory
+import com.navifield.data.network.NavidromeFeedbackApi
+import com.navifield.domain.auth.SaltGenerator
+import com.navifield.domain.model.AppResult
+import com.navifield.domain.model.DomainError
+import com.navifield.domain.model.NetworkTransport
+import com.navifield.domain.model.ServerConfig
+import com.navifield.domain.model.ThemeMode
+import com.navifield.domain.repository.AppPreferencesRepository
+import com.navifield.domain.repository.ConnectivityObserver
+import com.navifield.domain.repository.SecretStore
+import com.navifield.testing.loadFixture
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Instant
+import kotlinx.io.IOException
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class DefaultScrobbleRepositoryTest {
+    private val config = ServerConfig("https://music.example.com", "alex")
+
+    @Test
+    fun offlineCompletionQueuesOneRowWhileNowPlayingQueuesZero() =
+        runTest {
+            val dao = FakeOfflineSyncQueueDao()
+            val connectivity = FakeConnectivity(online = false)
+            var networkCalls = 0
+            val engine =
+                MockEngine {
+                    networkCalls++
+                    respond(loadFixture("scrobble_ok.json"), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            val repo = createRepo(dao, connectivity, engine)
+
+            assertTrue(repo.observeScrobblingEnabled().first())
+
+            repo.submitNowPlaying("tr-1")
+            assertEquals(0, dao.observePendingScrobbleCount().first())
+
+            val ts = Instant.fromEpochMilliseconds(1_700_000_000_000L)
+            repo.submitCompletedScrobble("tr-1", ts)
+            assertEquals(1, dao.observePendingScrobbleCount().first())
+            assertEquals(0, networkCalls)
+        }
+
+    @Test
+    fun flushSendsChronologicallyDropsCode70PoisonRowAndStopsOnTransientError() =
+        runTest {
+            val dao = FakeOfflineSyncQueueDao()
+            dao.insertScrobble(PendingScrobbleEntity(trackId = "tr-3", playedAtMs = 3000L))
+            dao.insertScrobble(PendingScrobbleEntity(trackId = "tr-1", playedAtMs = 1000L))
+            dao.insertScrobble(PendingScrobbleEntity(trackId = "tr-poison", playedAtMs = 2000L))
+
+            val connectivity = FakeConnectivity(online = true)
+            val sentIds = mutableListOf<String>()
+            val engine =
+                MockEngine { request ->
+                    val id = request.url.parameters["id"].orEmpty()
+                    sentIds += id
+                    when (id) {
+                        "tr-poison" ->
+                            respond(
+                                """{"subsonic-response":{"status":"failed","error":{"code":70,"message":"Data not found"}}}""",
+                                HttpStatusCode.OK,
+                                headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                        "tr-3" -> throw IOException("Socket closed mid-flush")
+                        else ->
+                            respond(
+                                loadFixture("scrobble_ok.json"),
+                                HttpStatusCode.OK,
+                                headersOf(HttpHeaders.ContentType, "application/json"),
+                            )
+                    }
+                }
+            val repo = createRepo(dao, connectivity, engine)
+
+            val firstFlush = repo.flushPendingScrobbles()
+            val failure = assertIs<AppResult.Failure>(firstFlush)
+            assertEquals(DomainError.NetworkUnavailable, failure.error)
+            // Sent chronologically: tr-1 -> tr-poison (deleted) -> tr-3 (failed, retained)
+            assertEquals(listOf("tr-1", "tr-poison", "tr-3"), sentIds)
+            assertEquals(listOf("tr-3"), dao.getPendingScrobblesChronological().map { it.trackId })
+        }
+
+    @Test
+    fun disablingScrobblingToggleSkipsApiCallsAndRoomQueueing() =
+        runTest {
+            val dao = FakeOfflineSyncQueueDao()
+            val connectivity = FakeConnectivity(online = true)
+            var networkCalls = 0
+            val engine =
+                MockEngine {
+                    networkCalls++
+                    respond(loadFixture("scrobble_ok.json"), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            val repo = createRepo(dao, connectivity, engine)
+
+            repo.setScrobblingEnabled(false)
+            repo.submitNowPlaying("tr-1")
+            repo.submitCompletedScrobble("tr-1", Instant.fromEpochMilliseconds(5000L))
+
+            assertEquals(0, networkCalls)
+            assertEquals(0, dao.observePendingScrobbleCount().first())
+        }
+
+    private fun createRepo(
+        dao: FakeOfflineSyncQueueDao,
+        connectivity: FakeConnectivity,
+        engine: MockEngine,
+    ): DefaultScrobbleRepository {
+        val api = NavidromeFeedbackApi(HttpClientFactory.create(engine), DefaultSubsonicAuthSigner(SaltGenerator { "salt" }))
+        return DefaultScrobbleRepository(
+            feedbackApi = api,
+            offlineSyncQueueDao = dao,
+            preferencesDataStore = FakePreferencesDataStore(),
+            preferencesRepository = FakePrefsRepo(config),
+            secretStore = FakeSecretStore("secret"),
+            connectivityObserver = connectivity,
+        )
+    }
+
+    private class FakePreferencesDataStore : DataStore<Preferences> {
+        private val mutex = Mutex()
+        private val flow = MutableStateFlow<Preferences>(mutablePreferencesOf())
+        override val data: Flow<Preferences> = flow
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            mutex.withLock {
+                val updated = transform(flow.value)
+                flow.value = updated
+                updated
+            }
+    }
+
+    private class FakePrefsRepo(config: ServerConfig?) : AppPreferencesRepository {
+        private val configFlow = MutableStateFlow(config)
+        override fun observeServerConfig(): Flow<ServerConfig?> = configFlow
+        override suspend fun saveServerConfig(config: ServerConfig) = Unit
+        override suspend fun clearServerConfig() = Unit
+        override fun observeThemeMode(): Flow<ThemeMode> = flowOf(ThemeMode.DARK)
+        override suspend fun setThemeMode(mode: ThemeMode) = Unit
+    }
+
+    private class FakeSecretStore(private val password: String?) : SecretStore {
+        override suspend fun saveNavidromePassword(password: String) = Unit
+        override suspend fun getNavidromePassword(): String? = password
+        override suspend fun clearNavidromePassword() = Unit
+        override suspend fun saveGeminiApiKey(apiKey: String) = Unit
+        override suspend fun getGeminiApiKey(): String? = null
+        override suspend fun clearGeminiApiKey() = Unit
+        override suspend fun clearAll() = Unit
+    }
+
+    private class FakeConnectivity(online: Boolean) : ConnectivityObserver {
+        val onlineFlow = MutableStateFlow(online)
+        override fun observeIsOnline(): Flow<Boolean> = onlineFlow
+        override suspend fun isCurrentlyOnline(): Boolean = onlineFlow.value
+        override fun observeTransport(): Flow<NetworkTransport> = flowOf(NetworkTransport.WIFI)
+        override suspend fun currentTransport(): NetworkTransport = NetworkTransport.WIFI
+    }
+
+    private class FakeOfflineSyncQueueDao : OfflineSyncQueueDao {
+        private var nextId = 1L
+        private val scrobbles = mutableListOf<PendingScrobbleEntity>()
+        private val countFlow = MutableStateFlow(0)
+
+        override suspend fun insertScrobble(entity: PendingScrobbleEntity): Long {
+            val id = nextId++
+            scrobbles += entity.copy(id = id)
+            countFlow.value = scrobbles.size
+            return id
+        }
+
+        override fun observePendingScrobbleCount(): Flow<Int> = countFlow
+
+        override suspend fun getPendingScrobblesChronological(): List<PendingScrobbleEntity> =
+            scrobbles.sortedWith(compareBy<PendingScrobbleEntity> { it.playedAtMs }.thenBy { it.id })
+
+        override suspend fun deleteScrobbleById(id: Long) {
+            scrobbles.removeAll { it.id == id }
+            countFlow.value = scrobbles.size
+        }
+
+        override suspend fun upsertStarMutation(entity: PendingStarMutationEntity) = Unit
+        override suspend fun getPendingStarMutationsChronological(): List<PendingStarMutationEntity> = emptyList()
+        override suspend fun deleteMutationIfTimestampMatches(itemType: String, itemId: String, expectedUpdatedAtMs: Long): Int = 0
+        override suspend fun clearScrobbles() {
+            scrobbles.clear()
+            countFlow.value = 0
+        }
+        override suspend fun clearStarMutations() = Unit
+    }
+}

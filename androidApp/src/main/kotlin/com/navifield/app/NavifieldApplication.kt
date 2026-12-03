@@ -4,6 +4,7 @@ import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import com.navifield.data.repository.ReconnectSyncFlusher
 import com.navifield.data.telemetry.PlaybackTelemetryObserver
 import com.navifield.di.platformModule
 import com.navifield.di.sharedCoreModule
@@ -24,6 +25,7 @@ class NavifieldApplication : Application(), SingletonImageLoader.Factory {
             }
         }
         GlobalContext.get().get<PlaybackTelemetryObserver>().start()
+        GlobalContext.get().get<ReconnectSyncFlusher>().start()
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =
