@@ -29,7 +29,7 @@
   * **Acceptance Criteria Covered:** `FR-2.2-01`, `FR-2.2-02`, `FR-2.2-03`, `BR-2.2-03`, `AC-2.2-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`
 
-- [ ] **T-2.2-03: Implement `AndroidMedia3PlaybackController`, seamless `syncQueue`, error mapping, and Koin wiring**
+- [x] **T-2.2-03: Implement `AndroidMedia3PlaybackController`, seamless `syncQueue`, error mapping, and Koin wiring**
   * **Commit unit:** Single commit after `T-2.2-02`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/playback/AndroidMedia3PlaybackControllerTest.kt` (Robolectric + test `Player` / `MediaController` harness) verifying:
