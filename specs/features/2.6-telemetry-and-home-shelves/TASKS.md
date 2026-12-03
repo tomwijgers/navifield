@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.6-01: Implement pure-Kotlin `TelemetrySessionTracker`, `PlaybackTelemetryHook`, and domain contracts**
+- [x] **T-2.6-01: Implement pure-Kotlin `TelemetrySessionTracker`, `PlaybackTelemetryHook`, and domain contracts**
   * **Commit unit:** Single commit on branch `feat/2.6-telemetry-and-home-shelves` (chained from `2.5`).
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/telemetry/TelemetrySessionTrackerTest.kt` verifying:
