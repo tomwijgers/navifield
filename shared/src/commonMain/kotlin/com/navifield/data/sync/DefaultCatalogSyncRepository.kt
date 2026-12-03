@@ -273,7 +273,7 @@ class DefaultCatalogSyncRepository(
                 is AppResult.Success -> starredResult.value
                 is AppResult.Failure -> return failWith(starredResult.error)
             }
-        localStore.applyStarred(starred)
+        localStore.applyStarred(preSyncFavoritesHook.applyPendingOverrides(starred))
 
         val syncedAt = nowProvider()
         val persistedLastScan =
@@ -324,7 +324,7 @@ class DefaultCatalogSyncRepository(
                 is AppResult.Success -> starredResult.value
                 is AppResult.Failure -> return starredResult.error
             }
-        localStore.applyStarred(starred)
+        localStore.applyStarred(preSyncFavoritesHook.applyPendingOverrides(starred))
         return null
     }
 

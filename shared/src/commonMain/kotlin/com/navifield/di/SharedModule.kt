@@ -20,6 +20,7 @@ import com.navifield.data.repository.DefaultAuthRepository
 import com.navifield.data.repository.DefaultFavoritesRepository
 import com.navifield.data.repository.DefaultQueueRepository
 import com.navifield.data.repository.DefaultScrobbleRepository
+import com.navifield.data.repository.FavoritesPreSyncHook
 import com.navifield.data.repository.OfflineQueueFlusher
 import com.navifield.data.repository.ReconnectSyncFlusher
 import com.navifield.data.repository.RoomCatalogDetailRepository
@@ -28,7 +29,6 @@ import com.navifield.data.sync.CatalogLocalStore
 import com.navifield.data.sync.CatalogPostAuthSyncTrigger
 import com.navifield.data.sync.DefaultCatalogSyncRepository
 import com.navifield.data.sync.NoOpPostSyncDownloadReconciler
-import com.navifield.data.sync.NoOpPreSyncFavoritesHook
 import com.navifield.data.sync.PostSyncDownloadReconciler
 import com.navifield.data.sync.PreSyncFavoritesHook
 import com.navifield.data.sync.RoomCatalogLocalStore
@@ -124,7 +124,12 @@ val sharedCoreModule: Module =
                 observerScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
             )
         } binds arrayOf(QueueRepository::class, DisconnectCleaner::class)
-        single<PreSyncFavoritesHook> { NoOpPreSyncFavoritesHook() }
+        single<PreSyncFavoritesHook> {
+            FavoritesPreSyncHook(
+                favoritesRepository = get(),
+                offlineSyncQueueDao = get(),
+            )
+        }
         single<PostSyncDownloadReconciler> { NoOpPostSyncDownloadReconciler() }
         single<CatalogLocalStore> {
             RoomCatalogLocalStore(

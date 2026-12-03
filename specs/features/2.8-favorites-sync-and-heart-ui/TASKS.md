@@ -23,7 +23,7 @@
   * **Acceptance Criteria Covered:** `FR-2.8-01`, `BR-2.8-01`, `AC-2.8-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.8-02: Extend `PreSyncFavoritesHook` + `DefaultCatalogSyncRepository` and implement `FavoritesPreSyncHook`**
+- [x] **T-2.8-02: Extend `PreSyncFavoritesHook` + `DefaultCatalogSyncRepository` and implement `FavoritesPreSyncHook`**
   * **Commit unit:** Single commit after `T-2.8-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/sync/FavoritesPreSyncHookTest.kt` verifying `flushBeforeSync()` flushes pending mutations and `applyPendingOverrides()` preserves still-unflushed star/unstar toggles over incoming `getStarred2` `StarredIds` (`BR-2.8-02`).
