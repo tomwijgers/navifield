@@ -22,7 +22,7 @@
   * **Acceptance Criteria Covered:** `FR-2.4-01`, `FR-2.4-02`, `FR-2.4-04`, `BR-2.4-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.4-02: Build `MiniPlayerBar` and `NowPlayingSheet` with `tnum` typography & accessibility tests**
+- [x] **T-2.4-02: Build `MiniPlayerBar` and `NowPlayingSheet` with `tnum` typography & accessibility tests**
   * **Commit unit:** Single commit after `T-2.4-01`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/ui/player/MiniPlayerBarUiTest.kt` verifying `40.dp` art, `2.dp` top progress, `>= 48.dp` buttons, disabled Heart slot (`BR-2.4-03`), and clean ellipsizing at `fontScale = 2.0f`.
