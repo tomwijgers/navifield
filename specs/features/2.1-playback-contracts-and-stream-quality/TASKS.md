@@ -27,7 +27,7 @@
   * **Acceptance Criteria Covered:** `FR-2.1-02`, `FR-2.1-03`, `BR-2.1-01`, `BR-2.1-02`, `BR-2.1-03`, `AC-2.1-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.1-02: Implement `DataStorePlaybackSettingsRepository`, `PlaybackQualitySettingsSection`, and Settings/Koin wiring**
+- [x] **T-2.1-02: Implement `DataStorePlaybackSettingsRepository`, `PlaybackQualitySettingsSection`, and Settings/Koin wiring**
   * **Commit unit:** Single commit after `T-2.1-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/preferences/PlaybackSettingsMappingTest.kt` testing default presets (`Wi-Fi = ORIGINAL_RAW`, `Cellular = TRANSCODED opus 192 kbps`), round-trip persistence, invalid/unknown stored enum fallback, and `IOException` DataStore corruption recovery.

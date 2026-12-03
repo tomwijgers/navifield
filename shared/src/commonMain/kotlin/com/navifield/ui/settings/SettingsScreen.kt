@@ -83,7 +83,15 @@ fun SettingsScreen(
         syncStatusText = syncStatusText ?: state.syncStatusText,
         isSyncing = isSyncing || state.isSyncing,
         onSyncNow = onSyncNow ?: viewModel::onSyncNow,
-        playbackQualitySlot = playbackQualitySlot,
+        playbackQualitySlot =
+            playbackQualitySlot ?: {
+                PlaybackQualitySettingsSection(
+                    wifiQuality = state.wifiStreamQuality,
+                    cellularQuality = state.cellularStreamQuality,
+                    onWifiQualityChange = viewModel::onWifiStreamQualityChanged,
+                    onCellularQualityChange = viewModel::onCellularStreamQualityChanged,
+                )
+            },
         scrobblingSlot = scrobblingSlot,
         storageSlot = storageSlot,
         geminiAiSlot = geminiAiSlot,
@@ -400,8 +408,9 @@ fun SettingsScreenContent(
 }
 
 @Composable
-private fun SettingsSectionCard(
+internal fun SettingsSectionCard(
     title: String,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val colors = NavifieldTheme.colors
@@ -410,7 +419,7 @@ private fun SettingsSectionCard(
     Card(
         colors = CardDefaults.cardColors(containerColor = colors.surfaceElevated),
         shape = NavifieldTheme.shapes.coverArt,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.padding(spacing.spaceLG),
