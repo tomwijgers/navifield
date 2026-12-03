@@ -254,15 +254,19 @@ class DefaultQueueRepository(
 
     override suspend fun savePosition(positionMs: Long) {
         queueMutex.withLock {
-            if (stateMachine.currentState().items.isEmpty()) return@withLock
-            val clamped = positionMs.coerceAtLeast(0L)
-            lastPersistedPositionMs = clamped
-            lastPositionWriteAtMs = nowMsProvider()
-            queuePersistenceDao.updatePosition(
-                positionMs = clamped,
-                updatedAt = Instant.fromEpochMilliseconds(lastPositionWriteAtMs),
-            )
+            savePositionLocked(positionMs)
         }
+    }
+
+    private suspend fun savePositionLocked(positionMs: Long) {
+        if (stateMachine.currentState().items.isEmpty()) return
+        val clamped = positionMs.coerceAtLeast(0L)
+        lastPersistedPositionMs = clamped
+        lastPositionWriteAtMs = nowMsProvider()
+        queuePersistenceDao.updatePosition(
+            positionMs = clamped,
+            updatedAt = Instant.fromEpochMilliseconds(lastPositionWriteAtMs),
+        )
     }
 
     override suspend fun restorePersistedQueue(): PersistedQueueSnapshot? {
@@ -304,14 +308,20 @@ class DefaultQueueRepository(
                 val survivingLinearItems =
                     survivingActive.sortedBy { it.first.linearPosition }.map { it.second }
                 val targetEntryId = savedItems.getOrNull(savedState.currentIndex)?.queueEntryId
-                val mappedIndex =
+                val matchedIndex =
                     targetEntryId?.let { id ->
                         survivingActiveItems.indexOfFirst { it.queueEntryId == id }.takeIf { it >= 0 }
-                    } ?: savedState.currentIndex.coerceIn(0, survivingActiveItems.lastIndex)
+                    }
+                val mappedIndex = matchedIndex ?: savedState.currentIndex.coerceIn(0, survivingActiveItems.lastIndex)
 
                 val repeatMode =
                     RepeatMode.entries.firstOrNull { it.name == savedState.repeatMode } ?: RepeatMode.OFF
-                val restoredPos = savedState.positionMs.coerceAtLeast(0L)
+                val restoredPos =
+                    if (matchedIndex != null) {
+                        savedState.positionMs.coerceAtLeast(0L)
+                    } else {
+                        0L
+                    }
 
                 val state =
                     stateMachine.restoreSnapshot(
@@ -359,24 +369,27 @@ class DefaultQueueRepository(
         trackId: String?,
         positionMs: Long,
     ) {
-        val nowMs = nowMsProvider()
-        val prevStatus = previousStatus
-        val prevTrack = previousObservedTrackId
-        previousStatus = status
-        previousObservedTrackId = trackId
+        queueMutex.withLock {
+            if (stateMachine.currentState().items.isEmpty()) return@withLock
+            val nowMs = nowMsProvider()
+            val prevStatus = previousStatus
+            val prevTrack = previousObservedTrackId
+            previousStatus = status
+            previousObservedTrackId = trackId
 
-        val shouldPersist =
-            when {
-                trackId == null -> false
-                prevTrack != null && trackId != prevTrack -> true
-                status is PlaybackStatus.Paused && prevStatus !is PlaybackStatus.Paused -> true
-                status is PlaybackStatus.Playing &&
-                    (lastPositionWriteAtMs == Long.MIN_VALUE || nowMs - lastPositionWriteAtMs >= POSITION_SAVE_THROTTLE_MS) -> true
-                else -> false
+            val shouldPersist =
+                when {
+                    trackId == null -> false
+                    prevTrack != null && trackId != prevTrack -> true
+                    status is PlaybackStatus.Paused && prevStatus !is PlaybackStatus.Paused -> true
+                    status is PlaybackStatus.Playing &&
+                        (lastPositionWriteAtMs == Long.MIN_VALUE || nowMs - lastPositionWriteAtMs >= POSITION_SAVE_THROTTLE_MS) -> true
+                    else -> false
+                }
+
+            if (shouldPersist) {
+                savePositionLocked(positionMs)
             }
-
-        if (shouldPersist) {
-            savePosition(positionMs)
         }
     }
 

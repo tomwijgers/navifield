@@ -162,6 +162,38 @@ class DefaultQueueRepositoryTest {
             assertEquals(-1, repo.observeQueue().first().currentIndex)
         }
 
+    @Test
+    fun restoreResetsPositionToZeroWhenActiveTrackWasDeletedFromCatalog() =
+        runTest {
+            val controller = FakePlaybackController()
+            val dao = FakeQueuePersistenceDao()
+            dao.catalogTracks["tr-1"] = sampleTrackEntity("tr-1")
+            dao.catalogTracks["tr-3"] = sampleTrackEntity("tr-3")
+            dao.items.addAll(
+                listOf(
+                    PersistedQueueItemEntity("qe-1", "tr-1", position = 0, linearPosition = 0, source = QueueItemSource.MANUAL.name),
+                    PersistedQueueItemEntity("qe-2", "tr-deleted", position = 1, linearPosition = 1, source = QueueItemSource.MANUAL.name),
+                    PersistedQueueItemEntity("qe-3", "tr-3", position = 2, linearPosition = 2, source = QueueItemSource.MANUAL.name),
+                ),
+            )
+            dao.state =
+                PersistedQueueStateEntity(
+                    currentIndex = 1,
+                    shuffleEnabled = false,
+                    repeatMode = RepeatMode.OFF.name,
+                    positionMs = 45_000L,
+                    updatedAt = Instant.fromEpochMilliseconds(1_000L),
+                )
+
+            val repo = createRepository(controller, dao)
+            val restored = repo.restorePersistedQueue()
+            assertNotNull(restored)
+            assertEquals(listOf("tr-1", "tr-3"), restored.state.items.map { it.track.id })
+            assertEquals(1, restored.state.currentIndex)
+            assertEquals(0L, restored.positionMs)
+            assertEquals(0L, controller.syncCalls.last().startPositionMs)
+        }
+
     private fun TestScope.createRepository(
         controller: FakePlaybackController,
         dao: FakeQueuePersistenceDao,
