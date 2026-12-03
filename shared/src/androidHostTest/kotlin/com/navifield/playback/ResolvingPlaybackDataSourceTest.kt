@@ -103,7 +103,10 @@ class ResolvingPlaybackDataSourceTest {
     fun throwsOfflineTrackUnavailableExceptionWhenSourceIsUnavailableOffline() {
         val track = sampleTrack("tr-3")
         val registry = TrackLookupRegistry().apply { register(listOf(track)) }
-        val resolvedStore = ResolvedTrackMetadataRegistry()
+        val resolvedStore =
+            ResolvedTrackMetadataRegistry().apply {
+                put("tr-3", ResolvedTrackInfo("OPUS 192 kbps", null))
+            }
         val resolver =
             FakePlaybackSourceResolver { _, _ -> ResolvedMediaSource.UnavailableOffline }
         val factory =

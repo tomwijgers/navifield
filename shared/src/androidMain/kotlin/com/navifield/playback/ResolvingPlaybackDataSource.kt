@@ -55,6 +55,10 @@ class ResolvedTrackMetadataRegistry {
 
     fun get(trackId: String): ResolvedTrackInfo? = resolved[trackId]
 
+    fun remove(trackId: String) {
+        resolved.remove(trackId)
+    }
+
     fun clear() {
         resolved.clear()
     }
@@ -87,7 +91,10 @@ class ResolvingPlaybackDataSource private constructor() {
                         ?: return@Resolver dataSpec
                 val track =
                     trackRegistry.get(trackId)
-                        ?: throw OfflineTrackUnavailableException(trackId, "Track $trackId not found in playback registry")
+                        ?: run {
+                            resolvedMetadataRegistry.remove(trackId)
+                            throw OfflineTrackUnavailableException(trackId, "Track $trackId not found in playback registry")
+                        }
                 val source =
                     runBlocking {
                         playbackSourceResolver.resolve(
@@ -111,6 +118,7 @@ class ResolvingPlaybackDataSource private constructor() {
                         dataSpec.withUri(Uri.fromFile(File(source.filePath)))
                     }
                     ResolvedMediaSource.UnavailableOffline -> {
+                        resolvedMetadataRegistry.remove(trackId)
                         throw OfflineTrackUnavailableException(trackId)
                     }
                 }

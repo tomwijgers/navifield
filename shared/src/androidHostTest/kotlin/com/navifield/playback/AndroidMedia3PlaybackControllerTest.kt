@@ -273,6 +273,39 @@ class AndroidMedia3PlaybackControllerTest {
             flushPlayer()
         }
 
+    @Test
+    fun skipNextAtEndOfQueueDoesNotEmitSpuriousEarlySkipAndTogglePlayRestartsEndedTrack() =
+        runTest(testDispatcher) {
+            val fakePlayer = FakeMedia3Player()
+            val controller = createController(fakePlayer)
+
+            controller.events.test {
+                controller.playTracks(listOf(sampleTrack("tr-1")), startIndex = 0)
+                flushPlayer()
+                assertTrue(awaitItem() is PlaybackEvent.TrackStarted)
+
+                fakePlayer.positionMs = 5_000L
+                controller.skipNext()
+                flushPlayer()
+                expectNoEvents()
+
+                fakePlayer.simulateEnded()
+                flushPlayer()
+                val ended = awaitItem()
+                assertTrue(ended is PlaybackEvent.TrackCompleted)
+                assertEquals(PlaybackStatus.Paused, controller.state.value.status)
+
+                controller.togglePlayPause()
+                flushPlayer()
+                assertEquals(0L, fakePlayer.positionMs)
+                assertEquals(PlaybackStatus.Playing, controller.state.value.status)
+                cancelAndIgnoreRemainingEvents()
+            }
+
+            controller.clearPlayback()
+            flushPlayer()
+        }
+
     private fun TestScope.flushPlayer() {
         testScheduler.runCurrent()
         shadowOf(Looper.getMainLooper()).idle()
@@ -462,6 +495,12 @@ class AndroidMedia3PlaybackControllerTest {
             currentIndex = toIndex
             positionMs = 0L
             pendingAutoDiscontinuityPositionUs = 0L
+            invalidateState()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+
+        fun simulateEnded() {
+            playbackStateInt = STATE_ENDED
             invalidateState()
             shadowOf(Looper.getMainLooper()).idle()
         }

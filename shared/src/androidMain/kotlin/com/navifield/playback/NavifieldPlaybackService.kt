@@ -45,7 +45,13 @@ class NavifieldPlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = mediaSession?.player
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+        val isActivelyPlaying =
+            player != null &&
+                player.playWhenReady &&
+                player.mediaItemCount > 0 &&
+                player.playbackState != androidx.media3.common.Player.STATE_ENDED &&
+                player.playbackState != androidx.media3.common.Player.STATE_IDLE
+        if (!isActivelyPlaying) {
             stopSelf()
         }
         super.onTaskRemoved(rootIntent)

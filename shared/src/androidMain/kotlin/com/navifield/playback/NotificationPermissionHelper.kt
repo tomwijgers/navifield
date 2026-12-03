@@ -11,8 +11,10 @@ import androidx.core.content.ContextCompat
  */
 class NotificationPermissionHelper(
     private val sdkInt: Int = Build.VERSION.SDK_INT,
+    initialPrompted: Boolean = false,
 ) {
-    private var hasPromptedThisSession = false
+    var hasPromptedThisSession: Boolean = initialPrompted
+        private set
 
     fun shouldRequestOnPlaybackStart(context: Context): Boolean {
         if (sdkInt < Build.VERSION_CODES.TIRAMISU) return false

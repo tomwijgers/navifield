@@ -66,6 +66,7 @@ class AndroidMedia3PlaybackController(
 
     private var player: Player? = null
     private var positionTickerJob: Job? = null
+    @Volatile
     private var currentTracks: List<Track> = emptyList()
     private var lastActiveTrackId: String? = null
     private var lastKnownPositionMs: Long = 0L
@@ -156,7 +157,15 @@ class AndroidMedia3PlaybackController(
                 reason: Int,
             ) {
                 val activePlayer = player ?: return
-                lastKnownPositionMs = activePlayer.currentPosition.coerceAtLeast(0L)
+                val crossedMediaItem =
+                    oldPosition.mediaItemIndex != newPosition.mediaItemIndex ||
+                        oldPosition.mediaItem?.mediaId != newPosition.mediaItem?.mediaId
+                lastKnownPositionMs =
+                    if (crossedMediaItem) {
+                        oldPosition.positionMs.coerceAtLeast(0L)
+                    } else {
+                        activePlayer.currentPosition.coerceAtLeast(0L)
+                    }
                 publishSnapshot(activePlayer)
             }
 
@@ -211,13 +220,13 @@ class AndroidMedia3PlaybackController(
                 return@withLock
             }
             val safeIndex = currentIndex.coerceIn(0, tracks.lastIndex)
-            currentTracks = tracks
             trackLookupRegistry.register(tracks)
 
             val activePlayer = ensureConnected()
             val mediaItems = tracks.map(Media3MetadataMapper::toMediaItem)
 
             withContext(dispatchers.main) {
+                currentTracks = tracks
                 isInternalQueueMutation = true
                 try {
                     val activeId = activePlayer.currentMediaItem?.mediaId
@@ -265,9 +274,16 @@ class AndroidMedia3PlaybackController(
     override fun togglePlayPause() {
         scope.launch {
             val activePlayer = player ?: return@launch
-            if (activePlayer.playWhenReady) {
+            val isActivelyPlaying =
+                activePlayer.playWhenReady &&
+                    activePlayer.playbackState != Player.STATE_ENDED &&
+                    activePlayer.playbackState != Player.STATE_IDLE
+            if (isActivelyPlaying) {
                 activePlayer.pause()
             } else {
+                if (activePlayer.playbackState == Player.STATE_ENDED) {
+                    activePlayer.seekTo(0L)
+                }
                 if (activePlayer.playbackState == Player.STATE_IDLE || activePlayer.playbackState == Player.STATE_ENDED) {
                     activePlayer.prepare()
                 }
@@ -290,16 +306,16 @@ class AndroidMedia3PlaybackController(
     override fun skipNext() {
         scope.launch {
             val activePlayer = player ?: return@launch
-            val currentId = activePlayer.currentMediaItem?.mediaId ?: lastActiveTrackId
-            val elapsed = activePlayer.currentPosition.coerceAtLeast(0L)
-            if (currentId != null && elapsed < EARLY_SKIP_THRESHOLD_MS) {
-                pendingExplicitSkipTrackId = currentId
-                _events.tryEmit(PlaybackEvent.EarlySkip(currentId, elapsed))
-            }
             if (activePlayer.hasNextMediaItem()) {
+                val currentId = activePlayer.currentMediaItem?.mediaId ?: lastActiveTrackId
+                val elapsed = activePlayer.currentPosition.coerceAtLeast(0L)
+                if (currentId != null && elapsed < EARLY_SKIP_THRESHOLD_MS) {
+                    pendingExplicitSkipTrackId = currentId
+                    _events.tryEmit(PlaybackEvent.EarlySkip(currentId, elapsed))
+                }
                 activePlayer.seekToNextMediaItem()
+                publishSnapshot(activePlayer)
             }
-            publishSnapshot(activePlayer)
         }
     }
 
