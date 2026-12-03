@@ -4,6 +4,7 @@ import android.app.Application
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import com.navifield.data.telemetry.PlaybackTelemetryObserver
 import com.navifield.di.platformModule
 import com.navifield.di.sharedCoreModule
 import org.koin.android.ext.koin.androidContext
@@ -22,6 +23,7 @@ class NavifieldApplication : Application(), SingletonImageLoader.Factory {
                 modules(sharedCoreModule, platformModule())
             }
         }
+        GlobalContext.get().get<PlaybackTelemetryObserver>().start()
     }
 
     override fun newImageLoader(context: PlatformContext): ImageLoader =

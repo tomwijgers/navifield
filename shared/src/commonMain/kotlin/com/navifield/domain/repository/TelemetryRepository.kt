@@ -36,4 +36,6 @@ interface TelemetryRepository {
     fun observeRecentlyPlayed(limit: Int = 20): Flow<List<Track>>
 
     fun observeQuickResume(limit: Int = 6): Flow<List<QuickResumeItem>>
+
+    suspend fun clearAll()
 }

@@ -10,6 +10,7 @@ import com.navifield.data.local.dao.CatalogDetailDao
 import com.navifield.data.local.dao.CatalogQueryDao
 import com.navifield.data.local.dao.QueuePersistenceDao
 import com.navifield.data.local.dao.SchemaMetaDao
+import com.navifield.data.local.dao.TelemetryDao
 import com.navifield.data.network.AndroidConnectivityObserver
 import com.navifield.data.preferences.createPreferencesDataStore
 import com.navifield.data.repository.AndroidDisconnectCleaner
@@ -54,6 +55,7 @@ actual fun platformModule(): Module =
         single<CatalogQueryDao> { get<NavifieldDatabase>().catalogQueryDao() }
         single<CatalogDetailDao> { get<NavifieldDatabase>().catalogDetailDao() }
         single<QueuePersistenceDao> { get<NavifieldDatabase>().queuePersistenceDao() }
+        single<TelemetryDao> { get<NavifieldDatabase>().telemetryDao() }
         single<DataStore<Preferences>>(PREFERENCES_DATASTORE_QUALIFIER) {
             createPreferencesDataStore(context = androidContext(), fileName = APP_PREFERENCES_FILE)
         }

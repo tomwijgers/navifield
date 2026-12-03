@@ -21,7 +21,7 @@
   * **Acceptance Criteria Covered:** `FR-2.6-01`, `BR-2.6-01`, `BR-2.6-02`, `AC-2.6-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.6-02: Upgrade `NavifieldDatabase` to v4 (`MIGRATION_3_4`), implement `RoomTelemetryRepository`, `PlaybackTelemetryObserver`, and `RECENTS` sort**
+- [x] **T-2.6-02: Upgrade `NavifieldDatabase` to v4 (`MIGRATION_3_4`), implement `RoomTelemetryRepository`, `PlaybackTelemetryObserver`, and `RECENTS` sort**
   * **Commit unit:** Single commit after `T-2.6-01`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/local/TelemetryMigrationAndDaoTest.kt` (Robolectric + Room) verifying:

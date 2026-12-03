@@ -27,6 +27,9 @@ import com.navifield.data.sync.PreSyncFavoritesHook
 import com.navifield.data.sync.RoomCatalogLocalStore
 import com.navifield.domain.auth.SaltGenerator
 import com.navifield.domain.auth.SubsonicAuthSigner
+import com.navifield.data.telemetry.PlaybackTelemetryHook
+import com.navifield.data.telemetry.PlaybackTelemetryObserver
+import com.navifield.data.telemetry.RoomTelemetryRepository
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.playback.PlaybackSourceResolver
 import com.navifield.domain.playback.StreamUrlBuilder
@@ -40,6 +43,7 @@ import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PlaybackSettingsRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.domain.repository.QueueRepository
+import com.navifield.domain.repository.TelemetryRepository
 import com.navifield.ui.detail.AlbumDetailViewModel
 import com.navifield.ui.detail.ArtistDetailViewModel
 import com.navifield.ui.detail.PlaylistDetailViewModel
@@ -158,6 +162,19 @@ val sharedCoreModule: Module =
                 catalogDetailDao = get(),
             )
         }
+        single<TelemetryRepository> {
+            RoomTelemetryRepository(
+                telemetryDao = get(),
+            )
+        }
+        single {
+            PlaybackTelemetryObserver(
+                playbackController = get(),
+                telemetryRepository = get(),
+                hooks = getAll<PlaybackTelemetryHook>(),
+                observerScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
+            )
+        } bind DisconnectCleaner::class
         single<AuthRepository> {
             DefaultAuthRepository(
                 authApi = get(),
