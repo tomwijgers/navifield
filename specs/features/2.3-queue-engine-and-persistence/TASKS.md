@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.3-01: Implement pure-Kotlin `QueueStateMachine` (mutations, reorder guard, reversible shuffle, repeat)**
+- [x] **T-2.3-01: Implement pure-Kotlin `QueueStateMachine` (mutations, reorder guard, reversible shuffle, repeat)**
   * **Commit unit:** Single commit on branch `feat/2.3-queue-engine-and-persistence` (chained from `2.2`).
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/domain/model/QueueStateMachineTest.kt` testing:
