@@ -183,8 +183,13 @@ val sharedCoreModule: Module =
                 secretStore = get(),
                 connectivityObserver = get(),
             )
-        } binds arrayOf(ScrobbleRepository::class, OfflineQueueFlusher::class)
-        single { ScrobbleTelemetryHook(scrobbleRepository = get()) } bind PlaybackTelemetryHook::class
+        } binds arrayOf(ScrobbleRepository::class, OfflineQueueFlusher::class, DisconnectCleaner::class)
+        single {
+            ScrobbleTelemetryHook(
+                scrobbleRepository = get(),
+                scrobbleScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
+            )
+        } bind PlaybackTelemetryHook::class
         single {
             PlaybackTelemetryObserver(
                 playbackController = get(),

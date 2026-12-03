@@ -24,12 +24,21 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.Instant
 import kotlinx.io.IOException
@@ -124,6 +133,100 @@ class DefaultScrobbleRepositoryTest {
 
             assertEquals(0, networkCalls)
             assertEquals(0, dao.observePendingScrobbleCount().first())
+        }
+
+    @Test
+    fun liveSubmitDrainsOlderPendingScrobblesFirstToPreserveChronologicalOrder() =
+        runTest {
+            val dao = FakeOfflineSyncQueueDao()
+            dao.insertScrobble(PendingScrobbleEntity(trackId = "tr-old", playedAtMs = 1000L))
+            val connectivity = FakeConnectivity(online = true)
+            val sentIds = mutableListOf<String>()
+            val engine =
+                MockEngine { request ->
+                    sentIds += request.url.parameters["id"].orEmpty()
+                    respond(
+                        loadFixture("scrobble_ok.json"),
+                        HttpStatusCode.OK,
+                        headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val repo = createRepo(dao, connectivity, engine)
+
+            repo.submitCompletedScrobble("tr-new", Instant.fromEpochMilliseconds(2000L))
+
+            assertEquals(listOf("tr-old", "tr-new"), sentIds)
+            assertEquals(0, dao.observePendingScrobbleCount().first())
+        }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun disconnectCleanerCancelsInFlightSubmitWithoutGhostRowAndClearsPendingQueue() =
+        runTest {
+            val dao = FakeOfflineSyncQueueDao()
+            dao.insertScrobble(PendingScrobbleEntity(trackId = "tr-queued", playedAtMs = 1000L))
+            val connectivity = FakeConnectivity(online = true)
+            val requestStarted = CompletableDeferred<Unit>()
+            val requestGate = CompletableDeferred<Unit>()
+            val engine =
+                MockEngine {
+                    requestStarted.complete(Unit)
+                    requestGate.await()
+                    respond(
+                        loadFixture("scrobble_ok.json"),
+                        HttpStatusCode.OK,
+                        headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val repo = createRepo(dao, connectivity, engine)
+
+            val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+            val submitJob =
+                scope.launch {
+                    repo.submitCompletedScrobble("tr-live", Instant.fromEpochMilliseconds(2000L))
+                }
+            val hookScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+            val hook = com.navifield.data.telemetry.ScrobbleTelemetryHook(repo, hookScope)
+            val hookCallFinished =
+                async {
+                    hook.onPlayStarted(
+                        track =
+                            com.navifield.domain.model.Track(
+                                id = "tr-hook",
+                                albumId = "al-1",
+                                artistId = "ar-1",
+                                title = "Track",
+                                artistName = "Artist",
+                                albumTitle = "Album",
+                                durationSec = 180,
+                                trackNumber = 1,
+                                discNumber = 1,
+                                genre = null,
+                                year = null,
+                                bitRateKbps = null,
+                                suffix = null,
+                                sizeBytes = 0L,
+                                coverArtId = null,
+                                createdAt = null,
+                                isStarred = false,
+                            ),
+                        timestamp = Instant.fromEpochMilliseconds(3000L),
+                    )
+                    true
+                }
+
+            runCurrent()
+            assertTrue(hookCallFinished.await())
+            assertTrue(requestStarted.isCompleted)
+
+            repo.clearLocalData()
+            runCurrent()
+            assertTrue(submitJob.isCompleted)
+            assertEquals(0, dao.observePendingScrobbleCount().first())
+
+            requestGate.cancel()
+            hookScope.cancel()
+            scope.cancel()
         }
 
     private fun createRepo(

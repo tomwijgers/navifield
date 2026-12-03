@@ -331,6 +331,7 @@ class SettingsViewModelTest {
             assertTrue(viewModel.uiState.value.scrobblingEnabled)
 
             viewModel.onFlushScrobblesNow()
+            viewModel.onFlushScrobblesNow()
             testScheduler.runCurrent()
             assertTrue(viewModel.uiState.value.isFlushingScrobbles)
             viewModel.onFlushScrobblesNow()

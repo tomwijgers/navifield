@@ -13,6 +13,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.navifield.ui.theme.NavifieldTheme
 
 /**
@@ -73,6 +75,9 @@ fun ScrobblingSettingsSection(
                             minWidth = spacing.minTouchTarget,
                             minHeight = spacing.minTouchTarget,
                         )
+                        .semantics {
+                            contentDescription = "Submit plays to Navidrome"
+                        }
                         .testTag("scrobbling_enabled_switch"),
             )
         }
@@ -80,7 +85,7 @@ fun ScrobblingSettingsSection(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(spacing.spaceSM),
         ) {
             Text(
                 text = "Pending offline scrobbles",

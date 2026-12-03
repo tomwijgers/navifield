@@ -191,10 +191,14 @@ class SettingsViewModel(
 
     fun onFlushScrobblesNow() {
         val repo = scrobbleRepository ?: return
-        if (_uiState.value.isFlushingScrobbles) return
+        while (true) {
+            val current = _uiState.value
+            if (current.isFlushingScrobbles) return
+            val next = current.copy(isFlushingScrobbles = true, error = null, scrobbleStatusText = null)
+            if (_uiState.compareAndSet(current, next)) break
+        }
         val scope = syncScope ?: viewModelScope
         scope.launch(dispatchers.io) {
-            _uiState.update { it.copy(isFlushingScrobbles = true, error = null, scrobbleStatusText = null) }
             try {
                 when (val result = repo.flushPendingScrobbles()) {
                     is AppResult.Success -> {

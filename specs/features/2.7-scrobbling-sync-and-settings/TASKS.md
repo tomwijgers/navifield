@@ -53,7 +53,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-2.7-01` through `T-2.7-03` completed with one commit per task.
-- [ ] Confirmed Room v5 schema (`5.json`) is exported/committed and `OfflineSyncQueueDao.clearAll()` runs on Disconnect.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-2.7-01` through `T-2.7-03` completed with one commit per task.
+- [x] Confirmed Room v5 schema (`5.json`) is exported/committed and `OfflineSyncQueueDao.clearAll()` runs on Disconnect.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
