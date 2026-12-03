@@ -224,7 +224,9 @@ internal fun LazyListScope.detailTrackItems(
     keyPrefix: String,
     useTrackNumberLabel: Boolean,
     isOffline: Boolean,
-    onTrackClick: ((Track) -> Unit)?,
+    activeTrackId: String? = null,
+    indexOffset: Int = 0,
+    onTrackClick: ((Int, Track) -> Unit)?,
     onToggleTrackFavorite: ((Track) -> Unit)?,
     onTrackOverflowClick: ((Track) -> Unit)?,
 ) {
@@ -232,18 +234,20 @@ internal fun LazyListScope.detailTrackItems(
         items = tracks,
         key = { index, track -> "${keyPrefix}_${index}_${track.id}" },
     ) { index, track ->
+        val globalIndex = indexOffset + index
         val label =
             if (useTrackNumberLabel) {
                 (track.trackNumber.takeIf { it > 0 } ?: (index + 1)).toString()
             } else {
-                (index + 1).toString()
+                (globalIndex + 1).toString()
             }
         TrackRow(
             track = track,
             trackNumberLabel = label,
+            isActive = track.id == activeTrackId,
             isOffline = isOffline,
             isLocallyAvailable = false,
-            onClick = onTrackClick?.let { callback -> { callback(track) } },
+            onClick = onTrackClick?.let { callback -> { callback(globalIndex, track) } },
             onToggleFavorite = onToggleTrackFavorite?.let { callback -> { callback(track) } },
             onOverflowClick = onTrackOverflowClick?.let { callback -> { callback(track) } },
         )

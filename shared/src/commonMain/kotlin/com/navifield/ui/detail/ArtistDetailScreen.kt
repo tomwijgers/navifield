@@ -34,14 +34,19 @@ fun ArtistDetailScreen(
     viewModel: ArtistDetailViewModel,
     onNavigateBack: () -> Unit,
     onOpenAlbum: (String) -> Unit,
+    activeTrackId: String? = null,
+    onPlayTracks: ((tracks: List<Track>, startIndex: Int, shuffle: Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
+    val artistTracks = (state as? ArtistDetailUiState.Content)?.detail?.tracks.orEmpty()
 
     ArtistDetailScreenContent(
         state = state,
+        activeTrackId = activeTrackId,
         onNavigateBack = onNavigateBack,
         onOpenAlbum = onOpenAlbum,
+        onTrackClick = onPlayTracks?.let { play -> { index, _ -> if (artistTracks.isNotEmpty()) play(artistTracks, index, false) } },
         modifier = modifier,
     )
 }
@@ -54,7 +59,8 @@ fun ArtistDetailScreenContent(
     state: ArtistDetailUiState,
     onNavigateBack: () -> Unit,
     onOpenAlbum: (String) -> Unit,
-    onTrackClick: ((Track) -> Unit)? = null,
+    activeTrackId: String? = null,
+    onTrackClick: ((Int, Track) -> Unit)? = null,
     onToggleTrackFavorite: ((Track) -> Unit)? = null,
     onTrackOverflowClick: ((Track) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -154,6 +160,7 @@ fun ArtistDetailScreenContent(
                             keyPrefix = "artist_track",
                             useTrackNumberLabel = false,
                             isOffline = state.isOffline,
+                            activeTrackId = activeTrackId,
                             onTrackClick = onTrackClick,
                             onToggleTrackFavorite = onToggleTrackFavorite,
                             onTrackOverflowClick = onTrackOverflowClick,

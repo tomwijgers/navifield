@@ -159,4 +159,22 @@ class NavifieldAppShellUiTest {
         composeRule.onNodeWithText("Search").performClick()
         composeRule.onNodeWithText("SearchAfterConnect").assertIsDisplayed()
     }
+
+    @Test
+    fun configuredShellWithNullMiniPlayerHidesMiniPlayerAndPreservesBottomBar() {
+        composeRule.setContent {
+            NavifieldApp(
+                isServerConfigured = true,
+                themeMode = ThemeMode.DARK,
+                miniPlayerSlot = null,
+                homeContent = { _, _, _ -> Text("HomeBody") },
+            )
+        }
+
+        composeRule.onNodeWithText("HomeBody").assertIsDisplayed()
+        composeRule.onNodeWithText("MiniPlayerContent").assertDoesNotExist()
+        composeRule.onNodeWithText("Home").assertIsDisplayed()
+        composeRule.onNodeWithText("Search").assertIsDisplayed()
+        composeRule.onNodeWithText("Your Library").assertIsDisplayed()
+    }
 }

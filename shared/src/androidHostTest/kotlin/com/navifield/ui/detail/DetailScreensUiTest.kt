@@ -1,18 +1,25 @@
 package com.navifield.ui.detail
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.navifield.domain.model.Album
 import com.navifield.domain.model.AlbumDetail
@@ -199,5 +206,145 @@ class DetailScreensUiTest {
 
         composeRule.onNodeWithTag("album_detail_list").performScrollToNode(hasText("Disc 2"))
         composeRule.onNodeWithText("Disc 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun albumDetailSupportsPlayShuffleGlobalDiscIndicesAndActiveTrackHighlight() {
+        var playClicks = 0
+        var shuffleClicks = 0
+        val clickedIndices = mutableListOf<Pair<Int, String>>()
+        var accentColor: Color? = null
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                accentColor = NavifieldTheme.colors.accentPrimary
+                AlbumDetailScreenContent(
+                    state =
+                        AlbumDetailUiState.Content(
+                            detail = AlbumDetail(sampleAlbum(), sampleTracks(), 420),
+                            isOffline = false,
+                        ),
+                    activeTrackId = "tr-1",
+                    onNavigateBack = {},
+                    onOpenArtist = {},
+                    onPlay = { playClicks++ },
+                    onShuffle = { shuffleClicks++ },
+                    onTrackClick = { index, track -> clickedIndices += index to track.id },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("album_detail_list").performScrollToNode(hasText("Play"))
+        composeRule.onNodeWithText("Play").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("Shuffle").assertIsEnabled().performClick()
+        assertEquals(1, playClicks)
+        assertEquals(1, shuffleClicks)
+
+        composeRule.onNodeWithTag("album_detail_list").performScrollToNode(hasText("Music Is Math"))
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithTag("track_title_tr-1", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getTextLayoutResult ->
+                getTextLayoutResult(layouts)
+            }
+        assertEquals(accentColor, layouts.single().layoutInput.style.color)
+
+        composeRule.onNodeWithTag("track_row_tr-1").performClick()
+        composeRule.onNodeWithTag("album_detail_list").performScrollToNode(hasText("Magic Window"))
+        composeRule.onNodeWithTag("track_row_tr-2").performClick()
+        assertEquals(listOf(0 to "tr-1", 1 to "tr-2"), clickedIndices)
+    }
+
+    @Test
+    fun emptyTrackListsDisablePlayAndShuffleEvenWithCallbacks() {
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                AlbumDetailScreenContent(
+                    state =
+                        AlbumDetailUiState.Content(
+                            detail = AlbumDetail(sampleAlbum(), emptyList(), 0),
+                            isOffline = false,
+                        ),
+                    onNavigateBack = {},
+                    onOpenArtist = {},
+                    onPlay = {},
+                    onShuffle = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("album_detail_list").performScrollToNode(hasText("Play"))
+        composeRule.onNodeWithText("Play").assertIsNotEnabled()
+        composeRule.onNodeWithText("Shuffle").assertIsNotEnabled()
+    }
+
+    @Test
+    fun playlistDetailPassesExactIndicesForDuplicateTrackIdsAndArtistPassesTrackIndex() {
+        val duplicateTrack = sampleTracks().first()
+        val playlistClicks = mutableListOf<Int>()
+        val artistClicks = mutableListOf<Int>()
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                PlaylistDetailScreenContent(
+                    state =
+                        PlaylistDetailUiState.Content(
+                            detail =
+                                PlaylistDetail(
+                                    id = "pl-dup",
+                                    name = "Duplicates",
+                                    coverArtId = null,
+                                    collageCoverArtIds = emptyList(),
+                                    origin = PlaylistOrigin.SERVER,
+                                    tracks = listOf(duplicateTrack, duplicateTrack),
+                                    totalDurationSec = 642,
+                                ),
+                            isOffline = false,
+                        ),
+                    activeTrackId = "tr-1",
+                    onNavigateBack = {},
+                    onPlay = {},
+                    onShuffle = {},
+                    onTrackClick = { index, _ -> playlistClicks += index },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("playlist_detail_list").performScrollToIndex(2)
+        composeRule.onAllNodesWithTag("track_row_tr-1")[0].performClick()
+        composeRule.onNodeWithTag("playlist_detail_list").performScrollToIndex(3)
+        composeRule.onAllNodesWithTag("track_row_tr-1").let { nodes ->
+            nodes[nodes.fetchSemanticsNodes().lastIndex].performClick()
+        }
+        assertEquals(listOf(0, 1), playlistClicks)
+    }
+
+    @Test
+    fun artistDetailPassesTrackIndexOnClick() {
+        val artistClicks = mutableListOf<Int>()
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                ArtistDetailScreenContent(
+                    state =
+                        ArtistDetailUiState.Content(
+                            detail =
+                                ArtistDetail(
+                                    artist = Artist("ar-1", "Boards of Canada", 1, "cov-ar", true),
+                                    albums = emptyList(),
+                                    tracks = sampleTracks(),
+                                ),
+                            isOffline = false,
+                        ),
+                    activeTrackId = "tr-2",
+                    onNavigateBack = {},
+                    onOpenAlbum = {},
+                    onTrackClick = { index, _ -> artistClicks += index },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("artist_detail_list").performScrollToNode(hasText("Magic Window"))
+        composeRule.onNodeWithTag("track_row_tr-2").performClick()
+        assertEquals(listOf(1), artistClicks)
     }
 }

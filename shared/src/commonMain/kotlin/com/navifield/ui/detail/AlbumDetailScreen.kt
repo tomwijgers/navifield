@@ -34,30 +34,46 @@ fun AlbumDetailScreen(
     viewModel: AlbumDetailViewModel,
     onNavigateBack: () -> Unit,
     onOpenArtist: (String) -> Unit,
+    activeTrackId: String? = null,
+    onPlayTracks: ((tracks: List<Track>, startIndex: Int, shuffle: Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
+    val orderedTracks =
+        (state as? AlbumDetailUiState.Content)?.detail?.tracks?.let(::orderTracksByDisc).orEmpty()
 
     AlbumDetailScreenContent(
         state = state,
+        activeTrackId = activeTrackId,
         onNavigateBack = onNavigateBack,
         onOpenArtist = onOpenArtist,
+        onPlay = onPlayTracks?.let { play -> { if (orderedTracks.isNotEmpty()) play(orderedTracks, 0, false) } },
+        onShuffle = onPlayTracks?.let { play -> { if (orderedTracks.isNotEmpty()) play(orderedTracks, 0, true) } },
+        onTrackClick = onPlayTracks?.let { play -> { index, _ -> if (orderedTracks.isNotEmpty()) play(orderedTracks, index, false) } },
         modifier = modifier,
     )
 }
 
+private fun orderTracksByDisc(tracks: List<Track>): List<Track> {
+    val showDiscHeaders = (tracks.maxOfOrNull { it.discNumber } ?: 1) > 1
+    if (!showDiscHeaders) return tracks
+    val tracksByDisc = tracks.groupBy { it.discNumber.coerceAtLeast(1) }
+    return tracksByDisc.keys.sorted().flatMap { tracksByDisc[it].orEmpty() }
+}
+
 /**
- * Stateless Album detail UI obeying [NavifieldTheme] tokens, disabled Milestone 1 action slots, and 48.dp+ targets.
+ * Stateless Album detail UI obeying [NavifieldTheme] tokens, Play/Shuffle/track playback hooks, and 48.dp+ targets.
  */
 @Composable
 fun AlbumDetailScreenContent(
     state: AlbumDetailUiState,
     onNavigateBack: () -> Unit,
     onOpenArtist: (String) -> Unit,
+    activeTrackId: String? = null,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onDownloadOffline: (() -> Unit)? = null,
-    onTrackClick: ((Track) -> Unit)? = null,
+    onTrackClick: ((Int, Track) -> Unit)? = null,
     onToggleTrackFavorite: ((Track) -> Unit)? = null,
     onTrackOverflowClick: ((Track) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -154,27 +170,32 @@ fun AlbumDetailScreenContent(
                                 textAlign = TextAlign.Center,
                             )
                             DetailActionRow(
-                                onPlay = onPlay,
-                                onShuffle = onShuffle,
+                                onPlay = onPlay?.takeIf { detail.tracks.isNotEmpty() },
+                                onShuffle = onShuffle?.takeIf { detail.tracks.isNotEmpty() },
                                 onDownloadOffline = onDownloadOffline,
                             )
                         }
                     }
 
                     if (showDiscHeaders) {
+                        var discOffset = 0
                         discNumbers.forEach { disc ->
+                            val discTracks = tracksByDisc[disc].orEmpty()
                             item(key = "disc_header_$disc") {
                                 DetailSectionHeader(title = "Disc $disc")
                             }
                             detailTrackItems(
-                                tracks = tracksByDisc[disc].orEmpty(),
+                                tracks = discTracks,
                                 keyPrefix = "disc_$disc",
                                 useTrackNumberLabel = true,
                                 isOffline = state.isOffline,
+                                activeTrackId = activeTrackId,
+                                indexOffset = discOffset,
                                 onTrackClick = onTrackClick,
                                 onToggleTrackFavorite = onToggleTrackFavorite,
                                 onTrackOverflowClick = onTrackOverflowClick,
                             )
+                            discOffset += discTracks.size
                         }
                     } else {
                         detailTrackItems(
@@ -182,6 +203,7 @@ fun AlbumDetailScreenContent(
                             keyPrefix = "album_track",
                             useTrackNumberLabel = true,
                             isOffline = state.isOffline,
+                            activeTrackId = activeTrackId,
                             onTrackClick = onTrackClick,
                             onToggleTrackFavorite = onToggleTrackFavorite,
                             onTrackOverflowClick = onTrackOverflowClick,

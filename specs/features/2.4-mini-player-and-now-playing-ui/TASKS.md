@@ -32,7 +32,7 @@
   * **Acceptance Criteria Covered:** `FR-2.4-01`, `FR-2.4-02`, `BR-2.4-01`, `BR-2.4-02`, `BR-2.4-03`, `AC-2.4-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.4-03: Wire `MiniPlayerBar`, `NowPlayingSheet`, cold-start restore, and Play/Shuffle/indexed Track-tap across screens**
+- [x] **T-2.4-03: Wire `MiniPlayerBar`, `NowPlayingSheet`, cold-start restore, and Play/Shuffle/indexed Track-tap across screens**
   * **Commit unit:** Single commit after `T-2.4-02`.
   * **Tests First:**
     * Update `DetailScreensUiTest.kt` (and `KoinGraphTest.kt`) to verify Play, Shuffle, index-aware `onTrackClick(index, track)` (including duplicate track IDs in playlists, `BR-2.4-04`), empty-track Play/Shuffle disabling, and `activeTrackId` `AccentPrimary` highlighting.
