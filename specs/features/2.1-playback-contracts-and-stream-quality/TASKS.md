@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.1-01: Implement pure-Kotlin playback domain contracts, `DefaultStreamUrlBuilder`, and `RemoteOnlyPlaybackSourceResolver`**
+- [x] **T-2.1-01: Implement pure-Kotlin playback domain contracts, `DefaultStreamUrlBuilder`, and `RemoteOnlyPlaybackSourceResolver`**
   * **Commit unit:** Single commit on branch `feat/2.1-playback-contracts-and-stream-quality` (chained from Milestone 1).
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/playback/DefaultStreamUrlBuilderTest.kt` verifying:
