@@ -21,7 +21,7 @@
   * **Acceptance Criteria Covered:** `FR-2.5-01`, `BR-2.5-01`, `BR-2.5-02`, `BR-2.5-03`, `AC-2.5-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.5-02: Implement `TrackOverflowMenu`, upgrade `TrackSearchRow`, and wire Queue sheet + `⋮` menus across screens**
+- [x] **T-2.5-02: Implement `TrackOverflowMenu`, upgrade `TrackSearchRow`, and wire Queue sheet + `⋮` menus across screens**
   * **Commit unit:** Single commit after `T-2.5-01`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/ui/components/TrackOverflowMenuUiTest.kt` verifying **Play Next** and **Add to Queue** callbacks, `>= 48.dp` menu item & `TrackSearchRow` `⋮` touch bounds, and disabled/hidden Milestone 3–4 slots (`BR-2.5-03`).

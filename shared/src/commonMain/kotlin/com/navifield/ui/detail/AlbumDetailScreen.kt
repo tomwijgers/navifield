@@ -14,6 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.navifield.domain.model.CoverArtSizeBucket
 import com.navifield.domain.model.Track
 import com.navifield.ui.components.CoverArtImage
+import com.navifield.ui.components.TrackOverflowMenu
 import com.navifield.ui.components.formatDurationSec
 import com.navifield.ui.theme.NavifieldTheme
 
@@ -37,6 +41,8 @@ fun AlbumDetailScreen(
     activeTrackId: String? = null,
     activeTrackIndex: Int? = null,
     onPlayTracks: ((tracks: List<Track>, startIndex: Int, shuffle: Boolean) -> Unit)? = null,
+    onPlayNext: ((Track) -> Unit)? = null,
+    onAddToQueue: ((Track) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -52,6 +58,8 @@ fun AlbumDetailScreen(
         onPlay = onPlayTracks?.let { play -> { if (orderedTracks.isNotEmpty()) play(orderedTracks, 0, false) } },
         onShuffle = onPlayTracks?.let { play -> { if (orderedTracks.isNotEmpty()) play(orderedTracks, 0, true) } },
         onTrackClick = onPlayTracks?.let { play -> { index, _ -> if (orderedTracks.isNotEmpty()) play(orderedTracks, index, false) } },
+        onPlayNext = onPlayNext,
+        onAddToQueue = onAddToQueue,
         modifier = modifier,
     )
 }
@@ -79,11 +87,20 @@ fun AlbumDetailScreenContent(
     onTrackClick: ((Int, Track) -> Unit)? = null,
     onToggleTrackFavorite: ((Track) -> Unit)? = null,
     onTrackOverflowClick: ((Track) -> Unit)? = null,
+    onPlayNext: ((Track) -> Unit)? = null,
+    onAddToQueue: ((Track) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = NavifieldTheme.colors
     val spacing = NavifieldTheme.spacing
     val typography = NavifieldTheme.typography
+    var overflowTrack by remember { mutableStateOf<Track?>(null) }
+    val effectiveOverflowClick: ((Track) -> Unit)? =
+        when {
+            onTrackOverflowClick != null -> onTrackOverflowClick
+            onPlayNext != null || onAddToQueue != null -> { track -> overflowTrack = track }
+            else -> null
+        }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -197,7 +214,7 @@ fun AlbumDetailScreenContent(
                                 indexOffset = discOffset,
                                 onTrackClick = onTrackClick,
                                 onToggleTrackFavorite = onToggleTrackFavorite,
-                                onTrackOverflowClick = onTrackOverflowClick,
+                                onTrackOverflowClick = effectiveOverflowClick,
                             )
                             discOffset += discTracks.size
                         }
@@ -211,11 +228,18 @@ fun AlbumDetailScreenContent(
                             activeTrackIndex = activeTrackIndex,
                             onTrackClick = onTrackClick,
                             onToggleTrackFavorite = onToggleTrackFavorite,
-                            onTrackOverflowClick = onTrackOverflowClick,
+                            onTrackOverflowClick = effectiveOverflowClick,
                         )
                     }
                 }
             }
         }
     }
+
+    TrackOverflowMenu(
+        track = overflowTrack,
+        onDismiss = { overflowTrack = null },
+        onPlayNext = { onPlayNext?.invoke(it) },
+        onAddToQueue = { onAddToQueue?.invoke(it) },
+    )
 }

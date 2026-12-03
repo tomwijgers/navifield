@@ -41,6 +41,8 @@ import com.navifield.ui.onboarding.OnboardingViewModel
 import com.navifield.ui.player.MiniPlayerBar
 import com.navifield.ui.player.NowPlayingSheet
 import com.navifield.ui.player.PlayerViewModel
+import com.navifield.ui.player.QueueBottomSheet
+import com.navifield.ui.player.QueueSheetViewModel
 import com.navifield.ui.search.SearchScreen
 import com.navifield.ui.search.SearchViewModel
 import com.navifield.ui.settings.SettingsScreen
@@ -148,7 +150,9 @@ fun NavifieldRoot(
     val isConfigured = state.serverConfig != null && state.hasStoredPassword
     val playerViewModel: PlayerViewModel = koinViewModel()
     val hasActiveTrack by playerViewModel.hasActiveTrack.collectAsStateWithLifecycle()
+    val queueSheetViewModel: QueueSheetViewModel = koinViewModel()
     var isNowPlayingExpanded by remember { mutableStateOf(false) }
+    var isQueueSheetOpen by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(isConfigured) {
@@ -160,6 +164,7 @@ fun NavifieldRoot(
     LaunchedEffect(hasActiveTrack) {
         if (!hasActiveTrack) {
             isNowPlayingExpanded = false
+            isQueueSheetOpen = false
         }
     }
 
@@ -223,12 +228,17 @@ fun NavifieldRoot(
         },
         searchContent = { onOpenAlbum, onOpenArtist, onOpenPlaylist ->
             val searchViewModel: SearchViewModel = koinViewModel()
+            val highlight by playerViewModel.activeHighlight.collectAsStateWithLifecycle()
             SearchScreen(
                 viewModel = searchViewModel,
                 onOpenAlbum = onOpenAlbum,
                 onOpenArtist = onOpenArtist,
                 onOpenPlaylist = onOpenPlaylist,
+                activeTrackId = highlight.trackId,
+                isOffline = state.isOffline,
                 onPlayTrack = { track -> playerViewModel.playTracks(listOf(track), startIndex = 0) },
+                onPlayNext = playerViewModel::playNext,
+                onAddToQueue = playerViewModel::addToQueue,
             )
         },
         libraryContent = { onOpenAlbum, onOpenArtist, onOpenPlaylist ->
@@ -264,6 +274,8 @@ fun NavifieldRoot(
                 onPlayTracks = { tracks, startIndex, shuffle ->
                     playerViewModel.playTracks(tracks, startIndex, shuffle, sourceKey = sourceKey)
                 },
+                onPlayNext = playerViewModel::playNext,
+                onAddToQueue = playerViewModel::addToQueue,
             )
         },
         artistDetailContent = { artistId, onNavigateBack, onOpenAlbum ->
@@ -280,6 +292,8 @@ fun NavifieldRoot(
                 onPlayTracks = { tracks, startIndex, shuffle ->
                     playerViewModel.playTracks(tracks, startIndex, shuffle, sourceKey = sourceKey)
                 },
+                onPlayNext = playerViewModel::playNext,
+                onAddToQueue = playerViewModel::addToQueue,
             )
         },
         playlistDetailContent = { playlistId, onNavigateBack ->
@@ -295,6 +309,8 @@ fun NavifieldRoot(
                 onPlayTracks = { tracks, startIndex, shuffle ->
                     playerViewModel.playTracks(tracks, startIndex, shuffle, sourceKey = sourceKey)
                 },
+                onPlayNext = playerViewModel::playNext,
+                onAddToQueue = playerViewModel::addToQueue,
             )
         },
     )
@@ -314,7 +330,23 @@ fun NavifieldRoot(
                 onScrubChange = playerViewModel::onScrubChange,
                 onScrubFinish = playerViewModel::onScrubFinish,
                 onScrubCancel = playerViewModel::onScrubCancel,
+                onOpenQueue = { isQueueSheetOpen = true },
             )
+        }
+    }
+
+    if (isQueueSheetOpen && hasActiveTrack) {
+        val queueState by queueSheetViewModel.uiState.collectAsStateWithLifecycle()
+        if (queueState.nowPlaying != null) {
+            NavifieldTheme(themeMode = state.themeMode) {
+                QueueBottomSheet(
+                    state = queueState,
+                    onDismiss = { isQueueSheetOpen = false },
+                    onMoveUpcomingItem = queueSheetViewModel::moveUpcomingItem,
+                    onRemoveItem = queueSheetViewModel::removeItem,
+                    onSkipToUpcomingItem = queueSheetViewModel::skipToUpcomingItem,
+                )
+            }
         }
     }
 }
