@@ -16,3 +16,11 @@ fun formatDurationSec(seconds: Int): String {
         "$minutes:$secPadded"
     }
 }
+
+/**
+ * Formats a non-negative duration in milliseconds as `m:ss` or `h:mm:ss` for tabular monospace display.
+ */
+fun formatDurationMs(ms: Long): String {
+    val safeSeconds = (ms.coerceAtLeast(0L) / 1_000L).toInt()
+    return formatDurationSec(safeSeconds)
+}

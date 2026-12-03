@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.4-01: Add `formatDurationMs` and implement `PlayerUiState` + `PlayerViewModel`**
+- [x] **T-2.4-01: Add `formatDurationMs` and implement `PlayerUiState` + `PlayerViewModel`**
   * **Commit unit:** Single commit on branch `feat/2.4-mini-player-and-now-playing-ui` (chained from `2.3`).
   * **Tests First:**
     * Update `shared/src/commonTest/kotlin/com/navifield/ui/components/DurationFormatterTest.kt` to test `formatDurationMs` (`0ms`, sub-minute, hours, negative clamping).
