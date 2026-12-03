@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -85,10 +86,10 @@ internal fun DetailActionRow(
     val colors = NavifieldTheme.colors
     val spacing = NavifieldTheme.spacing
 
-    Row(
+    FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(spacing.spaceSM),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.spaceSM, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(spacing.spaceSM),
     ) {
         Button(
             onClick = { onPlay?.invoke() },
@@ -102,10 +103,12 @@ internal fun DetailActionRow(
                     disabledContentColor = colors.textSecondary,
                 ),
             modifier =
-                Modifier.sizeIn(
-                    minWidth = spacing.minTouchTarget,
-                    minHeight = spacing.minTouchTarget,
-                ),
+                Modifier
+                    .align(Alignment.CenterVertically)
+                    .sizeIn(
+                        minWidth = spacing.minTouchTarget,
+                        minHeight = spacing.minTouchTarget,
+                    ),
         ) {
             Text(text = "Play")
         }
@@ -125,10 +128,12 @@ internal fun DetailActionRow(
                     disabledContentColor = colors.textSecondary,
                 ),
             modifier =
-                Modifier.sizeIn(
-                    minWidth = spacing.minTouchTarget,
-                    minHeight = spacing.minTouchTarget,
-                ),
+                Modifier
+                    .align(Alignment.CenterVertically)
+                    .sizeIn(
+                        minWidth = spacing.minTouchTarget,
+                        minHeight = spacing.minTouchTarget,
+                    ),
         ) {
             Text(text = "Shuffle")
         }
@@ -142,10 +147,12 @@ internal fun DetailActionRow(
                     disabledContentColor = colors.textSecondary,
                 ),
             modifier =
-                Modifier.sizeIn(
-                    minWidth = spacing.minTouchTarget,
-                    minHeight = spacing.minTouchTarget,
-                ),
+                Modifier
+                    .align(Alignment.CenterVertically)
+                    .sizeIn(
+                        minWidth = spacing.minTouchTarget,
+                        minHeight = spacing.minTouchTarget,
+                    ),
         ) {
             Icon(
                 imageVector = Icons.Filled.Download,
@@ -157,6 +164,7 @@ internal fun DetailActionRow(
             FavoriteHeartButton(
                 isFavorite = isAlbumStarred,
                 onClick = onToggleAlbumFavorite,
+                modifier = Modifier.align(Alignment.CenterVertically),
             )
         }
     }

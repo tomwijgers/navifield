@@ -1,6 +1,9 @@
 package com.navifield.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -134,6 +137,39 @@ class FavoritesUiTest {
             .assertHeightIsAtLeast(48.dp)
             .performClick()
         assertEquals(1, albumClicks)
+    }
+
+    @Test
+    fun albumDetailActionRowWrapsCleanlyAt200PercentFontScaleWithoutSqueezingHeart() {
+        val starredTrack = sampleTrack("tr-2", isStarred = true)
+        val album = sampleAlbum("al-1", isStarred = true)
+
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 2.0f),
+            ) {
+                NavifieldTheme(themeMode = ThemeMode.DARK) {
+                    AlbumDetailScreenContent(
+                        state = AlbumDetailUiState.Content(AlbumDetail(album, listOf(starredTrack), 180), isOffline = false),
+                        onNavigateBack = {},
+                        onOpenArtist = {},
+                        onPlay = {},
+                        onShuffle = {},
+                        onDownloadOffline = {},
+                        onToggleAlbumFavorite = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("album_detail_list").performScrollToNode(hasText("Play"))
+        composeRule.onNodeWithText("Play").assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithText("Shuffle").assertHeightIsAtLeast(48.dp)
+        composeRule.onNodeWithContentDescription("Remove from favorites")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .assertIsDisplayed()
     }
 
     @Test

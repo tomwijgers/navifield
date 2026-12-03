@@ -55,7 +55,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-2.8-01` through `T-2.8-03` completed with one commit per task.
-- [ ] Confirmed `PendingStarMutation` coalesces cleanly, `PreSyncFavoritesHook` prevents sync flicker, and all Heart buttons meet `>= 48.dp` WCAG bounds.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-2.8-01` through `T-2.8-03` completed with one commit per task.
+- [x] Confirmed `PendingStarMutation` coalesces cleanly, `PreSyncFavoritesHook` prevents sync flicker, and all Heart buttons meet `>= 48.dp` WCAG bounds.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

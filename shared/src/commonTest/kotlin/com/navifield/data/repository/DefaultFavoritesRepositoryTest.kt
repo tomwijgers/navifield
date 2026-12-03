@@ -244,6 +244,54 @@ class DefaultFavoritesRepositoryTest {
             scope.cancel()
         }
 
+    @Test
+    fun secretStoreExceptionsKeepOptimisticToggleQueuedAndMapFlushFailureToServerError() =
+        runTest {
+            val catalogDao = FakeCatalogDao()
+            val queryDao = FakeCatalogQueryDao(catalogDao)
+            val queueDao = FakeOfflineSyncQueueDao()
+            val connectivity = FakeConnectivity(online = true)
+            catalogDao.upsertTracks(listOf(sampleTrackEntity("tr-1", isStarred = false)))
+
+            val ioSecretStore =
+                object : SecretStore {
+                    override suspend fun saveNavidromePassword(password: String) = Unit
+                    override suspend fun getNavidromePassword(): String? = throw IOException("Keystore unavailable")
+                    override suspend fun clearNavidromePassword() = Unit
+                    override suspend fun saveGeminiApiKey(apiKey: String) = Unit
+                    override suspend fun getGeminiApiKey(): String? = null
+                    override suspend fun clearGeminiApiKey() = Unit
+                    override suspend fun clearAll() = Unit
+                }
+            val api =
+                NavidromeFeedbackApi(
+                    HttpClientFactory.create(MockEngine { error("No HTTP expected") }),
+                    DefaultSubsonicAuthSigner(SaltGenerator { "salt" }),
+                )
+            val repo =
+                DefaultFavoritesRepository(
+                    feedbackApi = api,
+                    catalogDao = catalogDao,
+                    catalogQueryDao = queryDao,
+                    offlineSyncQueueDao = queueDao,
+                    transactionRunner = FakeTransactionRunner(),
+                    preferencesRepository = FakePrefsRepo(config),
+                    secretStore = ioSecretStore,
+                    connectivityObserver = connectivity,
+                )
+
+            // Empty queue short-circuits cleanly without hitting SecretStore
+            assertEquals(AppResult.Success(0), repo.flushPendingFavorites())
+
+            // Toggle succeeds optimistically even if SecretStore throws, preserving pending mutation
+            assertEquals(AppResult.Success(true), repo.toggleTrackFavorite("tr-1"))
+            assertEquals(1, queueDao.getPendingStarMutationsChronological().size)
+
+            // Non-empty flush surfaces SecretStore failure as typed DomainError.ServerError
+            val flushFailure = assertIs<AppResult.Failure>(repo.flushPendingFavorites())
+            assertIs<DomainError.ServerError>(flushFailure.error)
+        }
+
     private fun createRepo(
         catalogDao: FakeCatalogDao,
         queryDao: FakeCatalogQueryDao,

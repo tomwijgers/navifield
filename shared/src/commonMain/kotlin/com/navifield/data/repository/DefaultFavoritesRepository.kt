@@ -18,7 +18,9 @@ import com.navifield.domain.repository.ConnectivityObserver
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.FavoritesRepository
 import com.navifield.domain.repository.SecretStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlin.concurrent.Volatile
@@ -79,57 +82,66 @@ class DefaultFavoritesRepository(
     override suspend fun flushPendingFavorites(): AppResult<Int> {
         val startGeneration = clearGeneration
         return flushMutex.withLock {
-            if (clearGeneration != startGeneration) {
-                return@withLock AppResult.Failure(DomainError.Unauthorized)
-            }
-            if (!connectivityObserver.isCurrentlyOnline()) {
-                return@withLock AppResult.Failure(DomainError.NetworkUnavailable)
-            }
-            val (config, password) =
-                resolveCredentials()
-                    ?: return@withLock AppResult.Failure(DomainError.Unauthorized)
+            try {
+                if (clearGeneration != startGeneration) {
+                    return@withLock AppResult.Failure(DomainError.Unauthorized)
+                }
+                val pending = offlineSyncQueueDao.getPendingStarMutationsChronological()
+                if (pending.isEmpty()) {
+                    return@withLock AppResult.Success(0)
+                }
+                if (!connectivityObserver.isCurrentlyOnline()) {
+                    return@withLock AppResult.Failure(DomainError.NetworkUnavailable)
+                }
+                val (config, password) =
+                    resolveCredentials()
+                        ?: return@withLock AppResult.Failure(DomainError.Unauthorized)
 
-            val pending = offlineSyncQueueDao.getPendingStarMutationsChronological()
-            var flushed = 0
-            for (row in pending) {
-                if (clearGeneration != startGeneration) {
-                    return@withLock AppResult.Failure(DomainError.Unauthorized)
-                }
-                val itemType = runCatching { StarItemType.valueOf(row.itemType) }.getOrNull()
-                if (itemType == null) {
-                    offlineSyncQueueDao.deleteMutationIfTimestampMatches(row.itemType, row.itemId, row.updatedAtMs)
-                    continue
-                }
-                val result =
-                    trackActiveJob {
-                        sendMutation(
-                            config = config,
-                            password = password,
-                            itemType = itemType,
-                            itemId = row.itemId,
-                            desiredStarred = row.desiredStarred,
-                        )
+                var flushed = 0
+                for (row in pending) {
+                    if (clearGeneration != startGeneration) {
+                        return@withLock AppResult.Failure(DomainError.Unauthorized)
                     }
-                if (clearGeneration != startGeneration) {
-                    return@withLock AppResult.Failure(DomainError.Unauthorized)
-                }
-                when (result) {
-                    is AppResult.Success -> {
+                    val itemType = runCatching { StarItemType.valueOf(row.itemType) }.getOrNull()
+                    if (itemType == null) {
                         offlineSyncQueueDao.deleteMutationIfTimestampMatches(row.itemType, row.itemId, row.updatedAtMs)
-                        flushed++
+                        continue
                     }
-
-                    is AppResult.Failure -> {
-                        val serverCode = (result.error as? DomainError.ServerError)?.code
-                        if (serverCode == SUBSONIC_DATA_NOT_FOUND_CODE) {
+                    val result =
+                        trackActiveJob {
+                            sendMutation(
+                                config = config,
+                                password = password,
+                                itemType = itemType,
+                                itemId = row.itemId,
+                                desiredStarred = row.desiredStarred,
+                            )
+                        }
+                    if (clearGeneration != startGeneration) {
+                        return@withLock AppResult.Failure(DomainError.Unauthorized)
+                    }
+                    when (result) {
+                        is AppResult.Success -> {
                             offlineSyncQueueDao.deleteMutationIfTimestampMatches(row.itemType, row.itemId, row.updatedAtMs)
-                        } else {
-                            return@withLock result
+                            flushed++
+                        }
+
+                        is AppResult.Failure -> {
+                            val serverCode = (result.error as? DomainError.ServerError)?.code
+                            if (serverCode == SUBSONIC_DATA_NOT_FOUND_CODE) {
+                                offlineSyncQueueDao.deleteMutationIfTimestampMatches(row.itemType, row.itemId, row.updatedAtMs)
+                            } else {
+                                return@withLock result
+                            }
                         }
                     }
                 }
+                AppResult.Success(flushed)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                AppResult.Failure(DomainError.ServerError(code = -1, message = "Failed to flush pending favorites"))
             }
-            AppResult.Success(flushed)
         }
     }
 
@@ -163,35 +175,41 @@ class DefaultFavoritesRepository(
         var updatedAtMs = 0L
 
         val found =
-            toggleMutex.withLock {
-                if (clearGeneration != startGeneration) {
-                    return AppResult.Failure(DomainError.Unauthorized)
-                }
-                transactionRunner.runImmediate {
-                    val current =
-                        when (itemType) {
-                            StarItemType.TRACK -> catalogDao.isTrackStarred(itemId)
-                            StarItemType.ALBUM -> catalogDao.isAlbumStarred(itemId)
+            try {
+                toggleMutex.withLock {
+                    if (clearGeneration != startGeneration) {
+                        return AppResult.Failure(DomainError.Unauthorized)
+                    }
+                    transactionRunner.runImmediate {
+                        val current =
+                            when (itemType) {
+                                StarItemType.TRACK -> catalogDao.isTrackStarred(itemId)
+                                StarItemType.ALBUM -> catalogDao.isAlbumStarred(itemId)
+                            }
+                        if (current == null) {
+                            return@runImmediate false
                         }
-                    if (current == null) {
-                        return@runImmediate false
+                        desiredStarred = !current
+                        updatedAtMs = nextMonotonicTimestampMs()
+                        when (itemType) {
+                            StarItemType.TRACK -> catalogDao.setTrackStarred(itemId, desiredStarred)
+                            StarItemType.ALBUM -> catalogDao.setAlbumStarred(itemId, desiredStarred)
+                        }
+                        offlineSyncQueueDao.upsertStarMutation(
+                            PendingStarMutationEntity(
+                                itemType = itemType.name,
+                                itemId = itemId,
+                                desiredStarred = desiredStarred,
+                                updatedAtMs = updatedAtMs,
+                            ),
+                        )
+                        true
                     }
-                    desiredStarred = !current
-                    updatedAtMs = nextMonotonicTimestampMs()
-                    when (itemType) {
-                        StarItemType.TRACK -> catalogDao.setTrackStarred(itemId, desiredStarred)
-                        StarItemType.ALBUM -> catalogDao.setAlbumStarred(itemId, desiredStarred)
-                    }
-                    offlineSyncQueueDao.upsertStarMutation(
-                        PendingStarMutationEntity(
-                            itemType = itemType.name,
-                            itemId = itemId,
-                            desiredStarred = desiredStarred,
-                            updatedAtMs = updatedAtMs,
-                        ),
-                    )
-                    true
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return AppResult.Failure(DomainError.ServerError(code = -1, message = "Failed to update favorite locally"))
             }
 
         if (!found) {
@@ -202,32 +220,38 @@ class DefaultFavoritesRepository(
             return AppResult.Failure(DomainError.Unauthorized)
         }
 
-        if (connectivityObserver.isCurrentlyOnline()) {
-            val (config, password) = resolveCredentials() ?: return AppResult.Success(desiredStarred)
-            if (clearGeneration != startGeneration) {
-                return AppResult.Failure(DomainError.Unauthorized)
-            }
-            val result =
-                trackActiveJob {
-                    sendMutation(
-                        config = config,
-                        password = password,
-                        itemType = itemType,
+        try {
+            if (connectivityObserver.isCurrentlyOnline()) {
+                val (config, password) = resolveCredentials() ?: return AppResult.Success(desiredStarred)
+                if (clearGeneration != startGeneration) {
+                    return AppResult.Failure(DomainError.Unauthorized)
+                }
+                val result =
+                    trackActiveJob {
+                        sendMutation(
+                            config = config,
+                            password = password,
+                            itemType = itemType,
+                            itemId = itemId,
+                            desiredStarred = desiredStarred,
+                        )
+                    }
+                if (clearGeneration != startGeneration) {
+                    return AppResult.Failure(DomainError.Unauthorized)
+                }
+                val serverCode = (result as? AppResult.Failure)?.let { (it.error as? DomainError.ServerError)?.code }
+                if (result is AppResult.Success || serverCode == SUBSONIC_DATA_NOT_FOUND_CODE) {
+                    offlineSyncQueueDao.deleteMutationIfTimestampMatches(
+                        itemType = itemType.name,
                         itemId = itemId,
-                        desiredStarred = desiredStarred,
+                        expectedUpdatedAtMs = updatedAtMs,
                     )
                 }
-            if (clearGeneration != startGeneration) {
-                return AppResult.Failure(DomainError.Unauthorized)
             }
-            val serverCode = (result as? AppResult.Failure)?.let { (it.error as? DomainError.ServerError)?.code }
-            if (result is AppResult.Success || serverCode == SUBSONIC_DATA_NOT_FOUND_CODE) {
-                offlineSyncQueueDao.deleteMutationIfTimestampMatches(
-                    itemType = itemType.name,
-                    itemId = itemId,
-                    expectedUpdatedAtMs = updatedAtMs,
-                )
-            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Local optimistic mutation already persisted safely; leave queued for reconnect/sync flush.
         }
 
         return AppResult.Success(desiredStarred)
@@ -264,8 +288,10 @@ class DefaultFavoritesRepository(
             block()
         } finally {
             if (job != null) {
-                activeJobsMutex.withLock {
-                    activeJobs.remove(job)
+                withContext(NonCancellable) {
+                    activeJobsMutex.withLock {
+                        activeJobs.remove(job)
+                    }
                 }
             }
         }
