@@ -19,7 +19,8 @@ import com.navifield.domain.repository.ConnectivityObserver
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.SecretStore
 import com.navifield.ui.art.CoilImageLoaderFactory
-import com.navifield.ui.art.CoverArtInterceptor
+import com.navifield.ui.art.CoverArtFetcher
+import com.navifield.ui.art.CoverArtKeyer
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.dsl.bind
@@ -57,18 +58,25 @@ actual fun platformModule(): Module =
                 dispatchers = get(),
             )
         }
-        single<ConnectivityObserver> { AndroidConnectivityObserver(context = androidContext()) }
+        single<ConnectivityObserver> {
+            AndroidConnectivityObserver(
+                context = androidContext(),
+                scope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
+            )
+        }
+        single { CoverArtKeyer(coverArtUrlBuilder = get()) }
         single {
-            CoverArtInterceptor(
+            CoverArtFetcher.Factory(
                 coverArtUrlBuilder = get(),
                 connectivityObserver = get(),
+                httpClient = get(),
             )
         }
         single<ImageLoader> {
             CoilImageLoaderFactory.create(
                 context = androidContext(),
-                httpClient = get(),
-                coverArtInterceptor = get(),
+                coverArtKeyer = get(),
+                coverArtFetcherFactory = get(),
             )
         }
         single {

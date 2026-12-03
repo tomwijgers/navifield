@@ -1,5 +1,7 @@
 package com.navifield.ui.settings
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.navifield.domain.model.ServerConfig
 import com.navifield.domain.model.ThemeMode
@@ -137,5 +140,36 @@ class SettingsScreenUiTest {
 
         assertEquals(1, clearAllCheckedClicks)
         assertEquals(1, disconnectConfirmClicks)
+    }
+
+    @Test
+    fun settingsThemeChipsWrapAndRemainVisibleAt200PercentFontScale() {
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 2.0f),
+            ) {
+                NavifieldTheme(themeMode = ThemeMode.DARK) {
+                    SettingsScreenContent(
+                        state =
+                            SettingsUiState(
+                                serverConfig = ServerConfig(baseUrl = "https://music.example.com", username = "alex"),
+                                themeMode = ThemeMode.DARK,
+                            ),
+                        onNavigateBack = {},
+                        onEditServer = {},
+                        onThemeModeSelected = {},
+                        onRequestDisconnect = {},
+                        onDismissDisconnectDialog = {},
+                        onClearAllSecretsToggled = {},
+                        onConfirmDisconnect = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Dark").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Light").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("System").performScrollTo().assertIsDisplayed()
     }
 }

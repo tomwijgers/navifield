@@ -9,7 +9,9 @@ import com.navifield.domain.repository.SecretStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.util.Base64
 
 /**
@@ -62,7 +64,14 @@ class DataStoreSecretStore(
     }
 
     private suspend fun readSecret(key: Preferences.Key<String>): String? {
-        val encoded = dataStore.data.first()[key] ?: return null
+        val encoded =
+            try {
+                dataStore.data.first()[key]
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IOException) {
+                return null
+            } ?: return null
         return try {
             runInCryptoContext {
                 val payload = Base64.getDecoder().decode(encoded)
@@ -71,11 +80,33 @@ class DataStoreSecretStore(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: GeneralSecurityException) {
-            dataStore.edit { it.remove(key) }
+            clearIfUnchanged(key, encoded)
+            null
+        } catch (e: ProviderException) {
+            if (AndroidKeystoreAead.isPermanentKeyInvalidation(e)) {
+                clearIfUnchanged(key, encoded)
+            }
             null
         } catch (_: IllegalArgumentException) {
-            dataStore.edit { it.remove(key) }
+            clearIfUnchanged(key, encoded)
             null
+        }
+    }
+
+    private suspend fun clearIfUnchanged(
+        key: Preferences.Key<String>,
+        expectedEncoded: String,
+    ) {
+        try {
+            dataStore.edit { prefs ->
+                if (prefs[key] == expectedEncoded) {
+                    prefs.remove(key)
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: IOException) {
+            // Ignore transient storage write errors when cleaning corrupted ciphertexts.
         }
     }
 

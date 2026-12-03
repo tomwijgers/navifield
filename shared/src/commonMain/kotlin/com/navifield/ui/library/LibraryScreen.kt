@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import com.navifield.domain.model.LibraryFilter
 import com.navifield.domain.model.LibraryItems
 import com.navifield.domain.model.LibrarySort
@@ -43,6 +44,7 @@ fun LibraryScreen(
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    onSyncNow: (() -> Unit)? = viewModel::onSyncNow,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -55,6 +57,7 @@ fun LibraryScreen(
         onOpenAlbum = onOpenAlbum,
         onOpenArtist = onOpenArtist,
         onOpenPlaylist = onOpenPlaylist,
+        onSyncNow = onSyncNow,
         modifier = modifier,
     )
 }
@@ -71,6 +74,7 @@ fun LibraryScreenContent(
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    onSyncNow: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = NavifieldTheme.colors
@@ -93,6 +97,8 @@ fun LibraryScreenContent(
                 text = "Your Library",
                 style = typography.displayHeader,
                 color = colors.textPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
 
             Row(
@@ -193,9 +199,11 @@ fun LibraryScreenContent(
                 LibraryItemsContent(
                     items = state.items,
                     offlineOnly = state.offlineOnly,
+                    isSyncing = state.isSyncing,
                     onOpenAlbum = onOpenAlbum,
                     onOpenArtist = onOpenArtist,
                     onOpenPlaylist = onOpenPlaylist,
+                    onSyncNow = onSyncNow,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -207,9 +215,11 @@ fun LibraryScreenContent(
 private fun LibraryItemsContent(
     items: LibraryItems,
     offlineOnly: Boolean,
+    isSyncing: Boolean,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    onSyncNow: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val colors = NavifieldTheme.colors
@@ -248,11 +258,17 @@ private fun LibraryItemsContent(
         }
 
     if (isEmptyCollection) {
-        EmptyState(
-            title = "Nothing in this view yet",
-            message = "Sync your Navidrome catalog to populate your playlists, albums, artists, and favorites.",
-            modifier = modifier,
-        )
+        if (isSyncing) {
+            LoadingState(message = "Syncing your library...", modifier = modifier)
+        } else {
+            EmptyState(
+                title = "Nothing in this view yet",
+                message = "Sync your Navidrome catalog to populate your playlists, albums, artists, and favorites.",
+                actionLabel = if (onSyncNow != null) "Sync Now" else null,
+                onAction = onSyncNow,
+                modifier = modifier,
+            )
+        }
         return
     }
 
@@ -286,7 +302,7 @@ private fun LibraryItemsContent(
                 items(items.tracks, key = { it.id }) { track ->
                     TrackSearchRow(
                         track = track,
-                        onClick = { onOpenAlbum(track.albumId) },
+                        onClick = if (track.albumId.isNotBlank()) ({ onOpenAlbum(track.albumId) }) else null,
                     )
                 }
             is LibraryItems.Favorites -> {
@@ -318,7 +334,7 @@ private fun LibraryItemsContent(
                     items(items.tracks, key = { "fav_tr_${it.id}" }) { track ->
                         TrackSearchRow(
                             track = track,
-                            onClick = { onOpenAlbum(track.albumId) },
+                            onClick = if (track.albumId.isNotBlank()) ({ onOpenAlbum(track.albumId) }) else null,
                         )
                     }
                 }

@@ -68,9 +68,9 @@ class RoomCatalogDetailRepositoryTest {
             assertNotNull(playlistDetail)
             assertEquals(PlaylistOrigin.SERVER, playlistDetail!!.origin)
             // Strict playlist position order preserved + duplicates kept
-            assertEquals(listOf("tr-d2-t1", "tr-d1-t1", "tr-a2-t1", "tr-a2-t2", "tr-a2-t3"), playlistDetail.tracks.map { it.id })
+            assertEquals(listOf("tr-d2-t1", "tr-d1-t1", "tr-a2-t1", "tr-a2-t2", "tr-a2-t3", "tr-d1-t1"), playlistDetail.tracks.map { it.id })
             assertEquals(listOf("cov-d2", "cov-d1", "cov-a2-1", "cov-a2-2"), playlistDetail.collageCoverArtIds)
-            assertEquals(150 + 100 + 120 + 130 + 140, playlistDetail.totalDurationSec)
+            assertEquals(150 + 100 + 120 + 130 + 140 + 100, playlistDetail.totalDurationSec)
 
             // Deleting album/artist/playlist emits null cleanly instead of crashing
             val catalogDao = database.catalogDao()
@@ -114,6 +114,7 @@ class RoomCatalogDetailRepositoryTest {
                 ServerPlaylistTrackEntity("pl-1", 2, "tr-a2-t1"),
                 ServerPlaylistTrackEntity("pl-1", 3, "tr-a2-t2"),
                 ServerPlaylistTrackEntity("pl-1", 4, "tr-a2-t3"),
+                ServerPlaylistTrackEntity("pl-1", 5, "tr-d1-t1"),
             ),
         )
     }

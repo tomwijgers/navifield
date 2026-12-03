@@ -76,8 +76,9 @@ class SubsonicCatalogMappersTest {
         assertNull(tracks[1].year)
         assertEquals(0L, tracks[1].sizeBytes)
 
-        // Track omitting discNumber, genre, year, bitRate, size defaults cleanly
+        // Track omitting discNumber, genre, year, bitRate, size defaults cleanly and falls back to album coverArt
         assertEquals(1, tracks[2].discNumber)
+        assertEquals("al-cov-1", tracks[2].coverArtId)
         assertNull(tracks[2].genre)
         assertNull(tracks[2].year)
         assertNull(tracks[2].bitRateKbps)
@@ -155,4 +156,45 @@ class SubsonicCatalogMappersTest {
             assertTrue(capturedUrls[1].contains("size=500"))
             assertTrue(capturedUrls[1].contains("type=newest"))
         }
+
+    @Test
+    fun decodesGoNullCollectionFieldsAndFallsBackToAlbumArtistAndCoverArt() {
+        val nullPayload =
+            """
+            {
+              "subsonic-response": {
+                "status": "ok",
+                "artists": {"index": null},
+                "albumList2": {"album": null},
+                "album": {
+                  "id": "al-null",
+                  "artistId": "ar-null",
+                  "artist": "Album Fallback Artist",
+                  "name": "Fallback Album",
+                  "coverArt": "al-cov-fallback",
+                  "song": [
+                    {"id": "tr-fb", "title": "Track Missing Artist", "artist": "", "coverArt": null}
+                  ]
+                },
+                "genres": {"genre": [{"value": null, "songCount": 1, "albumCount": 1}, {"value": "Ambient", "songCount": 2, "albumCount": 1}]},
+                "playlists": {"playlist": null},
+                "playlist": {"id": "pl-null", "name": "Empty", "entry": null},
+                "starred2": {"artist": null, "album": null, "song": null}
+              }
+            }
+            """.trimIndent()
+
+        val payload = json.decodeFromString<SubsonicCatalogEnvelope>(nullPayload).subsonicResponse
+        assertEquals(emptyList(), payload.artists.toDomainArtists())
+        assertEquals(emptyList(), payload.albumList2.toDomainAlbums())
+        assertEquals(listOf("Ambient"), payload.genres.toDomainGenres().map { it.name })
+        assertEquals(emptyList(), payload.playlists.toDomainPlaylists())
+        assertEquals(emptyList(), payload.playlist.toDomainPlaylistTracks())
+        assertEquals(StarredIds(), payload.starred2.toStarredIds())
+
+        val tracks = payload.album.toDomainTracks()
+        assertEquals(1, tracks.size)
+        assertEquals("Album Fallback Artist", tracks[0].artistName)
+        assertEquals("al-cov-fallback", tracks[0].coverArtId)
+    }
 }

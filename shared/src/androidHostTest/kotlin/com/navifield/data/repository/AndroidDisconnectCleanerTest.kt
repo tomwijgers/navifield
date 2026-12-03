@@ -12,6 +12,7 @@ import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,6 +60,7 @@ class AndroidDisconnectCleanerTest {
             assertNull(database.schemaMetaDao().getByKey("last_sync"))
             assertFalse(offlineDir.exists())
             assertFalse(lookaheadDir.exists())
-            assertFalse(coverArtDir.exists())
+            // cover_art directory is managed exclusively by CoverArtCacheManager so live DiskLruCache is not broken
+            assertTrue(coverArtDir.exists())
         }
 }

@@ -3,11 +3,15 @@ package com.navifield.ui.components
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
@@ -94,5 +98,22 @@ class StateViewsAccessibilityTest {
 
         composeRule.onNodeWithText("Offline mode — showing synced local library").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Syncing library").assertIsDisplayed()
+    }
+
+    @Test
+    fun loadingStateDoesNotDuplicateMessageIntoContentDescription() {
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                Column {
+                    LoadingState(message = "Syncing library...")
+                    LoadingState()
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Syncing library...")
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
+        composeRule.onNodeWithContentDescription("Loading").assertIsDisplayed()
     }
 }

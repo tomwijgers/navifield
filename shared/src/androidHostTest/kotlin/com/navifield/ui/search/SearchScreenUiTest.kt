@@ -1,13 +1,15 @@
 package com.navifield.ui.search
 
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import com.navifield.domain.model.Album
@@ -84,10 +86,14 @@ class SearchScreenUiTest {
             .performClick()
         assertEquals("Electronic", selectedGenre)
 
-        composeRule.onNodeWithText("Music Is Math").performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Geogaddi").performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("2 albums").performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText("Late Night Drives").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("Music Is Math"))
+        composeRule.onNodeWithText("Music Is Math").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("Geogaddi"))
+        composeRule.onNodeWithText("Geogaddi").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("2 albums"))
+        composeRule.onNodeWithText("2 albums").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("Late Night Drives"))
+        composeRule.onNodeWithText("Late Night Drives").assertIsDisplayed().performClick()
 
         assertEquals("al-1", openedAlbumId)
         assertEquals("ar-1", openedArtistId)
@@ -125,5 +131,68 @@ class SearchScreenUiTest {
             .performClick()
 
         assertEquals(1, clearClicks)
+    }
+
+    @Test
+    fun searchDoesNotFlashNoResultsWhileDebouncingOrNavigateOnBlankAlbumId() {
+        var openedAlbumId: String? = null
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                SearchScreenContent(
+                    state =
+                        SearchUiState(
+                            query = "b",
+                            isSearching = true,
+                            result = CatalogSearchResult(),
+                        ),
+                    onQueryChanged = {},
+                    onGenreSelected = {},
+                    onClearFilters = {},
+                    onOpenAlbum = { openedAlbumId = it },
+                    onOpenArtist = {},
+                    onOpenPlaylist = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("No results").assertDoesNotExist()
+        assertEquals(null, openedAlbumId)
+    }
+
+    @Test
+    fun blankAlbumIdTrackRowIsNotClickableAndDoesNotNavigate() {
+        var openedAlbumId: String? = null
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                SearchScreenContent(
+                    state =
+                        SearchUiState(
+                            query = "Orphan",
+                            result =
+                                CatalogSearchResult(
+                                    tracks =
+                                        listOf(
+                                            Track("tr-orphan", "", "ar-1", "Orphan Track", "Artist", "Single", 180, 1, 1, null, null, 320, "mp3", 10L, null, null, false),
+                                        ),
+                                ),
+                        ),
+                    onQueryChanged = {},
+                    onGenreSelected = {},
+                    onClearFilters = {},
+                    onOpenAlbum = { openedAlbumId = it },
+                    onOpenArtist = {},
+                    onOpenPlaylist = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("Orphan Track"))
+        composeRule.onNodeWithText("Orphan Track")
+            .assertIsDisplayed()
+            .assertHasNoClickAction()
+            .performClick()
+        assertEquals(null, openedAlbumId)
     }
 }

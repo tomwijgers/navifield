@@ -6,7 +6,10 @@ import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.model.LibraryFilter
 import com.navifield.domain.model.LibraryItems
 import com.navifield.domain.model.LibrarySort
+import com.navifield.domain.model.SyncStatus
 import com.navifield.domain.repository.CatalogQueryRepository
+import com.navifield.domain.repository.CatalogSyncRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +25,7 @@ data class LibraryUiState(
     val offlineOnly: Boolean = false,
     val items: LibraryItems = LibraryItems.Playlists(emptyList()),
     val isLoading: Boolean = true,
+    val isSyncing: Boolean = false,
 )
 
 /**
@@ -31,6 +35,8 @@ data class LibraryUiState(
 class LibraryViewModel(
     private val catalogQueryRepository: CatalogQueryRepository,
     private val dispatchers: AppDispatchers,
+    private val catalogSyncRepository: CatalogSyncRepository? = null,
+    private val syncScope: CoroutineScope? = null,
 ) : ViewModel() {
     private val filterFlow = MutableStateFlow(LibraryFilter.PLAYLISTS)
     private val sortFlow = MutableStateFlow(LibrarySort.RECENTS)
@@ -54,6 +60,13 @@ class LibraryViewModel(
                 }
             }
         }
+        if (catalogSyncRepository != null) {
+            viewModelScope.launch(dispatchers.io) {
+                catalogSyncRepository.observeSyncStatus().collect { status ->
+                    _uiState.update { it.copy(isSyncing = status is SyncStatus.Syncing) }
+                }
+            }
+        }
     }
 
     fun onFilterSelected(filter: LibraryFilter) {
@@ -69,5 +82,14 @@ class LibraryViewModel(
     fun onOfflineOnlyToggled(enabled: Boolean) {
         offlineOnlyFlow.value = enabled
         _uiState.update { it.copy(offlineOnly = enabled) }
+    }
+
+    fun onSyncNow() {
+        if (_uiState.value.isSyncing) return
+        val repo = catalogSyncRepository ?: return
+        val scope = syncScope ?: viewModelScope
+        scope.launch(dispatchers.io) {
+            repo.syncCatalog(forceFull = false)
+        }
     }
 }

@@ -125,7 +125,9 @@ class TrackRowUiTest {
     }
 
     @Test
-    fun offlineUncachedTrackExposesUnavailableStateDescription() {
+    fun offlineUncachedTrackExposesUnavailableStateDescriptionVisibleCueAndDisablesClick() {
+        var rowClicks = 0
+
         composeRule.setContent {
             NavifieldTheme(themeMode = ThemeMode.DARK) {
                 TrackRow(
@@ -133,12 +135,47 @@ class TrackRowUiTest {
                     trackNumberLabel = "1",
                     isOffline = true,
                     isLocallyAvailable = false,
+                    onClick = { rowClicks++ },
                 )
             }
         }
 
-        composeRule.onNodeWithTag("track_row_tr-1")
+        val offlineNode = composeRule.onNodeWithTag("track_row_tr-1")
+        offlineNode
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Unavailable offline"))
+            .assertIsNotEnabled()
+            .performClick()
+        // Merged row text must NOT duplicate "Unavailable offline" (already exposed as StateDescription)
+        val mergedTexts =
+            offlineNode.fetchSemanticsNode().config
+                .getOrElse(SemanticsProperties.Text) { emptyList() }
+                .map { it.text }
+        assertTrue(mergedTexts.none { it.contains("Unavailable offline", ignoreCase = true) })
+        composeRule.onNodeWithTag("track_offline_cue_tr-1", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(0, rowClicks)
+    }
+
+    @Test
+    fun clickableTrackRowMergesTitleAndArtistIntoRowSemanticsForTalkBack() {
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                TrackRow(
+                    track = sampleTrack(),
+                    trackNumberLabel = "1",
+                    isOffline = false,
+                    onClick = {},
+                )
+            }
+        }
+
+        val rowTexts =
+            composeRule.onNodeWithTag("track_row_tr-1")
+                .fetchSemanticsNode()
+                .config
+                .getOrElse(SemanticsProperties.Text) { emptyList() }
+                .map { it.text }
+        assertTrue("Expected clickable TrackRow semantics to merge title, got $rowTexts", rowTexts.any { it == "Music Is Math" })
+        assertTrue("Expected clickable TrackRow semantics to merge artist, got $rowTexts", rowTexts.any { it == "Boards of Canada" })
     }
 
     @Test
@@ -163,9 +200,9 @@ class TrackRowUiTest {
             }
         }
 
-        composeRule.onNodeWithText("3:45").assertIsDisplayed()
-        val titleBounds = composeRule.onNodeWithTag("track_title_tr-1").getUnclippedBoundsInRoot()
-        val durationBounds = composeRule.onNodeWithText("3:45").getUnclippedBoundsInRoot()
+        composeRule.onNodeWithText("3:45", useUnmergedTree = true).assertIsDisplayed()
+        val titleBounds = composeRule.onNodeWithTag("track_title_tr-1", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val durationBounds = composeRule.onNodeWithText("3:45", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(
             "Expected title right (${titleBounds.right}) <= duration left (${durationBounds.left})",
             titleBounds.right <= durationBounds.left + 1.dp,

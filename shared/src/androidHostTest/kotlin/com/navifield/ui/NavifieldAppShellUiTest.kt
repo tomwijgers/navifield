@@ -123,9 +123,12 @@ class NavifieldAppShellUiTest {
         composeRule.onNodeWithText("Cancel Edit").performClick()
         composeRule.onNodeWithText("SettingsBody").assertIsDisplayed()
 
-        // Disconnect resets shell back to Onboarding(isEditMode = false)
+        // Disconnect while on Onboarding(isEditMode = true) MUST also clear back stack to Onboarding(isEditMode = false)
+        composeRule.onNodeWithText("Edit Server").performClick()
+        composeRule.onNodeWithText("OnboardingScreen edit=true").assertIsDisplayed()
         configured = false
         composeRule.onNodeWithText("OnboardingScreen edit=false").assertIsDisplayed()
+        composeRule.onNodeWithText("Cancel Edit").assertDoesNotExist()
     }
 
     @Test

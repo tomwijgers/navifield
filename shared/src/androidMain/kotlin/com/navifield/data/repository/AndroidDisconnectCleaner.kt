@@ -9,7 +9,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Clears Room database tables and app-private offline/lookahead/cover-art cache directories on disconnect.
+ * Clears Room database tables and app-private offline/lookahead directories on disconnect
+ * (`cache/cover_art/` is cleared separately by [com.navifield.data.art.CoverArtCacheManager]).
  */
 class AndroidDisconnectCleaner(
     context: Context,
@@ -23,7 +24,6 @@ class AndroidDisconnectCleaner(
             database.clearAllTables()
             File(appContext.filesDir, "offline_verified").deleteRecursively()
             File(appContext.cacheDir, "lookahead_verified").deleteRecursively()
-            File(appContext.cacheDir, "cover_art").deleteRecursively()
             Unit
         }
 }

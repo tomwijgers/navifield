@@ -1,5 +1,6 @@
 package com.navifield.ui.home
 
+import androidx.lifecycle.ViewModelStore
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.model.Album
 import com.navifield.domain.model.AppResult
@@ -14,9 +15,12 @@ import com.navifield.domain.model.SyncSummary
 import com.navifield.domain.repository.CatalogQueryRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -92,6 +96,35 @@ class HomeViewModelTest {
             assertEquals(1, syncRepo.syncCalls)
         }
 
+    @Test
+    fun syncNowUsingExternalSyncScopeSurvivesViewModelClearAndOfflineBannerDependsOnlyOnConnectivity() =
+        runTest(testDispatcher) {
+            val queryRepo = FakeQueryRepo()
+            val syncGate = CompletableDeferred<Unit>()
+            val syncRepo = FakeSyncRepo(syncDeferred = syncGate)
+            val connectivity = FakeConnectivity(online = true)
+            val appScope = CoroutineScope(SupervisorJob() + testDispatcher)
+            val store = ViewModelStore()
+            val viewModel = HomeViewModel(queryRepo, syncRepo, connectivity, dispatchers, syncScope = appScope)
+            store.put("home", viewModel)
+            advanceUntilIdle()
+
+            // SyncStatus.Offline while online does not lock Home into offline state
+            syncRepo.status.value = SyncStatus.Offline
+            testScheduler.runCurrent()
+            assertFalse(viewModel.uiState.value.isOffline)
+
+            viewModel.onSyncNow()
+            testScheduler.runCurrent()
+            store.clear()
+            testScheduler.runCurrent()
+
+            syncGate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, syncRepo.syncCalls)
+            assertTrue(syncRepo.status.value is SyncStatus.Success)
+        }
+
     private class FakeQueryRepo : CatalogQueryRepository {
         val albums = MutableStateFlow<List<Album>>(emptyList())
         val playlists = MutableStateFlow<List<ServerPlaylist>>(emptyList())
@@ -108,7 +141,9 @@ class HomeViewModelTest {
         override fun observeServerPlaylists(limit: Int): Flow<List<ServerPlaylist>> = playlists
     }
 
-    private class FakeSyncRepo : CatalogSyncRepository {
+    private class FakeSyncRepo(
+        private val syncDeferred: CompletableDeferred<Unit>? = null,
+    ) : CatalogSyncRepository {
         val status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
         var syncCalls = 0
 
@@ -116,6 +151,8 @@ class HomeViewModelTest {
 
         override suspend fun syncCatalog(forceFull: Boolean): AppResult<SyncSummary> {
             syncCalls++
+            status.value = SyncStatus.Syncing(completedAlbums = 0, totalAlbums = 1)
+            syncDeferred?.await()
             val summary = SyncSummary(0, 0, 0, 0, 0, false, Instant.parse("2026-02-01T00:00:00Z"))
             status.value = SyncStatus.Success(summary)
             return AppResult.Success(summary)

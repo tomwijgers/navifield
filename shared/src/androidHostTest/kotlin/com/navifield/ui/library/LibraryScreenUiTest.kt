@@ -109,4 +109,37 @@ class LibraryScreenUiTest {
 
         composeRule.onNodeWithText("No offline downloads yet").assertIsDisplayed()
     }
+
+    @Test
+    fun libraryEmptyNonOfflineStateShowsSyncNowActionWhenProvided() {
+        var syncClicks = 0
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                LibraryScreenContent(
+                    state =
+                        LibraryUiState(
+                            selectedFilter = LibraryFilter.ALBUMS,
+                            selectedSort = LibrarySort.RECENTS,
+                            offlineOnly = false,
+                            items = LibraryItems.Albums(emptyList()),
+                            isLoading = false,
+                        ),
+                    onFilterSelected = {},
+                    onSortSelected = {},
+                    onOfflineOnlyToggled = {},
+                    onOpenAlbum = {},
+                    onOpenArtist = {},
+                    onOpenPlaylist = {},
+                    onSyncNow = { syncClicks++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Sync Now")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        assertEquals(1, syncClicks)
+    }
 }

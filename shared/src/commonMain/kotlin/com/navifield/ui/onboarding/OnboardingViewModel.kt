@@ -10,15 +10,17 @@ import com.navifield.domain.model.DomainError
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class OnboardingUiState(
     val serverUrl: String = "",
@@ -49,8 +51,8 @@ class OnboardingViewModel(
     private val _uiState = MutableStateFlow(OnboardingUiState(isEditMode = isEditMode))
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
-    private val _events = MutableSharedFlow<OnboardingEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<OnboardingEvent> = _events.asSharedFlow()
+    private val _events = Channel<OnboardingEvent>(Channel.BUFFERED)
+    val events: Flow<OnboardingEvent> = _events.receiveAsFlow()
 
     init {
         if (isEditMode) {
@@ -131,8 +133,10 @@ class OnboardingViewModel(
             when (val result = authRepository.testConnection(normalizedUrl, current.username.trim(), current.password)) {
                 is AppResult.Success -> {
                     try {
-                        authRepository.saveConnection(config = result.value.config, password = current.password)
-                        postAuthSyncTrigger.triggerInitialSync()
+                        withContext(NonCancellable) {
+                            authRepository.saveConnection(config = result.value.config, password = current.password)
+                            postAuthSyncTrigger.triggerInitialSync()
+                        }
                         _uiState.update {
                             it.copy(
                                 isSaving = false,
@@ -141,17 +145,17 @@ class OnboardingViewModel(
                                 error = null,
                             )
                         }
-                        _events.emit(OnboardingEvent.Connected)
+                        _events.send(OnboardingEvent.Connected)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
-                    } catch (e: Exception) {
+                    } catch (_: Exception) {
                         _uiState.update {
                             it.copy(
                                 isSaving = false,
                                 error =
                                     DomainError.ServerError(
                                         code = 0,
-                                        message = e.message ?: "Failed to save server credentials",
+                                        message = "Could not save server credentials securely. Please try again.",
                                     ),
                             )
                         }

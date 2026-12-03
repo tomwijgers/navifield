@@ -8,13 +8,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -32,11 +33,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import com.navifield.ui.components.toUserMessage
 import com.navifield.ui.theme.NavifieldTheme
 
@@ -51,11 +54,12 @@ fun OnboardingScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
+    val currentOnConnected by rememberUpdatedState(onConnected)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                OnboardingEvent.Connected -> onConnected()
+                OnboardingEvent.Connected -> currentOnConnected()
             }
         }
     }
@@ -102,7 +106,6 @@ fun OnboardingScreenContent(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .safeDrawingPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(spacing.spaceLG),
             verticalArrangement = Arrangement.spacedBy(spacing.spaceMD),
@@ -132,6 +135,9 @@ fun OnboardingScreenContent(
                     text = if (state.isEditMode) "Edit Navidrome Server" else "Connect to Navidrome",
                     style = typography.displayHeader,
                     color = colors.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
             }
 
@@ -217,11 +223,21 @@ fun OnboardingScreenContent(
                         modifier = Modifier.padding(spacing.spaceMD),
                         verticalArrangement = Arrangement.spacedBy(spacing.spaceXS),
                     ) {
-                        Text(
-                            text = "Connected (${state.testResult.latencyMs} ms)",
-                            style = typography.labelMono,
-                            color = colors.accentPrimary,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.spaceSM),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = "Connection succeeded",
+                                tint = colors.accentPrimary,
+                            )
+                            Text(
+                                text = "Connected (${state.testResult.latencyMs} ms)",
+                                style = typography.labelMono,
+                                color = colors.accentPrimary,
+                            )
+                        }
                         val identity =
                             buildString {
                                 append(config.serverType ?: "Subsonic")
@@ -248,12 +264,22 @@ fun OnboardingScreenContent(
                     shape = NavifieldTheme.shapes.coverArt,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = state.error.toUserMessage(),
-                        style = typography.bodySubtitle,
-                        color = colors.statusError,
+                    Row(
                         modifier = Modifier.padding(spacing.spaceMD),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.spaceSM),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ErrorOutline,
+                            contentDescription = "Connection error",
+                            tint = colors.statusError,
+                        )
+                        Text(
+                            text = state.error.toUserMessage(),
+                            style = typography.bodySubtitle,
+                            color = colors.statusError,
+                        )
+                    }
                 }
             }
 

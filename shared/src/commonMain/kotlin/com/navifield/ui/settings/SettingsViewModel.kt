@@ -3,6 +3,7 @@ package com.navifield.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.model.DomainError
 import com.navifield.domain.model.ServerConfig
 import com.navifield.domain.model.SyncStatus
 import com.navifield.domain.model.ThemeMode
@@ -10,13 +11,15 @@ import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.ui.components.toUserMessage
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -29,6 +32,7 @@ data class SettingsUiState(
     val isDisconnecting: Boolean = false,
     val showDisconnectDialog: Boolean = false,
     val clearAllSecretsChecked: Boolean = false,
+    val error: DomainError? = null,
 )
 
 sealed interface SettingsEvent {
@@ -43,12 +47,13 @@ class SettingsViewModel(
     private val preferencesRepository: AppPreferencesRepository,
     private val catalogSyncRepository: CatalogSyncRepository,
     private val dispatchers: AppDispatchers,
+    private val syncScope: CoroutineScope? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
-    private val _events = MutableSharedFlow<SettingsEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<SettingsEvent> = _events.asSharedFlow()
+    private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
+    val events: Flow<SettingsEvent> = _events.receiveAsFlow()
 
     init {
         viewModelScope.launch(dispatchers.io) {
@@ -74,7 +79,8 @@ class SettingsViewModel(
 
     fun onSyncNow() {
         if (_uiState.value.isSyncing) return
-        viewModelScope.launch(dispatchers.io) {
+        val scope = syncScope ?: viewModelScope
+        scope.launch(dispatchers.io) {
             catalogSyncRepository.syncCatalog(forceFull = false)
         }
     }
@@ -98,7 +104,18 @@ class SettingsViewModel(
 
     fun onThemeModeSelected(mode: ThemeMode) {
         viewModelScope.launch(dispatchers.io) {
-            preferencesRepository.setThemeMode(mode)
+            _uiState.update { it.copy(error = null) }
+            try {
+                preferencesRepository.setThemeMode(mode)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        error = DomainError.ServerError(code = 0, message = "Could not save theme preference."),
+                    )
+                }
+            }
         }
     }
 
@@ -107,6 +124,7 @@ class SettingsViewModel(
             it.copy(
                 showDisconnectDialog = true,
                 clearAllSecretsChecked = false,
+                error = null,
             )
         }
     }
@@ -129,11 +147,19 @@ class SettingsViewModel(
         if (current.isDisconnecting) return
         val clearAll = current.clearAllSecretsChecked
         viewModelScope.launch(dispatchers.io) {
-            _uiState.update { it.copy(isDisconnecting = true, showDisconnectDialog = false) }
+            _uiState.update { it.copy(isDisconnecting = true, showDisconnectDialog = false, error = null) }
             try {
                 authRepository.disconnect(clearAllSecrets = clearAll)
                 _uiState.update { it.copy(clearAllSecretsChecked = false) }
-                _events.emit(SettingsEvent.Disconnected)
+                _events.send(SettingsEvent.Disconnected)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        error = DomainError.ServerError(code = 0, message = "Could not disconnect server cleanly. Please try again."),
+                    )
+                }
             } finally {
                 _uiState.update { it.copy(isDisconnecting = false) }
             }

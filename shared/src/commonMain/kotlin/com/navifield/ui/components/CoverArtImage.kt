@@ -7,6 +7,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,22 +54,29 @@ fun CoverArtImage(
 
     val platformContext = LocalPlatformContext.current
     val request =
-        ImageRequest.Builder(platformContext)
-            .data(CoverArtRequest(coverArtId = coverArtId, sizeBucket = sizeBucket))
-            .build()
+        remember(platformContext, coverArtId, sizeBucket) {
+            ImageRequest.Builder(platformContext)
+                .data(CoverArtRequest(coverArtId = coverArtId, sizeBucket = sizeBucket))
+                .build()
+        }
+    var isLoaded by remember(coverArtId, sizeBucket) { mutableStateOf(false) }
 
     Box(
         modifier = clippedModifier,
         contentAlignment = Alignment.Center,
     ) {
-        CoverArtPlaceholder(
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-        )
+        if (!isLoaded) {
+            CoverArtPlaceholder(
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         AsyncImage(
             model = request,
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
+            onSuccess = { isLoaded = true },
+            onError = { isLoaded = false },
             modifier = Modifier.fillMaxSize(),
         )
     }

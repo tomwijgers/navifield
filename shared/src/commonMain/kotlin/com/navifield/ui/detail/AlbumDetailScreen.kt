@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.navifield.domain.model.CoverArtSizeBucket
 import com.navifield.domain.model.Track
 import com.navifield.ui.components.CoverArtImage
@@ -93,9 +94,9 @@ fun AlbumDetailScreenContent(
                         formatDurationSec(detail.totalDurationSec),
                     ).joinToString(" • ")
 
-                val tracksByDisc = detail.tracks.groupBy { it.discNumber }
+                val tracksByDisc = detail.tracks.groupBy { it.discNumber.coerceAtLeast(1) }
                 val discNumbers = tracksByDisc.keys.sorted()
-                val showDiscHeaders = discNumbers.size > 1
+                val showDiscHeaders = (detail.tracks.maxOfOrNull { it.discNumber } ?: 1) > 1
 
                 LazyColumn(
                     modifier =
@@ -128,6 +129,8 @@ fun AlbumDetailScreenContent(
                                 style = typography.displayHeader,
                                 color = colors.textPrimary,
                                 textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             TextButton(
                                 onClick = { onOpenArtist(album.artistId) },
@@ -141,7 +144,7 @@ fun AlbumDetailScreenContent(
                                 Text(
                                     text = album.artistName,
                                     style = typography.titleSection,
-                                    color = colors.accentPrimary,
+                                    color = if (album.artistId.isNotBlank()) colors.accentPrimary else colors.textSecondary,
                                 )
                             }
                             Text(

@@ -2,8 +2,10 @@ package com.navifield.data.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import java.io.File
 
 /**
@@ -15,6 +17,7 @@ fun createPreferencesDataStore(
 ): DataStore<Preferences> {
     val appContext = context.applicationContext
     return PreferenceDataStoreFactory.create(
+        corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
         produceFile = {
             File(appContext.filesDir, "datastore/$fileName").also { file ->
                 file.parentFile?.mkdirs()

@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 
 class NavifieldThemeTokensTest {
     @Test
@@ -114,5 +115,40 @@ class NavifieldThemeTokensTest {
         assertEquals(1, titleTrackMaxLines(1.3f))
         assertEquals(2, titleTrackMaxLines(1.31f))
         assertEquals(2, titleTrackMaxLines(2.0f))
+    }
+
+    @Test
+    fun materialTypographyPreservesLocalContentColorAndUsesSansSerifAcrossAllSlots() {
+        val m3 = DefaultNavifieldTypography.toMaterialTypography()
+        val allStyles =
+            listOf(
+                m3.displayLarge,
+                m3.displayMedium,
+                m3.displaySmall,
+                m3.headlineLarge,
+                m3.headlineMedium,
+                m3.headlineSmall,
+                m3.titleLarge,
+                m3.titleMedium,
+                m3.titleSmall,
+                m3.bodyLarge,
+                m3.bodyMedium,
+                m3.bodySmall,
+                m3.labelLarge,
+                m3.labelMedium,
+                m3.labelSmall,
+            )
+
+        allStyles.forEach { style ->
+            assertEquals(Color.Unspecified, style.color)
+            assertEquals(FontFamily.SansSerif, style.fontFamily)
+        }
+        assertNotEquals("tnum", m3.labelMedium.fontFeatureSettings)
+
+        val darkM3 = DarkNavifieldColors.toMaterialColorScheme()
+        assertEquals(DarkNavifieldColors.surfacePrimary, darkM3.surfaceContainerLowest)
+        assertEquals(DarkNavifieldColors.surfaceElevated, darkM3.surfaceContainer)
+        assertEquals(DarkNavifieldColors.surfaceInteractive, darkM3.surfaceContainerHighest)
+        assertEquals(DarkNavifieldColors.textSecondary, darkM3.outline)
     }
 }

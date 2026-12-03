@@ -13,8 +13,9 @@ import kotlinx.coroutines.launch
 class CatalogPostAuthSyncTrigger(
     private val catalogSyncRepository: CatalogSyncRepository,
     dispatchers: AppDispatchers,
+    backgroundScope: CoroutineScope? = null,
 ) : PostAuthSyncTrigger {
-    private val scope = CoroutineScope(SupervisorJob() + dispatchers.io)
+    private val scope = backgroundScope ?: CoroutineScope(SupervisorJob() + dispatchers.io)
 
     override suspend fun triggerInitialSync() {
         scope.launch {

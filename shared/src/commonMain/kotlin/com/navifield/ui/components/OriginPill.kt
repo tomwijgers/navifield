@@ -25,7 +25,7 @@ fun OriginPill(
         when (origin) {
             PlaylistOrigin.SERVER -> Triple("Server", colors.surfaceInteractive, colors.textSecondary)
             PlaylistOrigin.LOCAL -> Triple("Local", colors.surfaceElevated, colors.textPrimary)
-            PlaylistOrigin.LOCAL_AI -> Triple("AI", colors.accentPrimary, colors.surfacePrimary)
+            PlaylistOrigin.LOCAL_AI -> Triple("AI", colors.accentSecondary, colors.surfacePrimary)
         }
 
     Surface(
