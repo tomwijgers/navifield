@@ -38,25 +38,30 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.zIndex
 import com.navifield.domain.model.CoverArtSizeBucket
 import com.navifield.domain.model.QueueItem
 import com.navifield.domain.model.Track
 import com.navifield.ui.components.CoverArtImage
 import com.navifield.ui.components.formatDurationSec
 import com.navifield.ui.theme.NavifieldTheme
+import com.navifield.ui.theme.titleTrackMaxLines
 
 /**
  * Interactive Queue bottom sheet hosting pinned Now Playing and reorderable/removable Up Next items.
@@ -118,6 +123,8 @@ fun QueueBottomSheetContent(
     val spacing = NavifieldTheme.spacing
     val typography = NavifieldTheme.typography
     var rowHeightPx by remember { mutableIntStateOf(0) }
+    var draggedEntryId by remember { mutableStateOf<String?>(null) }
+    var dragTranslationY by remember { mutableFloatStateOf(0f) }
     val currentUpcomingSize by rememberUpdatedState(state.upcomingItems.size)
     val currentMoveCallback by rememberUpdatedState(onMoveUpcomingItem)
 
@@ -304,6 +311,7 @@ fun QueueBottomSheetContent(
                             }
                         }
 
+                    val isBeingDragged = draggedEntryId == item.queueEntryId
                     SwipeToDismissBox(
                         state = dismissState,
                         enableDismissFromStartToEnd = false,
@@ -327,21 +335,26 @@ fun QueueBottomSheetContent(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
+                                .zIndex(if (isBeingDragged) 1f else 0f)
+                                .graphicsLayer {
+                                    translationY = if (isBeingDragged) dragTranslationY else 0f
+                                }
                                 .onSizeChanged { size ->
                                     if (size.height > 0) {
                                         rowHeightPx = size.height
                                     }
-                                }
-                                .testTag("queue_upcoming_row_${item.queueEntryId}")
-                                .semantics {
-                                    customActions = actions
                                 },
                     ) {
-                        var accumulatedDragPx by remember(item.queueEntryId) { mutableFloatStateOf(0f) }
                         QueueTrackRow(
                             track = item.track,
                             isNowPlaying = false,
                             onClick = { onSkipToUpcomingItem(currentOffset) },
+                            modifier =
+                                Modifier
+                                    .testTag("queue_upcoming_row_${item.queueEntryId}")
+                                    .semantics {
+                                        customActions = actions
+                                    },
                             trailingContent = {
                                 Box(
                                     modifier =
@@ -350,26 +363,42 @@ fun QueueBottomSheetContent(
                                                 minWidth = spacing.minTouchTarget,
                                                 minHeight = spacing.minTouchTarget,
                                             )
+                                            .testTag("queue_drag_handle_${item.queueEntryId}")
                                             .semantics {
                                                 contentDescription = "Reorder track"
                                             }
                                             .pointerInput(item.queueEntryId) {
+                                                var rawDragPx = 0f
                                                 detectVerticalDragGestures(
-                                                    onDragStart = { accumulatedDragPx = 0f },
-                                                    onDragCancel = { accumulatedDragPx = 0f },
-                                                    onDragEnd = { accumulatedDragPx = 0f },
-                                                    onVerticalDrag = { _, dragAmount ->
-                                                        accumulatedDragPx += dragAmount
+                                                    onDragStart = {
+                                                        rawDragPx = 0f
+                                                        draggedEntryId = item.queueEntryId
+                                                        dragTranslationY = 0f
+                                                    },
+                                                    onDragCancel = {
+                                                        rawDragPx = 0f
+                                                        draggedEntryId = null
+                                                        dragTranslationY = 0f
+                                                    },
+                                                    onDragEnd = {
                                                         val threshold = rowHeightPx.takeIf { it > 0 }?.toFloat() ?: 96f
-                                                        val deltaSteps = (accumulatedDragPx / threshold).toInt()
-                                                        if (deltaSteps != 0) {
-                                                            val maxIndex = (currentUpcomingSize - 1).coerceAtLeast(0)
-                                                            val target = (currentOffset + deltaSteps).coerceIn(0, maxIndex)
-                                                            if (target != currentOffset) {
-                                                                currentMoveCallback(currentOffset, target)
-                                                            }
-                                                            accumulatedDragPx -= deltaSteps * threshold
+                                                        val maxIndex = (currentUpcomingSize - 1).coerceAtLeast(0)
+                                                        val deltaSteps = kotlin.math.round(rawDragPx / threshold).toInt()
+                                                        val targetOffset = (currentOffset + deltaSteps).coerceIn(0, maxIndex)
+                                                        draggedEntryId = null
+                                                        dragTranslationY = 0f
+                                                        rawDragPx = 0f
+                                                        if (targetOffset != currentOffset) {
+                                                            currentMoveCallback(currentOffset, targetOffset)
                                                         }
+                                                    },
+                                                    onVerticalDrag = { change, dragAmount ->
+                                                        change.consume()
+                                                        rawDragPx += dragAmount
+                                                        val threshold = rowHeightPx.takeIf { it > 0 }?.toFloat() ?: 96f
+                                                        val minOffsetPx = -currentOffset * threshold
+                                                        val maxOffsetPx = ((currentUpcomingSize - 1 - currentOffset).coerceAtLeast(0)) * threshold
+                                                        dragTranslationY = rawDragPx.coerceIn(minOffsetPx, maxOffsetPx)
                                                     },
                                                 )
                                             },
@@ -426,6 +455,7 @@ private fun QueueTrackRow(
     val colors = NavifieldTheme.colors
     val spacing = NavifieldTheme.spacing
     val typography = NavifieldTheme.typography
+    val fontScale = LocalDensity.current.fontScale
 
     Row(
         modifier =
@@ -449,7 +479,7 @@ private fun QueueTrackRow(
                 text = track.title,
                 style = typography.titleTrack,
                 color = if (isNowPlaying) colors.accentPrimary else colors.textPrimary,
-                maxLines = 1,
+                maxLines = titleTrackMaxLines(fontScale),
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -464,6 +494,7 @@ private fun QueueTrackRow(
             text = formatDurationSec(track.durationSec),
             style = typography.labelMono,
             color = colors.textSecondary,
+            maxLines = 1,
         )
         trailingContent?.invoke()
     }

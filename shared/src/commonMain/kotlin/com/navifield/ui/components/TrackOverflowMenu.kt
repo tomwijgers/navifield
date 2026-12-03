@@ -23,10 +23,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import com.navifield.domain.model.Track
 import com.navifield.ui.theme.NavifieldTheme
+import com.navifield.ui.theme.titleTrackMaxLines
 
 /**
  * Reusable modal bottom sheet exposing queue and optional future overflow actions for a [Track].
@@ -160,6 +162,7 @@ private fun TrackOverflowActionItem(
     val colors = NavifieldTheme.colors
     val spacing = NavifieldTheme.spacing
     val typography = NavifieldTheme.typography
+    val fontScale = LocalDensity.current.fontScale
 
     Row(
         modifier =
@@ -180,7 +183,7 @@ private fun TrackOverflowActionItem(
             text = label,
             style = typography.titleTrack,
             color = colors.textPrimary,
-            maxLines = 1,
+            maxLines = titleTrackMaxLines(fontScale),
             overflow = TextOverflow.Ellipsis,
         )
     }

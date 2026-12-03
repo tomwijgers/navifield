@@ -1,5 +1,6 @@
 package com.navifield.ui.player
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -83,11 +84,14 @@ class QueueBottomSheetUiTest {
         }
 
         composeRule.onNodeWithText("Manual Up Next").assertIsDisplayed()
-        composeRule.onAllNodesWithContentDescription("Reorder track").apply {
+        composeRule.onAllNodesWithContentDescription("Reorder track", useUnmergedTree = true).apply {
             assertCountEquals(2)
             get(0).assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             get(1).assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         }
+        composeRule.onNodeWithTag("queue_drag_handle_qe-1", useUnmergedTree = true)
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
 
         // Now Playing row must not expose reorder customActions
         val nowActions =
@@ -122,6 +126,15 @@ class QueueBottomSheetUiTest {
         // Tap skips to upcoming offset
         composeRule.onNodeWithText("First Up").performClick()
         assertEquals(listOf(0), skipped)
+
+        // Real pointer vertical drag on drag handle reorders upcoming item without triggering removal
+        composeRule.onNodeWithTag("queue_drag_handle_qe-1", useUnmergedTree = true).performTouchInput {
+            down(center)
+            moveBy(Offset(0f, 180f))
+            up()
+        }
+        composeRule.waitForIdle()
+        assertEquals(listOf(0 to 1, 1 to 0, 0 to 1), moves)
 
         // End-to-start swipe triggers removal of qe-2
         composeRule.onNodeWithTag("queue_upcoming_row_qe-2").performTouchInput {

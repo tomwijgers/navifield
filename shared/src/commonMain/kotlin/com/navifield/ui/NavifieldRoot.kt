@@ -337,7 +337,12 @@ fun NavifieldRoot(
 
     if (isQueueSheetOpen && hasActiveTrack) {
         val queueState by queueSheetViewModel.uiState.collectAsStateWithLifecycle()
-        if (queueState.nowPlaying != null) {
+        val activeNowPlaying = queueState.nowPlaying
+        if (activeNowPlaying == null) {
+            LaunchedEffect(Unit) {
+                isQueueSheetOpen = false
+            }
+        } else {
             NavifieldTheme(themeMode = state.themeMode) {
                 QueueBottomSheet(
                     state = queueState,

@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -30,6 +31,7 @@ import com.navifield.domain.model.CoverArtSizeBucket
 import com.navifield.domain.model.ServerPlaylist
 import com.navifield.domain.model.Track
 import com.navifield.ui.theme.NavifieldTheme
+import com.navifield.ui.theme.titleTrackMaxLines
 
 @Composable
 fun AlbumCard(
@@ -320,7 +322,7 @@ fun TrackSearchRow(
                 text = track.title,
                 style = typography.titleTrack,
                 color = if (isActive) colors.accentPrimary else colors.textPrimary,
-                maxLines = 1,
+                maxLines = titleTrackMaxLines(LocalDensity.current.fontScale),
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.testTag("track_search_title_${track.id}").alpha(contentAlpha),
             )
