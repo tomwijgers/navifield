@@ -34,12 +34,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +50,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -62,6 +63,7 @@ import com.navifield.ui.components.CoverArtImage
 import com.navifield.ui.components.formatDurationSec
 import com.navifield.ui.theme.NavifieldTheme
 import com.navifield.ui.theme.titleTrackMaxLines
+import kotlinx.coroutines.launch
 
 /**
  * Interactive Queue bottom sheet hosting pinned Now Playing and reorderable/removable Up Next items.
@@ -78,9 +80,20 @@ fun QueueBottomSheet(
     infinitePlayEnabled: Boolean? = null,
     onToggleInfinitePlay: ((Boolean) -> Unit)? = null,
     autoQueuedItems: List<QueueItem> = emptyList(),
+    snackbarHost: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
+    val animateDismiss: () -> Unit = {
+        coroutineScope
+            .launch { sheetState.hide() }
+            .invokeOnCompletion {
+                if (!sheetState.isVisible) {
+                    onDismiss()
+                }
+            }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -89,17 +102,27 @@ fun QueueBottomSheet(
         dragHandle = null,
         modifier = modifier,
     ) {
-        QueueBottomSheetContent(
-            state = state,
-            onDismiss = onDismiss,
-            onMoveUpcomingItem = onMoveUpcomingItem,
-            onRemoveItem = onRemoveItem,
-            onSkipToUpcomingItem = onSkipToUpcomingItem,
-            onSaveQueueAsPlaylist = onSaveQueueAsPlaylist,
-            infinitePlayEnabled = infinitePlayEnabled,
-            onToggleInfinitePlay = onToggleInfinitePlay,
-            autoQueuedItems = autoQueuedItems,
-        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            QueueBottomSheetContent(
+                state = state,
+                onDismiss = animateDismiss,
+                onMoveUpcomingItem = onMoveUpcomingItem,
+                onRemoveItem = onRemoveItem,
+                onSkipToUpcomingItem = onSkipToUpcomingItem,
+                onSaveQueueAsPlaylist = onSaveQueueAsPlaylist,
+                infinitePlayEnabled = infinitePlayEnabled,
+                onToggleInfinitePlay = onToggleInfinitePlay,
+                autoQueuedItems = autoQueuedItems,
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(NavifieldTheme.spacing.spaceLG),
+            ) {
+                snackbarHost()
+            }
+        }
     }
 }
 
@@ -285,11 +308,6 @@ fun QueueBottomSheetContent(
                 ) { offset, item ->
                     val currentOffset by rememberUpdatedState(offset)
                     val dismissState = rememberSwipeToDismissBoxState()
-                    LaunchedEffect(dismissState.currentValue) {
-                        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                            onRemoveItem(item.queueEntryId)
-                        }
-                    }
 
                     val actions =
                         buildList {
@@ -316,18 +334,24 @@ fun QueueBottomSheetContent(
                         state = dismissState,
                         enableDismissFromStartToEnd = false,
                         enableDismissFromEndToStart = true,
+                        onDismiss = { value ->
+                            if (value == SwipeToDismissBoxValue.EndToStart) {
+                                onRemoveItem(item.queueEntryId)
+                            }
+                        },
                         backgroundContent = {
                             Box(
                                 modifier =
                                     Modifier
                                         .fillMaxSize()
                                         .background(colors.statusError)
-                                        .padding(horizontal = spacing.spaceLG),
+                                        .padding(horizontal = spacing.spaceLG)
+                                        .clearAndSetSemantics {},
                                 contentAlignment = Alignment.CenterEnd,
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.DeleteOutline,
-                                    contentDescription = "Remove from queue",
+                                    contentDescription = null,
                                     tint = colors.surfacePrimary,
                                 )
                             }

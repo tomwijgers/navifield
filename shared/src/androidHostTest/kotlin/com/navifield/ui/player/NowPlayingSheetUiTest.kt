@@ -169,11 +169,13 @@ class NowPlayingSheetUiTest {
                     onScrubStart = {},
                     onScrubChange = {},
                     onScrubFinish = {},
+                    snackbarHost = { androidx.compose.material3.Text("Track is unavailable offline") },
                 )
             }
         }
 
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("Track is unavailable offline").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Collapse now playing")
             .performSemanticsAction(SemanticsActions.OnClick)
         composeRule.waitForIdle()

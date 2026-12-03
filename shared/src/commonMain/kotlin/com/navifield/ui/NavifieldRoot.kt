@@ -174,6 +174,16 @@ fun NavifieldRoot(
         }
     }
 
+    val activeSnackbarHost: @Composable () -> Unit = {
+        SnackbarHost(hostState = snackbarHostState) { data ->
+            Snackbar(
+                snackbarData = data,
+                containerColor = NavifieldTheme.colors.surfaceElevated,
+                contentColor = NavifieldTheme.colors.textPrimary,
+            )
+        }
+    }
+
     NavifieldApp(
         isServerConfigured = isConfigured,
         themeMode = state.themeMode,
@@ -181,12 +191,8 @@ fun NavifieldRoot(
         isSyncing = state.isSyncing,
         syncProgress = state.syncProgress,
         snackbarHost = {
-            SnackbarHost(hostState = snackbarHostState) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    containerColor = NavifieldTheme.colors.surfaceElevated,
-                    contentColor = NavifieldTheme.colors.textPrimary,
-                )
+            if (!isNowPlayingExpanded && !isQueueSheetOpen) {
+                activeSnackbarHost()
             }
         },
         miniPlayerSlot =
@@ -331,6 +337,11 @@ fun NavifieldRoot(
                 onScrubFinish = playerViewModel::onScrubFinish,
                 onScrubCancel = playerViewModel::onScrubCancel,
                 onOpenQueue = { isQueueSheetOpen = true },
+                snackbarHost = {
+                    if (!isQueueSheetOpen) {
+                        activeSnackbarHost()
+                    }
+                },
             )
         }
     }
@@ -350,6 +361,7 @@ fun NavifieldRoot(
                     onMoveUpcomingItem = queueSheetViewModel::moveUpcomingItem,
                     onRemoveItem = queueSheetViewModel::removeItem,
                     onSkipToUpcomingItem = queueSheetViewModel::skipToUpcomingItem,
+                    snackbarHost = activeSnackbarHost,
                 )
             }
         }

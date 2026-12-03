@@ -1,5 +1,6 @@
 package com.navifield.ui.player
 
+import androidx.compose.material3.Text
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
@@ -8,9 +9,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
@@ -178,6 +181,38 @@ class QueueBottomSheetUiTest {
 
         composeRule.onNodeWithText("Auto-Queued").assertIsDisplayed()
         composeRule.onNodeWithText("Infinite Echo").assertIsDisplayed()
+    }
+
+    @Test
+    fun backgroundDeleteIconsAreHiddenFromSemanticsAtRestAndModalCloseAnimatesAndHostsSnackbar() {
+        val now = QueueItem("qe-0", sampleTrack("tr-0", "Current Song"), QueueItemSource.MANUAL)
+        val up0 = QueueItem("qe-1", sampleTrack("tr-1", "First Up"), QueueItemSource.MANUAL)
+        var dismissCount = 0
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                QueueBottomSheet(
+                    state = QueueSheetUiState(nowPlaying = now, upcomingItems = listOf(up0), currentIndex = 0),
+                    onDismiss = { dismissCount++ },
+                    onMoveUpcomingItem = { _, _ -> },
+                    onRemoveItem = {},
+                    onSkipToUpcomingItem = {},
+                    snackbarHost = { Text("Track unavailable offline") },
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithContentDescription("Remove from queue", useUnmergedTree = true)
+            .assertCountEquals(0)
+        composeRule.onNodeWithText("Track unavailable offline").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Close queue")
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        composeRule.waitForIdle()
+        assertEquals(1, dismissCount)
     }
 
     private fun sampleTrack(id: String, title: String) =

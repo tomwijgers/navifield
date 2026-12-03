@@ -3,11 +3,14 @@ package com.navifield.ui.components
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -144,6 +147,57 @@ class TrackOverflowMenuUiTest {
                 .getOrElseNullable(SemanticsProperties.StateDescription) { null }
         assertEquals("Unavailable offline", offlineState)
         assertEquals(0, offlineClicks)
+        // Inline badge uses clearAndSetSemantics so TalkBack does not announce "Unavailable offline" twice.
+        composeRule.onAllNodesWithText("Unavailable offline", useUnmergedTree = false).assertCountEquals(0)
+    }
+
+    @Test
+    fun overflowMenuDisablesUnavailableActionsIndividually() {
+        val track = sampleTrack("tr-partial", "Faded Light")
+        var playNextCalls = 0
+        var dismissCount = 0
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                TrackOverflowMenuContent(
+                    track = track,
+                    onPlayNext = { playNextCalls++ },
+                    onAddToQueue = null,
+                    onDismiss = { dismissCount++ },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Play Next").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("Add to Queue").assertIsNotEnabled()
+        assertEquals(1, playNextCalls)
+        assertEquals(1, dismissCount)
+    }
+
+    @Test
+    fun modalOverflowMenuAnimatesDismissAfterActionClick() {
+        val track = sampleTrack("tr-modal", "Aurora")
+        var queuedTrack: Track? = null
+        var dismissCount = 0
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                TrackOverflowMenu(
+                    track = track,
+                    onDismiss = { dismissCount++ },
+                    onPlayNext = null,
+                    onAddToQueue = { queuedTrack = it },
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Add to Queue").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        composeRule.waitForIdle()
+        assertEquals(track, queuedTrack)
+        assertEquals(1, dismissCount)
     }
 
     private fun sampleTrack(id: String, title: String) =

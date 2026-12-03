@@ -239,7 +239,7 @@ fun AlbumDetailScreenContent(
     TrackOverflowMenu(
         track = overflowTrack,
         onDismiss = { overflowTrack = null },
-        onPlayNext = { onPlayNext?.invoke(it) },
-        onAddToQueue = { onAddToQueue?.invoke(it) },
+        onPlayNext = onPlayNext,
+        onAddToQueue = onAddToQueue,
     )
 }

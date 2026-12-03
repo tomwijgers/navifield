@@ -85,6 +85,7 @@ fun NowPlayingSheet(
     onToggleFavorite: (() -> Unit)? = null,
     onOpenQueue: (() -> Unit)? = null,
     onDownloadOffline: (() -> Unit)? = null,
+    snackbarHost: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -106,22 +107,32 @@ fun NowPlayingSheet(
         dragHandle = null,
         modifier = modifier,
     ) {
-        NowPlayingSheetContent(
-            state = state,
-            onDismiss = animateDismiss,
-            onTogglePlayPause = onTogglePlayPause,
-            onSkipPrevious = onSkipPrevious,
-            onSkipNext = onSkipNext,
-            onToggleShuffle = onToggleShuffle,
-            onCycleRepeat = onCycleRepeat,
-            onScrubStart = onScrubStart,
-            onScrubChange = onScrubChange,
-            onScrubFinish = onScrubFinish,
-            onScrubCancel = onScrubCancel,
-            onToggleFavorite = onToggleFavorite,
-            onOpenQueue = onOpenQueue,
-            onDownloadOffline = onDownloadOffline,
-        )
+        Box(modifier = Modifier.fillMaxSize()) {
+            NowPlayingSheetContent(
+                state = state,
+                onDismiss = animateDismiss,
+                onTogglePlayPause = onTogglePlayPause,
+                onSkipPrevious = onSkipPrevious,
+                onSkipNext = onSkipNext,
+                onToggleShuffle = onToggleShuffle,
+                onCycleRepeat = onCycleRepeat,
+                onScrubStart = onScrubStart,
+                onScrubChange = onScrubChange,
+                onScrubFinish = onScrubFinish,
+                onScrubCancel = onScrubCancel,
+                onToggleFavorite = onToggleFavorite,
+                onOpenQueue = onOpenQueue,
+                onDownloadOffline = onDownloadOffline,
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(NavifieldTheme.spacing.spaceLG),
+            ) {
+                snackbarHost()
+            }
+        }
     }
 }
 

@@ -220,6 +220,8 @@ class QueueSheetViewModelTest {
 
         override suspend fun setShuffle(enabled: Boolean) = Unit
 
+        override suspend fun toggleShuffle(): Boolean = false
+
         override suspend fun cycleRepeat(): RepeatMode = RepeatMode.OFF
 
         override suspend fun savePosition(positionMs: Long) = Unit

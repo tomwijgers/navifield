@@ -20,15 +20,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import com.navifield.domain.model.Track
 import com.navifield.ui.theme.NavifieldTheme
 import com.navifield.ui.theme.titleTrackMaxLines
+import kotlinx.coroutines.launch
+
+private const val DISABLED_ACTION_ALPHA = 0.45f
 
 /**
  * Reusable modal bottom sheet exposing queue and optional future overflow actions for a [Track].
@@ -38,14 +44,25 @@ import com.navifield.ui.theme.titleTrackMaxLines
 fun TrackOverflowMenu(
     track: Track?,
     onDismiss: () -> Unit,
-    onPlayNext: (Track) -> Unit,
-    onAddToQueue: (Track) -> Unit,
+    onPlayNext: ((Track) -> Unit)?,
+    onAddToQueue: ((Track) -> Unit)?,
     onDownloadOffline: ((Track) -> Unit)? = null,
     onAddToLocalPlaylist: ((Track) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (track == null) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
+    val dismissAnimated: (() -> Unit) -> Unit = { action ->
+        coroutineScope
+            .launch { sheetState.hide() }
+            .invokeOnCompletion {
+                if (!sheetState.isVisible) {
+                    action()
+                    onDismiss()
+                }
+            }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -56,11 +73,11 @@ fun TrackOverflowMenu(
     ) {
         TrackOverflowMenuContent(
             track = track,
-            onPlayNext = onPlayNext,
-            onAddToQueue = onAddToQueue,
-            onDismiss = onDismiss,
-            onDownloadOffline = onDownloadOffline?.let { cb -> { cb(track) } },
-            onAddToLocalPlaylist = onAddToLocalPlaylist?.let { cb -> { cb(track) } },
+            onPlayNext = onPlayNext?.let { cb -> { item -> dismissAnimated { cb(item) } } },
+            onAddToQueue = onAddToQueue?.let { cb -> { item -> dismissAnimated { cb(item) } } },
+            onDismiss = {},
+            onDownloadOffline = onDownloadOffline?.let { cb -> { dismissAnimated { cb(track) } } },
+            onAddToLocalPlaylist = onAddToLocalPlaylist?.let { cb -> { dismissAnimated { cb(track) } } },
         )
     }
 }
@@ -71,8 +88,8 @@ fun TrackOverflowMenu(
 @Composable
 fun TrackOverflowMenuContent(
     track: Track,
-    onPlayNext: (Track) -> Unit,
-    onAddToQueue: (Track) -> Unit,
+    onPlayNext: ((Track) -> Unit)?,
+    onAddToQueue: ((Track) -> Unit)?,
     onDismiss: () -> Unit,
     onDownloadOffline: (() -> Unit)? = null,
     onAddToLocalPlaylist: (() -> Unit)? = null,
@@ -116,16 +133,18 @@ fun TrackOverflowMenuContent(
             TrackOverflowActionItem(
                 label = "Play Next",
                 icon = Icons.Filled.PlayArrow,
+                enabled = onPlayNext != null,
                 onClick = {
-                    onPlayNext(track)
+                    onPlayNext?.invoke(track)
                     onDismiss()
                 },
             )
             TrackOverflowActionItem(
                 label = "Add to Queue",
                 icon = Icons.AutoMirrored.Filled.QueueMusic,
+                enabled = onAddToQueue != null,
                 onClick = {
-                    onAddToQueue(track)
+                    onAddToQueue?.invoke(track)
                     onDismiss()
                 },
             )
@@ -133,6 +152,7 @@ fun TrackOverflowMenuContent(
                 TrackOverflowActionItem(
                     label = "Download Offline",
                     icon = Icons.Filled.Download,
+                    enabled = true,
                     onClick = {
                         onDownloadOffline()
                         onDismiss()
@@ -143,6 +163,7 @@ fun TrackOverflowMenuContent(
                 TrackOverflowActionItem(
                     label = "Add to Local Playlist",
                     icon = Icons.AutoMirrored.Filled.PlaylistAdd,
+                    enabled = true,
                     onClick = {
                         onAddToLocalPlaylist()
                         onDismiss()
@@ -157,6 +178,7 @@ fun TrackOverflowMenuContent(
 private fun TrackOverflowActionItem(
     label: String,
     icon: ImageVector,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = NavifieldTheme.colors
@@ -169,7 +191,8 @@ private fun TrackOverflowActionItem(
             Modifier
                 .fillMaxWidth()
                 .sizeIn(minHeight = spacing.minTouchTarget)
-                .clickable(onClick = onClick)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+                .alpha(if (enabled) 1f else DISABLED_ACTION_ALPHA)
                 .padding(horizontal = spacing.spaceLG, vertical = spacing.spaceSM),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.spaceMD),
