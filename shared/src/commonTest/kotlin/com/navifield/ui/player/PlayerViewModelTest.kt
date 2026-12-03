@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -80,14 +81,42 @@ class PlayerViewModelTest {
 
             vm.onScrubStart()
             vm.onScrubChange(65_000L)
-            advanceUntilIdle()
+            runCurrent()
             assertEquals(65_000L, vm.uiState.value.positionMs)
             assertTrue(controller.seekCalls.isEmpty())
 
             vm.onScrubFinish(90_000L)
-            advanceUntilIdle()
+            runCurrent()
             assertEquals(listOf(90_000L), controller.seekCalls)
             assertEquals(listOf(90_000L), queueRepo.savedPositions)
+            // PendingSeek suppresses rubber-band snap-back while controller lags at 12_000L.
+            assertEquals(90_000L, vm.uiState.value.positionMs)
+
+            controller.emitState(PlaybackSnapshot(track, PlaybackStatus.Playing, 90_500L, 180_000L, "OPUS 192 kbps"))
+            runCurrent()
+            assertEquals(90_500L, vm.uiState.value.positionMs)
+        }
+
+    @Test
+    fun trackChangeClearsActiveScrubPreviewImmediately() =
+        runTest(testDispatcher) {
+            val controller = FakePlaybackController()
+            val queueRepo = FakeQueueRepository()
+            val track1 = sampleTrack("tr-1")
+            val track2 = sampleTrack("tr-2")
+            val vm = PlayerViewModel(controller, queueRepo, dispatchers)
+
+            controller.emitState(PlaybackSnapshot(track1, PlaybackStatus.Playing, 10_000L, 180_000L, null))
+            runCurrent()
+            vm.onScrubStart()
+            vm.onScrubChange(75_000L)
+            runCurrent()
+            assertEquals(75_000L, vm.uiState.value.positionMs)
+
+            controller.emitState(PlaybackSnapshot(track2, PlaybackStatus.Playing, 2_000L, 180_000L, null))
+            runCurrent()
+            assertEquals("tr-2", vm.uiState.value.currentTrack?.id)
+            assertEquals(2_000L, vm.uiState.value.positionMs)
         }
 
     @Test

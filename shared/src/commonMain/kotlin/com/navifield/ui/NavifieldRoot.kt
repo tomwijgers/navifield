@@ -3,6 +3,9 @@ package com.navifield.ui
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -146,6 +149,7 @@ fun NavifieldRoot(
     val playerViewModel: PlayerViewModel = koinViewModel()
     val playerState by playerViewModel.uiState.collectAsState()
     var isNowPlayingExpanded by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(isConfigured) {
         if (isConfigured) {
@@ -159,12 +163,27 @@ fun NavifieldRoot(
         }
     }
 
+    LaunchedEffect(playerViewModel) {
+        playerViewModel.notices.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     NavifieldApp(
         isServerConfigured = isConfigured,
         themeMode = state.themeMode,
         isOffline = state.isOffline,
         isSyncing = state.isSyncing,
         syncProgress = state.syncProgress,
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = NavifieldTheme.colors.surfaceElevated,
+                    contentColor = NavifieldTheme.colors.textPrimary,
+                )
+            }
+        },
         miniPlayerSlot =
             if (playerState.currentTrack != null) {
                 {
@@ -277,6 +296,7 @@ fun NavifieldRoot(
                 onScrubStart = playerViewModel::onScrubStart,
                 onScrubChange = playerViewModel::onScrubChange,
                 onScrubFinish = playerViewModel::onScrubFinish,
+                onScrubCancel = playerViewModel::onScrubCancel,
             )
         }
     }

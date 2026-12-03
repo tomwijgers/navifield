@@ -117,6 +117,36 @@ class NowPlayingSheetUiTest {
         assertEquals(1, scrubFinished)
     }
 
+    @Test
+    fun zeroDurationDisablesScrubberSlider() {
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                NowPlayingSheetContent(
+                    state =
+                        PlayerUiState(
+                            currentTrack = sampleTrack(),
+                            status = PlaybackStatus.Paused,
+                            positionMs = 0L,
+                            durationMs = 0L,
+                            shuffleEnabled = false,
+                            repeatMode = RepeatMode.OFF,
+                        ),
+                    onDismiss = {},
+                    onTogglePlayPause = {},
+                    onSkipPrevious = {},
+                    onSkipNext = {},
+                    onToggleShuffle = {},
+                    onCycleRepeat = {},
+                    onScrubStart = {},
+                    onScrubChange = {},
+                    onScrubFinish = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("now_playing_scrubber").performScrollTo().assertIsNotEnabled()
+    }
+
     private fun sampleTrack() =
         Track(
             id = "tr-1",

@@ -40,6 +40,7 @@ fun NavifieldScaffoldChrome(
     onSelectTab: (TopLevelDestination) -> Unit,
     miniPlayerSlot: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    snackbarHost: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val colors = NavifieldTheme.colors
@@ -49,6 +50,7 @@ fun NavifieldScaffoldChrome(
         containerColor = colors.surfacePrimary,
         contentColor = colors.textPrimary,
         contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = snackbarHost,
         bottomBar = {
             if (showBottomBar) {
                 Column(modifier = Modifier.fillMaxWidth()) {

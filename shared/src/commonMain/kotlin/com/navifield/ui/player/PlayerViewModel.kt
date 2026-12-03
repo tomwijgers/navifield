@@ -7,6 +7,8 @@ import com.navifield.domain.model.PlaybackEvent
 import com.navifield.domain.model.Track
 import com.navifield.domain.playback.PlaybackController
 import com.navifield.domain.repository.QueueRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -14,7 +16,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+private const val SEEK_CATCHUP_TOLERANCE_MS = 1_500L
+private const val PENDING_SEEK_TIMEOUT_MS = 1_500L
 
 /**
  * Shared playback [ViewModel] coordinating [PlaybackController], [QueueRepository],
@@ -25,7 +33,16 @@ class PlayerViewModel(
     private val queueRepository: QueueRepository,
     private val dispatchers: AppDispatchers,
 ) : ViewModel() {
-    private val scrubPreviewPositionMs = MutableStateFlow<Long?>(null)
+    private sealed interface PositionOverride {
+        val trackId: String?
+
+        data class Scrubbing(override val trackId: String?, val positionMs: Long) : PositionOverride
+
+        data class PendingSeek(override val trackId: String?, val targetMs: Long) : PositionOverride
+    }
+
+    private val positionOverride = MutableStateFlow<PositionOverride?>(null)
+    private var pendingSeekTimeoutJob: Job? = null
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
@@ -36,12 +53,37 @@ class PlayerViewModel(
 
     init {
         viewModelScope.launch(dispatchers.io) {
+            playbackController.state
+                .map { it.currentTrack?.id }
+                .distinctUntilChanged()
+                .collect {
+                    pendingSeekTimeoutJob?.cancel()
+                    positionOverride.value = null
+                }
+        }
+
+        viewModelScope.launch(dispatchers.io) {
             combine(
                 playbackController.state,
                 queueRepository.observeQueue(),
-                scrubPreviewPositionMs,
-            ) { snapshot, queueState, previewPos ->
-                val effectivePosition = previewPos ?: snapshot.positionMs
+                positionOverride,
+            ) { snapshot, queueState, override ->
+                val trackId = snapshot.currentTrack?.id
+                val effectivePosition =
+                    when {
+                        override == null -> snapshot.positionMs
+                        override.trackId != trackId -> snapshot.positionMs
+                        override is PositionOverride.Scrubbing -> override.positionMs
+                        override is PositionOverride.PendingSeek -> {
+                            if (abs(snapshot.positionMs - override.targetMs) <= SEEK_CATCHUP_TOLERANCE_MS) {
+                                positionOverride.compareAndSet(override, null)
+                                snapshot.positionMs
+                            } else {
+                                override.targetMs
+                            }
+                        }
+                        else -> snapshot.positionMs
+                    }
                 PlayerUiState(
                     currentTrack = snapshot.currentTrack,
                     status = snapshot.status,
@@ -78,6 +120,8 @@ class PlayerViewModel(
         startIndex: Int = 0,
         shuffle: Boolean = false,
     ) {
+        pendingSeekTimeoutJob?.cancel()
+        positionOverride.value = null
         viewModelScope.launch(dispatchers.io) {
             queueRepository.setQueue(tracks = tracks, startIndex = startIndex, shuffle = shuffle)
         }
@@ -121,20 +165,42 @@ class PlayerViewModel(
     }
 
     fun onScrubStart() {
-        scrubPreviewPositionMs.value = _uiState.value.positionMs
+        val current = _uiState.value
+        if (positionOverride.value is PositionOverride.Scrubbing) return
+        pendingSeekTimeoutJob?.cancel()
+        positionOverride.value = PositionOverride.Scrubbing(current.currentTrack?.id, current.positionMs)
     }
 
     fun onScrubChange(positionMs: Long) {
-        val maxDuration = _uiState.value.durationMs
+        val current = _uiState.value
+        val maxDuration = current.durationMs
         val clamped = if (maxDuration > 0L) positionMs.coerceIn(0L, maxDuration) else positionMs.coerceAtLeast(0L)
-        scrubPreviewPositionMs.value = clamped
+        pendingSeekTimeoutJob?.cancel()
+        positionOverride.value = PositionOverride.Scrubbing(current.currentTrack?.id, clamped)
+    }
+
+    fun onScrubCancel() {
+        if (positionOverride.value is PositionOverride.Scrubbing) {
+            positionOverride.value = null
+        }
     }
 
     fun onScrubFinish(positionMs: Long? = null) {
-        val maxDuration = _uiState.value.durationMs
-        val rawTarget = positionMs ?: scrubPreviewPositionMs.value ?: _uiState.value.positionMs
+        val current = _uiState.value
+        val maxDuration = current.durationMs
+        val rawTarget =
+            positionMs
+                ?: (positionOverride.value as? PositionOverride.Scrubbing)?.positionMs
+                ?: current.positionMs
         val target = if (maxDuration > 0L) rawTarget.coerceIn(0L, maxDuration) else rawTarget.coerceAtLeast(0L)
-        scrubPreviewPositionMs.value = null
+        val pending = PositionOverride.PendingSeek(current.currentTrack?.id, target)
+        positionOverride.value = pending
+        pendingSeekTimeoutJob?.cancel()
+        pendingSeekTimeoutJob =
+            viewModelScope.launch(dispatchers.io) {
+                delay(PENDING_SEEK_TIMEOUT_MS)
+                positionOverride.compareAndSet(pending, null)
+            }
         playbackController.seekTo(target)
         viewModelScope.launch(dispatchers.io) {
             queueRepository.savePosition(target)

@@ -40,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +79,7 @@ fun NowPlayingSheet(
     onScrubStart: () -> Unit,
     onScrubChange: (Long) -> Unit,
     onScrubFinish: (Long) -> Unit,
+    onScrubCancel: () -> Unit = {},
     onToggleFavorite: (() -> Unit)? = null,
     onOpenQueue: (() -> Unit)? = null,
     onDownloadOffline: (() -> Unit)? = null,
@@ -103,6 +105,7 @@ fun NowPlayingSheet(
             onScrubStart = onScrubStart,
             onScrubChange = onScrubChange,
             onScrubFinish = onScrubFinish,
+            onScrubCancel = onScrubCancel,
             onToggleFavorite = onToggleFavorite,
             onOpenQueue = onOpenQueue,
             onDownloadOffline = onDownloadOffline,
@@ -125,6 +128,7 @@ fun NowPlayingSheetContent(
     onScrubStart: () -> Unit,
     onScrubChange: (Long) -> Unit,
     onScrubFinish: (Long) -> Unit,
+    onScrubCancel: () -> Unit = {},
     onToggleFavorite: (() -> Unit)? = null,
     onOpenQueue: (() -> Unit)? = null,
     onDownloadOffline: (() -> Unit)? = null,
@@ -135,10 +139,19 @@ fun NowPlayingSheetContent(
     val spacing = NavifieldTheme.spacing
     val typography = NavifieldTheme.typography
     val isPlaying = state.status is PlaybackStatus.Playing || state.status is PlaybackStatus.Buffering
+    var pendingScrubMs by remember(track.id) { mutableStateOf<Long?>(null) }
+    DisposableEffect(track.id) {
+        onDispose {
+            if (pendingScrubMs != null) {
+                pendingScrubMs = null
+                onScrubCancel()
+            }
+        }
+    }
+    val displayPositionMs = pendingScrubMs ?: state.positionMs
     val durationFloat = state.durationMs.coerceAtLeast(1L).toFloat()
-    val positionFloat = state.positionMs.coerceIn(0L, state.durationMs.coerceAtLeast(1L)).toFloat()
-    val remainingMs = (state.durationMs - state.positionMs).coerceAtLeast(0L)
-    var pendingScrubMs by remember { mutableStateOf<Long?>(null) }
+    val positionFloat = displayPositionMs.coerceIn(0L, state.durationMs.coerceAtLeast(1L)).toFloat()
+    val remainingMs = (state.durationMs - displayPositionMs).coerceAtLeast(0L)
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -265,10 +278,13 @@ fun NowPlayingSheetContent(
             Column(modifier = Modifier.fillMaxWidth()) {
                 Slider(
                     value = positionFloat,
+                    enabled = state.durationMs > 0L,
                     onValueChange = { raw ->
                         val targetMs = raw.toLong()
+                        if (pendingScrubMs == null) {
+                            onScrubStart()
+                        }
                         pendingScrubMs = targetMs
-                        onScrubStart()
                         onScrubChange(targetMs)
                     },
                     onValueChangeFinished = {
@@ -293,7 +309,7 @@ fun NowPlayingSheetContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = formatDurationMs(state.positionMs),
+                        text = formatDurationMs(displayPositionMs),
                         style = typography.labelMono,
                         color = colors.textSecondary,
                     )

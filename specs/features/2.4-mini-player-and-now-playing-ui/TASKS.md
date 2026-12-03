@@ -51,7 +51,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-2.4-01` through `T-2.4-03` completed with one commit per task.
-- [ ] Confirmed zero raw color/spacing literals and `>= 48.dp` touch bounds across `MiniPlayerBar` and `NowPlayingSheet`.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-2.4-01` through `T-2.4-03` completed with one commit per task.
+- [x] Confirmed zero raw color/spacing literals and `>= 48.dp` touch bounds across `MiniPlayerBar` and `NowPlayingSheet`.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
