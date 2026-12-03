@@ -24,6 +24,9 @@ interface OfflineSyncQueueDao {
     @Query("DELETE FROM pending_scrobbles WHERE id = :id")
     suspend fun deleteScrobbleById(id: Long)
 
+    @Query("UPDATE pending_scrobbles SET retry_count = retry_count + 1 WHERE id = :id")
+    suspend fun incrementScrobbleRetryCount(id: Long)
+
     @Upsert
     suspend fun upsertStarMutation(entity: PendingStarMutationEntity)
 

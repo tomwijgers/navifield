@@ -64,7 +64,7 @@ class OfflineSyncQueueMigrationTest {
                 conn.execSQL("CREATE TABLE IF NOT EXISTS `persisted_queue_items` (`queue_entry_id` TEXT NOT NULL, `track_id` TEXT NOT NULL, `position` INTEGER NOT NULL, `linear_position` INTEGER NOT NULL, `source` TEXT NOT NULL, PRIMARY KEY(`queue_entry_id`))")
                 conn.execSQL("CREATE INDEX IF NOT EXISTS `index_persisted_queue_items_position` ON `persisted_queue_items` (`position`)")
                 conn.execSQL("CREATE INDEX IF NOT EXISTS `index_persisted_queue_items_track_id` ON `persisted_queue_items` (`track_id`)")
-                conn.execSQL("CREATE TABLE IF NOT EXISTS `persisted_queue_state` (`id` INTEGER NOT NULL, `current_index` INTEGER NOT NULL, `shuffle_enabled` INTEGER NOT NULL, `repeat_mode` TEXT NOT NULL, `position_ms` INTEGER NOT NULL, `updated_at_ms` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                conn.execSQL("CREATE TABLE IF NOT EXISTS `persisted_queue_state` (`id` INTEGER NOT NULL, `current_index` INTEGER NOT NULL, `shuffle_enabled` INTEGER NOT NULL, `repeat_mode` TEXT NOT NULL, `position_ms` INTEGER NOT NULL, `updated_at_ms` INTEGER NOT NULL, `container_id` TEXT, `container_type` TEXT, PRIMARY KEY(`id`))")
                 conn.execSQL("CREATE TABLE IF NOT EXISTS `track_telemetry` (`track_id` TEXT NOT NULL, `play_count` INTEGER NOT NULL, `completed_play_count` INTEGER NOT NULL, `skip_count` INTEGER NOT NULL, `last_played_at_ms` INTEGER, PRIMARY KEY(`track_id`))")
                 conn.execSQL("CREATE TABLE IF NOT EXISTS `container_recency` (`container_id` TEXT NOT NULL, `container_type` TEXT NOT NULL, `last_played_at_ms` INTEGER NOT NULL, PRIMARY KEY(`container_id`, `container_type`))")
                 conn.execSQL("CREATE INDEX IF NOT EXISTS `index_container_recency_last_played_at_ms` ON `container_recency` (`last_played_at_ms`)")
@@ -101,6 +101,9 @@ class OfflineSyncQueueMigrationTest {
             assertEquals(2, queueDao.observePendingScrobbleCount().first())
             val chronological = queueDao.getPendingScrobblesChronological()
             assertEquals(listOf("tr-a", "tr-b"), chronological.map { it.trackId })
+            assertEquals(0, chronological.first().retryCount)
+            queueDao.incrementScrobbleRetryCount(chronological.first().id)
+            assertEquals(1, queueDao.getPendingScrobblesChronological().first().retryCount)
             queueDao.deleteScrobbleById(chronological.first().id)
             assertEquals(1, queueDao.observePendingScrobbleCount().first())
 

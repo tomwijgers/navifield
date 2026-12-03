@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -105,6 +106,9 @@ class SettingsViewModel(
                 )
             }.collect { observed ->
                 _uiState.update { state ->
+                    val resetScrobbleStatus =
+                        observed.pendingScrobbleCount > state.pendingScrobbleCount ||
+                            observed.scrobblingEnabled != state.scrobblingEnabled
                     state.copy(
                         serverConfig = observed.serverConfig,
                         themeMode = observed.themeMode,
@@ -112,6 +116,7 @@ class SettingsViewModel(
                         cellularStreamQuality = observed.cellularQuality,
                         scrobblingEnabled = observed.scrobblingEnabled,
                         pendingScrobbleCount = observed.pendingScrobbleCount,
+                        scrobbleStatusText = if (resetScrobbleStatus) null else state.scrobbleStatusText,
                         syncStatus = observed.syncStatus,
                         isSyncing = observed.syncStatus is SyncStatus.Syncing,
                         syncStatusText = formatSyncStatus(observed.syncStatus),

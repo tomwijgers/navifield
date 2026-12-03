@@ -17,4 +17,6 @@ data class PendingScrobbleEntity(
     val trackId: String,
     @ColumnInfo(name = "played_at_ms")
     val playedAtMs: Long,
+    @ColumnInfo(name = "retry_count", defaultValue = "0")
+    val retryCount: Int = 0,
 )

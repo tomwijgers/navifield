@@ -132,7 +132,12 @@ class DefaultScrobbleRepository(
                 }
             }
 
-            val (config, password) = resolveCredentials() ?: return
+            val config = preferencesRepository.observeServerConfig().first() ?: return
+            val password = secretStore.getNavidromePassword()?.takeIf { it.isNotEmpty() }
+            if (password == null) {
+                offlineSyncQueueDao.insertScrobble(PendingScrobbleEntity(trackId = trackId, playedAtMs = epochMs))
+                return
+            }
             if (clearGeneration != startGeneration) return
             val result =
                 trackActiveJob {
@@ -201,10 +206,18 @@ class DefaultScrobbleRepository(
                 }
 
                 is AppResult.Failure -> {
-                    val serverCode = (result.error as? DomainError.ServerError)?.code
+                    val error = result.error
+                    val serverCode = (error as? DomainError.ServerError)?.code
                     if (serverCode == SUBSONIC_DATA_NOT_FOUND_CODE) {
                         // Unrecoverable server deletion (`BR-2.7-04`): drop poison row and continue.
                         offlineSyncQueueDao.deleteScrobbleById(row.id)
+                    } else if (isRetryLimitedFailure(error)) {
+                        if (row.retryCount + 1 >= MAX_SCROBBLE_RETRIES) {
+                            offlineSyncQueueDao.deleteScrobbleById(row.id)
+                        } else {
+                            offlineSyncQueueDao.incrementScrobbleRetryCount(row.id)
+                            return result
+                        }
                     } else {
                         return result
                     }
@@ -238,8 +251,14 @@ class DefaultScrobbleRepository(
         return config to password
     }
 
+    private fun isRetryLimitedFailure(error: DomainError): Boolean =
+        error !is DomainError.NetworkUnavailable &&
+            error !is DomainError.Unauthorized &&
+            error !is DomainError.TlsError
+
     private companion object {
         val KEY_SCROBBLING_ENABLED = booleanPreferencesKey("scrobbling_enabled")
         const val SUBSONIC_DATA_NOT_FOUND_CODE = 70
+        const val MAX_SCROBBLE_RETRIES = 5
     }
 }

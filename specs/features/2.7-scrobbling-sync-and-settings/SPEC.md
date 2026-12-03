@@ -18,8 +18,8 @@
   * `ScrobbleRepository` & `DefaultScrobbleRepository`:
     * Settings toggle persisted in DataStore (enabled by default).
     * `submitNowPlaying(trackId)`: best-effort `/rest/scrobble?id=<id>&submission=false` when online (never persisted to `PendingScrobble` when offline).
-    * `submitCompletedScrobble(trackId, timestamp)`: sends `/rest/scrobble?id=<id>&submission=true&time=<epochMs>` when online, or persists `PendingScrobble` in Room on offline/transient failure.
-    * `flushPendingScrobbles()`: drains rows chronologically (`ORDER BY played_at_ms ASC, id ASC`), deleting each row upon `AppResult.Success` (or dropping unrecoverable Subsonic error code `70` "Data not found" rows) and stopping cleanly on transient network/auth errors.
+    * `submitCompletedScrobble(trackId, timestamp)`: sends `/rest/scrobble?id=<id>&submission=true&time=<epochMs>` when online, or persists `PendingScrobble` in Room on offline/transient failure (including transient `SecretStore` password unavailability when `ServerConfig != null`).
+    * `flushPendingScrobbles()`: drains rows chronologically (`ORDER BY played_at_ms ASC, id ASC`), deleting each row upon `AppResult.Success` (or dropping unrecoverable Subsonic error code `70` "Data not found" rows, and dropping server-rejected rows after `retryCount >= 5` retries) and stopping cleanly on transient network/auth errors.
   * `ScrobbleTelemetryHook` (`PlaybackTelemetryHook` from `2.6`) forwarding 5s play start (`submitNowPlaying`) and single-session completion (`submitCompletedScrobble`).
   * `ReconnectSyncFlusher` observing `ConnectivityObserver.observeIsOnline()` (app-scoped in `APP_BACKGROUND_SCOPE_QUALIFIER`, started idempotently in `NavifieldApplication.onCreate()`) over an extensible `OfflineQueueFlusher` list (`DisconnectCleaner` `PRIORITY_CANCEL_WORK`).
   * `ScrobblingSettingsSection` integrated into `SettingsViewModel` / `SettingsScreen` (toggle switch, pending count in `LabelMono`, and manual **Flush Now** action).
@@ -50,7 +50,8 @@ enum class StarItemType { TRACK, ALBUM }
 data class PendingScrobble(
     val id: Long,
     val trackId: String,
-    val playedAt: Instant
+    val playedAt: Instant,
+    val retryCount: Int = 0
 )
 
 data class PendingStarMutation(

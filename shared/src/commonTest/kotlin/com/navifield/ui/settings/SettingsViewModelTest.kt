@@ -315,6 +315,7 @@ class SettingsViewModelTest {
                     preferencesRepository = prefsRepo,
                     catalogSyncRepository = syncRepo,
                     dispatchers = dispatchers,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
                     scrobbleRepository = scrobbleRepo,
                 )
             advanceUntilIdle()
@@ -344,6 +345,38 @@ class SettingsViewModelTest {
             assertFalse(viewModel.uiState.value.isFlushingScrobbles)
             assertEquals(0, viewModel.uiState.value.pendingScrobbleCount)
             assertTrue(viewModel.uiState.value.scrobbleStatusText?.contains("3") == true)
+
+            // Pending count growing or toggling scrobbling resets scrobbleStatusText automatically
+            scrobbleRepo.pendingCount.value = 1
+            testScheduler.runCurrent()
+            assertEquals(null, viewModel.uiState.value.scrobbleStatusText)
+        }
+
+    @Test
+    fun scrobblingToggleChangeClearsExistingScrobbleStatusText() =
+        runTest(testDispatcher) {
+            val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
+            val authRepo = FakeAuthRepo(prefsRepo)
+            val syncRepo = FakeCatalogSyncRepo()
+            val scrobbleRepo = FakeScrobbleRepo(flushDeferred = CompletableDeferred(AppResult.Success(1)))
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = authRepo,
+                    preferencesRepository = prefsRepo,
+                    catalogSyncRepository = syncRepo,
+                    dispatchers = dispatchers,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
+                    scrobbleRepository = scrobbleRepo,
+                )
+            advanceUntilIdle()
+
+            viewModel.onFlushScrobblesNow()
+            advanceUntilIdle()
+            assertNotNull(viewModel.uiState.value.scrobbleStatusText)
+
+            viewModel.onScrobblingEnabledChanged(false)
+            advanceUntilIdle()
+            assertEquals(null, viewModel.uiState.value.scrobbleStatusText)
         }
 
     @Test
@@ -364,6 +397,7 @@ class SettingsViewModelTest {
                     preferencesRepository = prefsRepo,
                     catalogSyncRepository = syncRepo,
                     dispatchers = dispatchers,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
                     scrobbleRepository = scrobbleRepo,
                 )
             advanceUntilIdle()

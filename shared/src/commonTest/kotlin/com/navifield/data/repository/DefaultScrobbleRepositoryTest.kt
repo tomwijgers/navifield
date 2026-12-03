@@ -229,10 +229,71 @@ class DefaultScrobbleRepositoryTest {
             scope.cancel()
         }
 
+    @Test
+    fun flushDropsBadRowAfterFiveRetriesAndContinuesToSubsequentScrobbles() =
+        runTest {
+            val dao = FakeOfflineSyncQueueDao()
+            dao.insertScrobble(PendingScrobbleEntity(trackId = "tr-bad", playedAtMs = 1_000L))
+            dao.insertScrobble(PendingScrobbleEntity(trackId = "tr-good", playedAtMs = 2_000L))
+            val connectivity = FakeConnectivity(online = true)
+            val sentIds = mutableListOf<String>()
+            val engine =
+                MockEngine { request ->
+                    val id = request.url.parameters["id"].orEmpty()
+                    sentIds += id
+                    if (id == "tr-bad") {
+                        respond(
+                            """{"subsonic-response":{"status":"failed","error":{"code":10,"message":"Required parameter is missing"}}}""",
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    } else {
+                        respond(
+                            loadFixture("scrobble_ok.json"),
+                            HttpStatusCode.OK,
+                            headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    }
+                }
+            val repo = createRepo(dao, connectivity, engine)
+
+            repeat(4) { attempt ->
+                val result = repo.flushPendingScrobbles()
+                assertIs<AppResult.Failure>(result)
+                assertEquals(attempt + 1, dao.getPendingScrobblesChronological().first { it.trackId == "tr-bad" }.retryCount)
+            }
+
+            // 5th failure hits MAX_SCROBBLE_RETRIES = 5 -> drops tr-bad and flushes tr-good
+            val finalResult = repo.flushPendingScrobbles()
+            assertEquals(AppResult.Success(1), finalResult)
+            assertEquals(0, dao.observePendingScrobbleCount().first())
+            assertEquals(listOf("tr-bad", "tr-bad", "tr-bad", "tr-bad", "tr-bad", "tr-good"), sentIds)
+        }
+
+    @Test
+    fun transientNullPasswordWhileServerConfigExistsQueuesCompletedScrobbleInRoom() =
+        runTest {
+            val dao = FakeOfflineSyncQueueDao()
+            val connectivity = FakeConnectivity(online = true)
+            var apiCalls = 0
+            val engine =
+                MockEngine {
+                    apiCalls++
+                    respond(loadFixture("scrobble_ok.json"), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            val repo = createRepo(dao, connectivity, engine, password = null)
+
+            repo.submitCompletedScrobble("tr-transient-auth", Instant.fromEpochMilliseconds(9_000L))
+
+            assertEquals(0, apiCalls)
+            assertEquals(listOf("tr-transient-auth"), dao.getPendingScrobblesChronological().map { it.trackId })
+        }
+
     private fun createRepo(
         dao: FakeOfflineSyncQueueDao,
         connectivity: FakeConnectivity,
         engine: MockEngine,
+        password: String? = "secret",
     ): DefaultScrobbleRepository {
         val api = NavidromeFeedbackApi(HttpClientFactory.create(engine), DefaultSubsonicAuthSigner(SaltGenerator { "salt" }))
         return DefaultScrobbleRepository(
@@ -240,7 +301,7 @@ class DefaultScrobbleRepositoryTest {
             offlineSyncQueueDao = dao,
             preferencesDataStore = FakePreferencesDataStore(),
             preferencesRepository = FakePrefsRepo(config),
-            secretStore = FakeSecretStore("secret"),
+            secretStore = FakeSecretStore(password),
             connectivityObserver = connectivity,
         )
     }
@@ -305,6 +366,13 @@ class DefaultScrobbleRepositoryTest {
         override suspend fun deleteScrobbleById(id: Long) {
             scrobbles.removeAll { it.id == id }
             countFlow.value = scrobbles.size
+        }
+
+        override suspend fun incrementScrobbleRetryCount(id: Long) {
+            val idx = scrobbles.indexOfFirst { it.id == id }
+            if (idx >= 0) {
+                scrobbles[idx] = scrobbles[idx].copy(retryCount = scrobbles[idx].retryCount + 1)
+            }
         }
 
         override suspend fun upsertStarMutation(entity: PendingStarMutationEntity) = Unit

@@ -169,7 +169,7 @@ val MIGRATION_4_5: Migration =
     object : Migration(4, 5) {
         override fun migrate(connection: SQLiteConnection) {
             connection.execSQL(
-                "CREATE TABLE IF NOT EXISTS `pending_scrobbles` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `track_id` TEXT NOT NULL, `played_at_ms` INTEGER NOT NULL)",
+                "CREATE TABLE IF NOT EXISTS `pending_scrobbles` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `track_id` TEXT NOT NULL, `played_at_ms` INTEGER NOT NULL, `retry_count` INTEGER NOT NULL DEFAULT 0)",
             )
             connection.execSQL(
                 "CREATE INDEX IF NOT EXISTS `index_pending_scrobbles_played_at_ms` ON `pending_scrobbles` (`played_at_ms`)",
