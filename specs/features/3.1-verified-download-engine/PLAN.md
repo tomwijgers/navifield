@@ -3,7 +3,7 @@
 **Project:** Navifield  
 **Milestone:** 3 — Integrity-Verified Offline Downloads & 5-Track Lookahead Cache  
 **Feature ID:** `3.1`  
-**Dependencies:** `1.3`, `1.4`, `2.1`  
+**Dependencies:** `1.3`, `1.4`, `2.1`, `2.2`  
 **Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.2), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
 
 ---
@@ -69,7 +69,7 @@ shared/src/
     * `LOOKAHEAD`: `usableBytes >= 250L * 1024 * 1024` (returns `InsufficientStorage` so lookahead coordinator skips silently).
 * **Offline Source Priority & Uncached Skip (`FR-3.1-04`, `FR-3.1-05`):**
   * `OfflineFirstPlaybackSourceResolver` checks `PERMANENT` (verifies `file.exists() && file.length() > 0`, pruning stale DB row if missing), then `LOOKAHEAD` (same file existence check), then `RemoteStream` if `isOnline`, else `UnavailableOffline`.
-  * `AndroidMedia3PlaybackController` (`2.1`) handles `UnavailableOffline` by emitting `PlaybackEvent.OfflineTrackUnavailable(trackId)` and advancing to the next verified track or pausing cleanly.
+  * `AndroidMedia3PlaybackController` (`2.2`) handles `UnavailableOffline` by emitting `PlaybackEvent.OfflineTrackUnavailable(trackId)` and advancing to the next verified track or pausing cleanly.
 
 ---
 

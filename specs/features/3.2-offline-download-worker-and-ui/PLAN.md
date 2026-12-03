@@ -3,7 +3,7 @@
 **Project:** Navifield  
 **Milestone:** 3 — Integrity-Verified Offline Downloads & 5-Track Lookahead Cache  
 **Feature ID:** `3.2`  
-**Dependencies:** `1.6`, `2.3`, `3.1`  
+**Dependencies:** `1.6`, `2.4`, `2.5`, `3.1`  
 **Governed By:** [`CONSTITUTION.md`](../../CONSTITUTION.md) (v1.2), [`DESIGN_SYSTEM.md`](../../DESIGN_SYSTEM.md) (v1.2), [`SPEC.md`](./SPEC.md) (Ready v1.1)
 
 ---

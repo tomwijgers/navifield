@@ -6,7 +6,7 @@
 **Est. PR Size:** M/L  
 **Priority:** P1  
 **Status:** Ready v1.1  
-**Dependencies:** `1.6`, `2.3`, `3.1`  
+**Dependencies:** `1.6`, `2.4`, `2.5`, `3.1`  
 **Governed By:** `CONSTITUTION`, `DESIGN_SYSTEM`
 
 ## 1. Overview & Scope
@@ -16,7 +16,7 @@
   * Reference-counted `DownloadPin` Room table (`TRACK`, `ALBUM`, `PLAYLIST` pins referencing `Track` IDs) and `DownloadJob` queue state table.
   * `WorkManager` background download orchestrator (`OfflineDownloadWorker`) with foreground progress notification, bounded concurrency (max 2 parallel downloads), and **"Wi-Fi only explicit downloads"** Settings toggle (`WAITING_FOR_WIFI` state) in `PlaybackSettingsRepository`.
   * `OfflineDownloadManager` interface for enqueueing, retrying, cancelling, and removing track, album, or playlist downloads, plus `PlaylistTrackIdResolver` (supporting server playlists in `3.2` and local playlists in `4.1`).
-  * Download & delete actions on Track `⋮` overflow menus, Album Detail (`1.6`), Playlist Detail (`1.6`), and Now Playing (`2.3`).
+  * Download & delete actions on Track `⋮` overflow menus (`2.5`), Album Detail (`1.6`), Playlist Detail (`1.6`), and Now Playing (`2.4`).
   * Real-time status badges across track rows, album/playlist headers, and Mini-Player using `NavifieldTheme.colors`:
     * `StatusDownloading` (progress indicator)
     * `StatusOfflineVerified` (checkmark icon)
