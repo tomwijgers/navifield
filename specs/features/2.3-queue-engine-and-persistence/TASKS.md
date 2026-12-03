@@ -22,7 +22,7 @@
   * **Acceptance Criteria Covered:** `FR-2.3-01`, `FR-2.3-02`, `BR-2.3-01`, `BR-2.3-03`, `AC-2.3-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.3-02: Upgrade `NavifieldDatabase` to v3 with queue persistence entities, DAOs, and `MIGRATION_2_3`**
+- [x] **T-2.3-02: Upgrade `NavifieldDatabase` to v3 with queue persistence entities, DAOs, and `MIGRATION_2_3`**
   * **Commit unit:** Single commit after `T-2.3-01`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/local/QueuePersistenceMigrationTest.kt` (Robolectric + Room) verifying:
