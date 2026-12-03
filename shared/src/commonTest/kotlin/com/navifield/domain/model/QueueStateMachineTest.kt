@@ -131,6 +131,36 @@ class QueueStateMachineTest {
         assertNull(machine.currentState().items.firstOrNull())
     }
 
+    @Test
+    fun appendTracksWhenShuffleEnabledShufflesAddedBatchAfterExistingItems() {
+        val tracks = (1..6).map { sampleTrack("tr-$it") }
+        val machine = createMachine()
+        val unshuffledMachine = createMachine()
+
+        // First populate an empty queue with shuffle enabled via setQueue + appendTracks
+        machine.setQueue(listOf(tracks[0]), startIndex = 0, shuffle = true)
+        val batch = tracks.drop(1)
+        machine.appendTracks(batch)
+
+        val state = machine.currentState()
+        assertEquals("tr-1", state.items.first().track.id)
+        assertEquals(0, state.currentIndex)
+        assertEquals(tracks.map { it.id }, machine.linearItems().map { it.track.id })
+        assertEquals(batch.map { it.id }.toSet(), state.items.drop(1).map { it.track.id }.toSet())
+        assertNotEquals(batch.map { it.id }, state.items.drop(1).map { it.track.id })
+
+        // Appending multiple tracks to an already-shuffled empty queue also shuffles the added batch
+        unshuffledMachine.setQueue(listOf(tracks[0]), startIndex = 0, shuffle = true)
+        unshuffledMachine.removeItem(unshuffledMachine.currentState().items.first().queueEntryId)
+        unshuffledMachine.appendTracks(batch)
+        val fromEmptyShuffled = unshuffledMachine.currentState()
+        assertTrue(fromEmptyShuffled.shuffleEnabled)
+        assertEquals(0, fromEmptyShuffled.currentIndex)
+        assertEquals(batch.map { it.id }.toSet(), fromEmptyShuffled.items.map { it.track.id }.toSet())
+        assertEquals(batch.map { it.id }, unshuffledMachine.linearItems().map { it.track.id })
+        assertNotEquals(batch.map { it.id }, fromEmptyShuffled.items.map { it.track.id })
+    }
+
     private fun createMachine(): QueueStateMachine {
         var nextId = 0
         return QueueStateMachine(

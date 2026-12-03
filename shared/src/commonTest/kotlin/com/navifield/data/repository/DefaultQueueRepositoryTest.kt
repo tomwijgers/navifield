@@ -27,6 +27,7 @@ import kotlinx.datetime.Instant
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -192,6 +193,71 @@ class DefaultQueueRepositoryTest {
             assertEquals(1, restored.state.currentIndex)
             assertEquals(0L, restored.positionMs)
             assertEquals(0L, controller.syncCalls.last().startPositionMs)
+        }
+
+    @Test
+    fun setQueueEmptyListClearsPersistedQueueTables() =
+        runTest {
+            val controller = FakePlaybackController()
+            val dao = FakeQueuePersistenceDao()
+            val repo = createRepository(controller, dao)
+
+            repo.setQueue(listOf(sampleTrack("tr-1")), startIndex = 0, shuffle = false)
+            assertNotNull(dao.state)
+            assertEquals(1, dao.items.size)
+
+            repo.setQueue(emptyList(), startIndex = 0, shuffle = false)
+            assertNull(dao.state)
+            assertTrue(dao.items.isEmpty())
+            assertEquals(1, controller.clearCalls)
+        }
+
+    @Test
+    fun pausedPositionJumpPersistsSignificantSeekAndSkipsSmallJitter() =
+        runTest {
+            val controller = FakePlaybackController()
+            val dao = FakeQueuePersistenceDao()
+            val track = sampleTrack("tr-1")
+            val repo = createRepository(controller, dao)
+
+            repo.setQueue(listOf(track), startIndex = 0, shuffle = false)
+            controller.emitState(PlaybackSnapshot(track, PlaybackStatus.Paused, 10_000L, 180_000L, null, null, playWhenReady = false))
+            runCurrent()
+            val afterPauseCount = dao.positionUpdates.size
+            assertEquals(10_000L, dao.positionUpdates.last())
+
+            // Sub-threshold paused update should not trigger extra DB write
+            controller.emitState(PlaybackSnapshot(track, PlaybackStatus.Paused, 10_500L, 180_000L, null, null, playWhenReady = false))
+            runCurrent()
+            assertEquals(afterPauseCount, dao.positionUpdates.size)
+
+            // Significant paused seek (>= 2s) persists immediately
+            controller.emitState(PlaybackSnapshot(track, PlaybackStatus.Paused, 42_000L, 180_000L, null, null, playWhenReady = false))
+            runCurrent()
+            assertEquals(afterPauseCount + 1, dao.positionUpdates.size)
+            assertEquals(42_000L, dao.positionUpdates.last())
+        }
+
+    @Test
+    fun removingActiveTrackDuringBufferingPreservesPlayWhenReadyIntent() =
+        runTest {
+            val controller = FakePlaybackController()
+            val dao = FakeQueuePersistenceDao()
+            val t1 = sampleTrack("tr-1")
+            val t2 = sampleTrack("tr-2")
+            val t3 = sampleTrack("tr-3")
+            val repo = createRepository(controller, dao)
+
+            repo.setQueue(listOf(t1, t2, t3), startIndex = 0, shuffle = false)
+            controller.emitState(PlaybackSnapshot(t1, PlaybackStatus.Buffering, 0L, 180_000L, null, null, playWhenReady = true))
+            val firstEntryId = repo.observeQueue().first().items.first().queueEntryId
+            repo.removeItem(firstEntryId)
+            assertEquals(true, controller.syncCalls.last().autoPlay)
+
+            controller.emitState(PlaybackSnapshot(t2, PlaybackStatus.Buffering, 0L, 180_000L, null, null, playWhenReady = false))
+            val secondEntryId = repo.observeQueue().first().items.first().queueEntryId
+            repo.removeItem(secondEntryId)
+            assertEquals(false, controller.syncCalls.last().autoPlay)
         }
 
     private fun TestScope.createRepository(

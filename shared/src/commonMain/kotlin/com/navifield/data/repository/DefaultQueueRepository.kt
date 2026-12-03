@@ -26,9 +26,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import kotlin.math.abs
 import kotlin.random.Random
 
 private const val POSITION_SAVE_THROTTLE_MS = 5_000L
+private const val PAUSED_SEEK_PERSIST_THRESHOLD_MS = 2_000L
 
 /**
  * Room-backed [QueueRepository] synchronizing [QueueStateMachine] mutations with [PlaybackController],
@@ -89,10 +91,11 @@ class DefaultQueueRepository(
             _queueState.value = state
             lastPersistedPositionMs = 0L
             lastPositionWriteAtMs = nowMsProvider()
-            persistQueueAndStateLocked(state, positionMs = 0L)
             if (state.items.isEmpty()) {
+                queuePersistenceDao.clearAll()
                 playbackController.clearPlayback()
             } else {
+                persistQueueAndStateLocked(state, positionMs = 0L)
                 playbackController.syncQueue(
                     tracks = state.items.map { it.track },
                     currentIndex = state.currentIndex,
@@ -163,7 +166,10 @@ class DefaultQueueRepository(
 
     override suspend fun removeItem(queueEntryId: String) {
         queueMutex.withLock {
-            val wasPlaying = playbackController.state.value.status is PlaybackStatus.Playing
+            val snapshot = playbackController.state.value
+            val wasPlaying =
+                snapshot.status is PlaybackStatus.Playing ||
+                    (snapshot.status is PlaybackStatus.Buffering && snapshot.playWhenReady)
             val outcome = stateMachine.removeItem(queueEntryId)
             if (outcome is QueueRemoveOutcome.NotFound) return@withLock
 
@@ -381,7 +387,11 @@ class DefaultQueueRepository(
                 when {
                     trackId == null -> false
                     prevTrack != null && trackId != prevTrack -> true
-                    status is PlaybackStatus.Paused && prevStatus !is PlaybackStatus.Paused -> true
+                    status is PlaybackStatus.Paused &&
+                        (
+                            prevStatus !is PlaybackStatus.Paused ||
+                                abs(positionMs - lastPersistedPositionMs) >= PAUSED_SEEK_PERSIST_THRESHOLD_MS
+                        ) -> true
                     status is PlaybackStatus.Playing &&
                         (lastPositionWriteAtMs == Long.MIN_VALUE || nowMs - lastPositionWriteAtMs >= POSITION_SAVE_THROTTLE_MS) -> true
                     else -> false

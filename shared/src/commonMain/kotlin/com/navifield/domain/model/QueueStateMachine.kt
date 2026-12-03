@@ -141,7 +141,13 @@ class QueueStateMachine(
             }
         val wasEmpty = activeOrder.isEmpty()
         linearOrder.addAll(created)
-        activeOrder.addAll(created)
+        val orderToAppend =
+            if (shuffleEnabled && created.size > 1) {
+                created.shuffled(random)
+            } else {
+                created
+            }
+        activeOrder.addAll(orderToAppend)
         if (wasEmpty) {
             currentIndex = 0
         }
