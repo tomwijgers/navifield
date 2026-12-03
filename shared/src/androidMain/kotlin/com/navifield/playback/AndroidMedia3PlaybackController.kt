@@ -71,7 +71,7 @@ class AndroidMedia3PlaybackController(
     private var lastActiveTrackId: String? = null
     private var lastKnownPositionMs: Long = 0L
     private var pendingExplicitSkipTrackId: String? = null
-    private var isInternalQueueMutation = false
+    private val pendingInternalSeekIndices = ArrayDeque<Int>()
 
     private val _state =
         MutableStateFlow(
@@ -104,7 +104,9 @@ class AndroidMedia3PlaybackController(
                 val newIndex = activePlayer.currentMediaItemIndex
                 val newTrackId = mediaItem?.mediaId
 
-                if (previousTrackId != null && previousTrackId != newTrackId) {
+                if (previousTrackId != null && reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+                    _events.tryEmit(PlaybackEvent.TrackCompleted(previousTrackId, nowProvider()))
+                } else if (previousTrackId != null && previousTrackId != newTrackId) {
                     if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
                         _events.tryEmit(PlaybackEvent.TrackCompleted(previousTrackId, nowProvider()))
                     } else if (
@@ -117,7 +119,17 @@ class AndroidMedia3PlaybackController(
                 }
                 pendingExplicitSkipTrackId = null
 
-                if (!isInternalQueueMutation &&
+                val internalSeekMatchIndex =
+                    if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
+                        pendingInternalSeekIndices.indexOf(newIndex)
+                    } else {
+                        -1
+                    }
+                if (internalSeekMatchIndex >= 0) {
+                    pendingInternalSeekIndices.removeAt(internalSeekMatchIndex)
+                }
+
+                if (internalSeekMatchIndex < 0 &&
                     (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
                         reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) &&
                     newIndex >= 0
@@ -125,7 +137,9 @@ class AndroidMedia3PlaybackController(
                     _events.tryEmit(PlaybackEvent.TrackIndexChanged(newIndex))
                 }
 
-                if (newTrackId != null && newTrackId != previousTrackId) {
+                if (newTrackId != null &&
+                    (newTrackId != previousTrackId || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
+                ) {
                     _events.tryEmit(PlaybackEvent.TrackStarted(newTrackId, nowProvider()))
                 }
                 lastActiveTrackId = newTrackId
@@ -146,6 +160,15 @@ class AndroidMedia3PlaybackController(
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                val activePlayer = player ?: return
+                updateTickerState(activePlayer)
+                publishSnapshot(activePlayer)
+            }
+
+            override fun onPlayWhenReadyChanged(
+                playWhenReady: Boolean,
+                reason: Int,
+            ) {
                 val activePlayer = player ?: return
                 updateTickerState(activePlayer)
                 publishSnapshot(activePlayer)
@@ -187,6 +210,7 @@ class AndroidMedia3PlaybackController(
                         durationMs = resolveDurationMs(activePlayer, currentTrack),
                         qualityLabel = resolvedInfo?.qualityLabel,
                         sourceTier = resolvedInfo?.sourceTier,
+                        playWhenReady = activePlayer.playWhenReady,
                     )
             }
         }
@@ -220,41 +244,40 @@ class AndroidMedia3PlaybackController(
                 return@withLock
             }
             val safeIndex = currentIndex.coerceIn(0, tracks.lastIndex)
+            val activeIds = tracks.mapTo(hashSetOf()) { it.id }
             trackLookupRegistry.register(tracks)
+            trackLookupRegistry.retainOnly(activeIds)
+            resolvedMetadataRegistry.retainOnly(activeIds)
 
             val activePlayer = ensureConnected()
             val mediaItems = tracks.map(Media3MetadataMapper::toMediaItem)
 
             withContext(dispatchers.main) {
                 currentTracks = tracks
-                isInternalQueueMutation = true
-                try {
-                    val activeId = activePlayer.currentMediaItem?.mediaId
-                    val targetId = tracks[safeIndex].id
-                    val canMutateSeamlessly =
-                        startPositionMs == null &&
-                            activePlayer.mediaItemCount > 0 &&
-                            activeId == targetId
+                val activeId = activePlayer.currentMediaItem?.mediaId
+                val targetId = tracks[safeIndex].id
+                val canMutateSeamlessly =
+                    startPositionMs == null &&
+                        activePlayer.mediaItemCount > 0 &&
+                        activeId == targetId
 
-                    if (canMutateSeamlessly) {
-                        syncAroundCurrentItem(activePlayer, mediaItems, safeIndex)
-                        if (autoPlay != null) {
-                            activePlayer.playWhenReady = autoPlay
-                        }
-                    } else {
-                        val resumePos = (startPositionMs ?: 0L).coerceAtLeast(0L)
-                        activePlayer.setMediaItems(mediaItems, safeIndex, resumePos)
-                        activePlayer.prepare()
-                        if (autoPlay != null) {
-                            activePlayer.playWhenReady = autoPlay
-                        }
+                if (canMutateSeamlessly) {
+                    syncAroundCurrentItem(activePlayer, mediaItems, safeIndex)
+                    if (autoPlay != null) {
+                        activePlayer.playWhenReady = autoPlay
                     }
-                    lastKnownPositionMs = activePlayer.currentPosition.coerceAtLeast(0L)
-                    updateTickerState(activePlayer)
-                    publishSnapshot(activePlayer)
-                } finally {
-                    isInternalQueueMutation = false
+                } else {
+                    pendingInternalSeekIndices.clear()
+                    val resumePos = (startPositionMs ?: 0L).coerceAtLeast(0L)
+                    activePlayer.setMediaItems(mediaItems, safeIndex, resumePos)
+                    activePlayer.prepare()
+                    if (autoPlay != null) {
+                        activePlayer.playWhenReady = autoPlay
+                    }
                 }
+                lastKnownPositionMs = activePlayer.currentPosition.coerceAtLeast(0L)
+                updateTickerState(activePlayer)
+                publishSnapshot(activePlayer)
             }
         }
     }
@@ -342,9 +365,13 @@ class AndroidMedia3PlaybackController(
             if (index !in 0 until activePlayer.mediaItemCount) return@launch
             val currentId = activePlayer.currentMediaItem?.mediaId ?: lastActiveTrackId
             val elapsed = activePlayer.currentPosition.coerceAtLeast(0L)
-            if (currentId != null && index != activePlayer.currentMediaItemIndex && elapsed < EARLY_SKIP_THRESHOLD_MS) {
+            val currentIdx = activePlayer.currentMediaItemIndex
+            if (currentId != null && index != currentIdx && elapsed < EARLY_SKIP_THRESHOLD_MS) {
                 pendingExplicitSkipTrackId = currentId
                 _events.tryEmit(PlaybackEvent.EarlySkip(currentId, elapsed))
+            }
+            if (index != currentIdx) {
+                pendingInternalSeekIndices.addLast(index)
             }
             activePlayer.seekTo(index, 0L)
             publishSnapshot(activePlayer)
@@ -367,19 +394,15 @@ class AndroidMedia3PlaybackController(
         lastActiveTrackId = null
         lastKnownPositionMs = 0L
         pendingExplicitSkipTrackId = null
+        pendingInternalSeekIndices.clear()
         trackLookupRegistry.clear()
         resolvedMetadataRegistry.clear()
 
         val activePlayer = player
         if (activePlayer != null) {
             withContext(dispatchers.main) {
-                isInternalQueueMutation = true
-                try {
-                    activePlayer.stop()
-                    activePlayer.clearMediaItems()
-                } finally {
-                    isInternalQueueMutation = false
-                }
+                activePlayer.stop()
+                activePlayer.clearMediaItems()
             }
         }
         _state.value =
@@ -429,19 +452,63 @@ class AndroidMedia3PlaybackController(
             activePlayer.setMediaItems(targetItems, targetCurrentIndex, activePlayer.currentPosition.coerceAtLeast(0L))
             return
         }
-        if (currentIdx + 1 < activePlayer.mediaItemCount) {
-            activePlayer.removeMediaItems(currentIdx + 1, activePlayer.mediaItemCount)
+        // Diff suffix after active item first so currentIdx stays stable while mutating upcoming items.
+        diffRange(
+            activePlayer = activePlayer,
+            start = currentIdx + 1,
+            existingEnd = activePlayer.mediaItemCount,
+            targetSlice = targetItems.subList(targetCurrentIndex + 1, targetItems.size),
+        )
+        // Diff prefix before active item second so active item remains intact.
+        diffRange(
+            activePlayer = activePlayer,
+            start = 0,
+            existingEnd = currentIdx,
+            targetSlice = targetItems.subList(0, targetCurrentIndex),
+        )
+    }
+
+    private fun diffRange(
+        activePlayer: Player,
+        start: Int,
+        existingEnd: Int,
+        targetSlice: List<MediaItem>,
+    ) {
+        val currentIds = (start until existingEnd).mapTo(mutableListOf()) { activePlayer.getMediaItemAt(it).mediaId }
+        val needed = mutableMapOf<String, Int>()
+        targetSlice.forEach { item ->
+            val id = item.mediaId
+            needed[id] = (needed[id] ?: 0) + 1
         }
-        if (currentIdx > 0) {
-            activePlayer.removeMediaItems(0, currentIdx)
+        val toRemove = mutableListOf<Int>()
+        for (offset in currentIds.indices) {
+            val id = currentIds[offset]
+            val remaining = needed[id] ?: 0
+            if (remaining > 0) {
+                needed[id] = remaining - 1
+            } else {
+                toRemove += offset
+            }
         }
-        // Now active item sits at index 0.
-        if (targetCurrentIndex > 0) {
-            activePlayer.addMediaItems(0, targetItems.subList(0, targetCurrentIndex))
+        for (offset in toRemove.asReversed()) {
+            activePlayer.removeMediaItem(start + offset)
+            currentIds.removeAt(offset)
         }
-        val postInsertStart = targetCurrentIndex + 1
-        if (postInsertStart < targetItems.size) {
-            activePlayer.addMediaItems(postInsertStart, targetItems.subList(postInsertStart, targetItems.size))
+        for (k in targetSlice.indices) {
+            val targetItem = targetSlice[k]
+            val targetId = targetItem.mediaId
+            if (k < currentIds.size && currentIds[k] == targetId) {
+                continue
+            }
+            val existingRelIdx = ((k + 1) until currentIds.size).firstOrNull { currentIds[it] == targetId }
+            if (existingRelIdx != null) {
+                activePlayer.moveMediaItem(start + existingRelIdx, start + k)
+                val movedId = currentIds.removeAt(existingRelIdx)
+                currentIds.add(k, movedId)
+            } else {
+                activePlayer.addMediaItem(start + k, targetItem)
+                currentIds.add(k, targetId)
+            }
         }
     }
 
@@ -489,6 +556,7 @@ class AndroidMedia3PlaybackController(
                 durationMs = resolveDurationMs(activePlayer, currentTrack),
                 qualityLabel = resolvedInfo?.qualityLabel,
                 sourceTier = resolvedInfo?.sourceTier,
+                playWhenReady = activePlayer.playWhenReady,
             )
     }
 
@@ -515,6 +583,9 @@ class AndroidMedia3PlaybackController(
     private fun mapPlaybackError(error: PlaybackException): DomainError {
         findCause<OfflineTrackUnavailableException>(error)?.let {
             return DomainError.NetworkUnavailable
+        }
+        findCause<PlaybackSourceResolutionException>(error)?.let { sourceError ->
+            return sourceError.domainError
         }
         findCause<HttpDataSource.InvalidResponseCodeException>(error)?.let { http ->
             return if (http.responseCode == 401 || http.responseCode == 403) {

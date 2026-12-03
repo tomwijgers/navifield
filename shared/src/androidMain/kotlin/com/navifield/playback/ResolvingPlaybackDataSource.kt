@@ -8,6 +8,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.navifield.domain.model.DomainError
 import com.navifield.domain.model.ResolvedMediaSource
 import com.navifield.domain.model.StorageTier
 import com.navifield.domain.model.Track
@@ -17,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.ConcurrentHashMap
 
 data class ResolvedTrackInfo(
@@ -29,6 +31,11 @@ class OfflineTrackUnavailableException(
     message: String = "Track $trackId is unavailable offline",
 ) : IOException(message)
 
+class PlaybackSourceResolutionException(
+    val domainError: DomainError,
+    message: String = "Failed to resolve playback source",
+) : IOException(message)
+
 class TrackLookupRegistry {
     private val tracks = ConcurrentHashMap<String, Track>()
 
@@ -37,6 +44,10 @@ class TrackLookupRegistry {
     }
 
     fun get(trackId: String): Track? = tracks[trackId]
+
+    fun retainOnly(activeTrackIds: Set<String>) {
+        tracks.keys.retainAll(activeTrackIds)
+    }
 
     fun clear() {
         tracks.clear()
@@ -57,6 +68,10 @@ class ResolvedTrackMetadataRegistry {
 
     fun remove(trackId: String) {
         resolved.remove(trackId)
+    }
+
+    fun retainOnly(activeTrackIds: Set<String>) {
+        resolved.keys.retainAll(activeTrackIds)
     }
 
     fun clear() {
@@ -96,11 +111,16 @@ class ResolvingPlaybackDataSource private constructor() {
                             throw OfflineTrackUnavailableException(trackId, "Track $trackId not found in playback registry")
                         }
                 val source =
-                    runBlocking {
-                        playbackSourceResolver.resolve(
-                            track = track,
-                            isOnline = connectivityObserver.isCurrentlyOnline(),
-                        )
+                    try {
+                        runBlocking {
+                            playbackSourceResolver.resolve(
+                                track = track,
+                                isOnline = connectivityObserver.isCurrentlyOnline(),
+                            )
+                        }
+                    } catch (e: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        throw InterruptedIOException("Playback source resolution interrupted").apply { initCause(e) }
                     }
                 when (source) {
                     is ResolvedMediaSource.RemoteStream -> {
@@ -116,6 +136,10 @@ class ResolvingPlaybackDataSource private constructor() {
                             ResolvedTrackInfo(qualityLabel = source.qualityLabel, sourceTier = source.tier),
                         )
                         dataSpec.withUri(Uri.fromFile(File(source.filePath)))
+                    }
+                    is ResolvedMediaSource.Error -> {
+                        resolvedMetadataRegistry.remove(trackId)
+                        throw PlaybackSourceResolutionException(source.error)
                     }
                     ResolvedMediaSource.UnavailableOffline -> {
                         resolvedMetadataRegistry.remove(trackId)

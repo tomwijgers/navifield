@@ -69,23 +69,25 @@ class AndroidMedia3PlaybackControllerTest {
             val controller = createController(fakePlayer)
             val tracks = listOf(sampleTrack("tr-1"), sampleTrack("tr-2"))
 
-            controller.playTracks(tracks, startIndex = 1)
-            flushPlayer()
-            assertEquals(1, fakePlayer.currentMediaItemIndex)
+            try {
+                controller.playTracks(tracks, startIndex = 1)
+                flushPlayer()
+                assertEquals(1, fakePlayer.currentMediaItemIndex)
 
-            fakePlayer.positionMs = 5_500L
-            controller.skipPrevious()
-            flushPlayer()
-            assertEquals(1, fakePlayer.currentMediaItemIndex)
-            assertEquals(0L, fakePlayer.positionMs)
+                fakePlayer.positionMs = 5_500L
+                controller.skipPrevious()
+                flushPlayer()
+                assertEquals(1, fakePlayer.currentMediaItemIndex)
+                assertEquals(0L, fakePlayer.positionMs)
 
-            fakePlayer.positionMs = 2_000L
-            controller.skipPrevious()
-            flushPlayer()
-            assertEquals(0, fakePlayer.currentMediaItemIndex)
-
-            controller.clearPlayback()
-            flushPlayer()
+                fakePlayer.positionMs = 2_000L
+                controller.skipPrevious()
+                flushPlayer()
+                assertEquals(0, fakePlayer.currentMediaItemIndex)
+            } finally {
+                controller.clearPlayback()
+                flushPlayer()
+            }
         }
 
     @Test
@@ -98,26 +100,96 @@ class AndroidMedia3PlaybackControllerTest {
             val t3 = sampleTrack("tr-3")
             val t4 = sampleTrack("tr-4")
 
-            controller.playTracks(listOf(t1, t2, t3), startIndex = 1)
-            flushPlayer()
-            fakePlayer.positionMs = 42_000L
-            fakePlayer.setMediaItemsCalls = 0
+            try {
+                controller.playTracks(listOf(t1, t2, t3), startIndex = 1)
+                flushPlayer()
+                fakePlayer.positionMs = 42_000L
+                fakePlayer.setMediaItemsCalls = 0
+                fakePlayer.removeMediaItemsCalls = 0
+                val nextTrackUidBeforeEdit = fakePlayer.entries[2].uid
 
-            controller.syncQueue(
-                tracks = listOf(t1, t2, t4),
-                currentIndex = 1,
-                startPositionMs = null,
-                autoPlay = null,
-            )
-            flushPlayer()
+                // Appending t4 leaves existing next track t3 untouched in place without remove/re-add.
+                controller.syncQueue(
+                    tracks = listOf(t1, t2, t3, t4),
+                    currentIndex = 1,
+                    startPositionMs = null,
+                    autoPlay = null,
+                )
+                flushPlayer()
 
-            assertEquals(0, fakePlayer.setMediaItemsCalls)
-            assertEquals(listOf("tr-1", "tr-2", "tr-4"), fakePlayer.entries.map { it.item.mediaId })
-            assertEquals(1, fakePlayer.currentMediaItemIndex)
-            assertEquals(42_000L, fakePlayer.positionMs)
+                assertEquals(0, fakePlayer.setMediaItemsCalls)
+                assertEquals(0, fakePlayer.removeMediaItemsCalls)
+                assertEquals(listOf("tr-1", "tr-2", "tr-3", "tr-4"), fakePlayer.entries.map { it.item.mediaId })
+                assertEquals(nextTrackUidBeforeEdit, fakePlayer.entries[2].uid)
+                assertEquals(1, fakePlayer.currentMediaItemIndex)
+                assertEquals(42_000L, fakePlayer.positionMs)
 
-            controller.clearPlayback()
-            flushPlayer()
+                // Reordering upcoming [t3, t4] -> [t4, t3] uses move rather than recreating entries.
+                val t4Uid = fakePlayer.entries[3].uid
+                controller.syncQueue(
+                    tracks = listOf(t1, t2, t4, t3),
+                    currentIndex = 1,
+                    startPositionMs = null,
+                    autoPlay = null,
+                )
+                flushPlayer()
+                assertEquals(listOf("tr-1", "tr-2", "tr-4", "tr-3"), fakePlayer.entries.map { it.item.mediaId })
+                assertEquals(t4Uid, fakePlayer.entries[2].uid)
+                assertEquals(nextTrackUidBeforeEdit, fakePlayer.entries[3].uid)
+            } finally {
+                controller.clearPlayback()
+                flushPlayer()
+            }
+        }
+
+    @Test
+    fun repeatOneEmitsTrackCompletedAndTrackStartedAndSkipToIndexSuppressesTrackIndexChanged() =
+        runTest(testDispatcher) {
+            val fakePlayer = FakeMedia3Player()
+            val trackRegistry = TrackLookupRegistry()
+            val resolvedRegistry = ResolvedTrackMetadataRegistry()
+            val controller = createController(fakePlayer, resolvedRegistry, trackRegistry)
+            val t1 = sampleTrack("tr-1")
+            val t2 = sampleTrack("tr-2")
+
+            try {
+                controller.events.test {
+                    controller.playTracks(listOf(t1, t2), startIndex = 0)
+                    flushPlayer()
+                    assertTrue(awaitItem() is PlaybackEvent.TrackStarted)
+                    assertTrue(controller.state.value.playWhenReady)
+
+                    fakePlayer.positionMs = 180_000L
+                    fakePlayer.simulateRepeatSameTrack()
+                    flushPlayer()
+
+                    val completed = awaitItem()
+                    assertTrue(completed is PlaybackEvent.TrackCompleted)
+                    assertEquals("tr-1", (completed as PlaybackEvent.TrackCompleted).trackId)
+                    val restarted = awaitItem()
+                    assertTrue(restarted is PlaybackEvent.TrackStarted)
+                    assertEquals("tr-1", (restarted as PlaybackEvent.TrackStarted).trackId)
+
+                    fakePlayer.positionMs = 50_000L
+                    controller.skipToIndex(1)
+                    flushPlayer()
+                    val nextStarted = awaitItem()
+                    assertTrue(nextStarted is PlaybackEvent.TrackStarted)
+                    assertEquals("tr-2", (nextStarted as PlaybackEvent.TrackStarted).trackId)
+                    expectNoEvents()
+                    cancelAndIgnoreRemainingEvents()
+                }
+
+                // Pruning registries removes tracks dropped from syncQueue
+                controller.syncQueue(listOf(t2), currentIndex = 0, startPositionMs = 0L, autoPlay = false)
+                flushPlayer()
+                assertEquals(null, trackRegistry.get("tr-1"))
+                assertEquals(t2, trackRegistry.get("tr-2"))
+                assertEquals(false, controller.state.value.playWhenReady)
+            } finally {
+                controller.clearPlayback()
+                flushPlayer()
+            }
         }
 
     @Test
@@ -132,50 +204,52 @@ class AndroidMedia3PlaybackControllerTest {
             val controller = createController(fakePlayer, resolvedRegistry)
             val tracks = listOf(sampleTrack("tr-1"), sampleTrack("tr-2"))
 
-            controller.events.test {
-                controller.playTracks(tracks, startIndex = 0)
+            try {
+                controller.events.test {
+                    controller.playTracks(tracks, startIndex = 0)
+                    flushPlayer()
+                    val started = awaitItem()
+                    assertTrue(started is PlaybackEvent.TrackStarted)
+                    assertEquals("tr-1", (started as PlaybackEvent.TrackStarted).trackId)
+
+                    fakePlayer.positionMs = 10_000L
+                    controller.skipNext()
+                    flushPlayer()
+
+                    val earlySkip = awaitItem()
+                    assertEquals(PlaybackEvent.EarlySkip("tr-1", 10_000L), earlySkip)
+                    val secondStart = awaitItem()
+                    assertTrue(secondStart is PlaybackEvent.TrackStarted)
+                    assertEquals("tr-2", (secondStart as PlaybackEvent.TrackStarted).trackId)
+
+                    fakePlayer.positionMs = 180_000L
+                    fakePlayer.simulateAutoAdvance(toIndex = 0)
+                    flushPlayer()
+
+                    val completed = awaitItem()
+                    assertTrue(completed is PlaybackEvent.TrackCompleted)
+                    assertEquals("tr-2", (completed as PlaybackEvent.TrackCompleted).trackId)
+                    val indexChanged = awaitItem()
+                    assertEquals(PlaybackEvent.TrackIndexChanged(0), indexChanged)
+                    val thirdStart = awaitItem()
+                    assertTrue(thirdStart is PlaybackEvent.TrackStarted)
+
+                    fakePlayer.simulateError(
+                        PlaybackException(
+                            "offline",
+                            OfflineTrackUnavailableException("tr-1"),
+                            PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+                        ),
+                    )
+                    flushPlayer()
+                    val unavailable = awaitItem()
+                    assertEquals(PlaybackEvent.OfflineTrackUnavailable("tr-1"), unavailable)
+                    cancelAndIgnoreRemainingEvents()
+                }
+            } finally {
+                controller.clearPlayback()
                 flushPlayer()
-                val started = awaitItem()
-                assertTrue(started is PlaybackEvent.TrackStarted)
-                assertEquals("tr-1", (started as PlaybackEvent.TrackStarted).trackId)
-
-                fakePlayer.positionMs = 10_000L
-                controller.skipNext()
-                flushPlayer()
-
-                val earlySkip = awaitItem()
-                assertEquals(PlaybackEvent.EarlySkip("tr-1", 10_000L), earlySkip)
-                val secondStart = awaitItem()
-                assertTrue(secondStart is PlaybackEvent.TrackStarted)
-                assertEquals("tr-2", (secondStart as PlaybackEvent.TrackStarted).trackId)
-
-                fakePlayer.positionMs = 180_000L
-                fakePlayer.simulateAutoAdvance(toIndex = 0)
-                flushPlayer()
-
-                val completed = awaitItem()
-                assertTrue(completed is PlaybackEvent.TrackCompleted)
-                assertEquals("tr-2", (completed as PlaybackEvent.TrackCompleted).trackId)
-                val indexChanged = awaitItem()
-                assertEquals(PlaybackEvent.TrackIndexChanged(0), indexChanged)
-                val thirdStart = awaitItem()
-                assertTrue(thirdStart is PlaybackEvent.TrackStarted)
-
-                fakePlayer.simulateError(
-                    PlaybackException(
-                        "offline",
-                        OfflineTrackUnavailableException("tr-1"),
-                        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
-                    ),
-                )
-                flushPlayer()
-                val unavailable = awaitItem()
-                assertEquals(PlaybackEvent.OfflineTrackUnavailable("tr-1"), unavailable)
-                cancelAndIgnoreRemainingEvents()
             }
-
-            controller.clearPlayback()
-            flushPlayer()
         }
 
     @Test
@@ -183,49 +257,61 @@ class AndroidMedia3PlaybackControllerTest {
         runTest(testDispatcher) {
             val fakePlayer = FakeMedia3Player()
             val controller = createController(fakePlayer)
-            controller.playTracks(listOf(sampleTrack("tr-1")), startIndex = 0)
-            flushPlayer()
+            try {
+                controller.playTracks(listOf(sampleTrack("tr-1")), startIndex = 0)
+                flushPlayer()
 
-            fakePlayer.simulateError(
-                PlaybackException(
-                    "unauth",
-                    HttpDataSource.InvalidResponseCodeException(
-                        401,
-                        "Unauthorized",
-                        null,
-                        emptyMap(),
-                        DataSpec(android.net.Uri.parse("https://music.example.com/rest/stream")),
-                        ByteArray(0),
+                fakePlayer.simulateError(
+                    PlaybackException(
+                        "unauth",
+                        HttpDataSource.InvalidResponseCodeException(
+                            401,
+                            "Unauthorized",
+                            null,
+                            emptyMap(),
+                            DataSpec(android.net.Uri.parse("https://music.example.com/rest/stream")),
+                            ByteArray(0),
+                        ),
+                        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
                     ),
-                    PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
-                ),
-            )
-            flushPlayer()
-            assertEquals(PlaybackStatus.Error(DomainError.Unauthorized), controller.state.value.status)
+                )
+                flushPlayer()
+                assertEquals(PlaybackStatus.Error(DomainError.Unauthorized), controller.state.value.status)
 
-            fakePlayer.simulateError(
-                PlaybackException(
-                    "tls",
-                    SSLHandshakeException("Cert untrusted"),
-                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-                ),
-            )
-            flushPlayer()
-            assertTrue(controller.state.value.status is PlaybackStatus.Error)
-            assertTrue((controller.state.value.status as PlaybackStatus.Error).error is DomainError.TlsError)
+                fakePlayer.simulateError(
+                    PlaybackException(
+                        "tls",
+                        SSLHandshakeException("Cert untrusted"),
+                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                    ),
+                )
+                flushPlayer()
+                assertTrue(controller.state.value.status is PlaybackStatus.Error)
+                assertTrue((controller.state.value.status as PlaybackStatus.Error).error is DomainError.TlsError)
 
-            fakePlayer.simulateError(
-                PlaybackException(
-                    "io",
-                    IOException("Socket closed"),
-                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-                ),
-            )
-            flushPlayer()
-            assertEquals(PlaybackStatus.Error(DomainError.NetworkUnavailable), controller.state.value.status)
+                fakePlayer.simulateError(
+                    PlaybackException(
+                        "io",
+                        IOException("Socket closed"),
+                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                    ),
+                )
+                flushPlayer()
+                assertEquals(PlaybackStatus.Error(DomainError.NetworkUnavailable), controller.state.value.status)
 
-            controller.clearPlayback()
-            flushPlayer()
+                fakePlayer.simulateError(
+                    PlaybackException(
+                        "source_error",
+                        PlaybackSourceResolutionException(DomainError.Unauthorized),
+                        PlaybackException.ERROR_CODE_IO_UNSPECIFIED,
+                    ),
+                )
+                flushPlayer()
+                assertEquals(PlaybackStatus.Error(DomainError.Unauthorized), controller.state.value.status)
+            } finally {
+                controller.clearPlayback()
+                flushPlayer()
+            }
         }
 
     @Test
@@ -355,17 +441,28 @@ class AndroidMedia3PlaybackControllerTest {
     )
 
     private class FakeMedia3Player : SimpleBasePlayer(Looper.getMainLooper()) {
+        private class PositionBox(
+            var ms: Long,
+        )
+
         val entries = mutableListOf<Entry>()
         private var nextUid = 0
         var currentIndex = 0
-        var positionMs = 0L
+        private var currentStatePositionBox: PositionBox? = null
+        var positionMs: Long = 0L
+            set(value) {
+                field = value
+                currentStatePositionBox?.ms = value
+            }
         var durationMs = 200_000L
         var playWhenReadyFlag = false
         var playbackStateInt = STATE_IDLE
         var repeatModeInt = REPEAT_MODE_OFF
         var currentError: PlaybackException? = null
         var pendingAutoDiscontinuityPositionUs: Long? = null
+        var pendingRepeatDiscontinuityPositionUs: Long? = null
         var setMediaItemsCalls = 0
+        var removeMediaItemsCalls = 0
         var prepared = false
 
         override fun getState(): State {
@@ -376,6 +473,7 @@ class AndroidMedia3PlaybackControllerTest {
                         .setDurationUs(durationMs * 1_000L)
                         .build()
                 }
+            val statePosBox = PositionBox(positionMs).also { currentStatePositionBox = it }
             val builder =
                 State.Builder()
                     .setAvailableCommands(
@@ -387,10 +485,14 @@ class AndroidMedia3PlaybackControllerTest {
                     .setPlayerError(currentError)
                     .setPlaylist(mediaItemsData)
                     .setCurrentMediaItemIndex(if (entries.isEmpty()) 0 else currentIndex)
-                    .setContentPositionMs { positionMs }
+                    .setContentPositionMs { statePosBox.ms }
             pendingAutoDiscontinuityPositionUs?.let { posUs ->
                 builder.setPositionDiscontinuity(DISCONTINUITY_REASON_AUTO_TRANSITION, posUs)
                 pendingAutoDiscontinuityPositionUs = null
+            }
+            pendingRepeatDiscontinuityPositionUs?.let { posUs ->
+                builder.setPositionDiscontinuity(DISCONTINUITY_REASON_AUTO_TRANSITION, posUs)
+                pendingRepeatDiscontinuityPositionUs = null
             }
             return builder.build()
         }
@@ -459,6 +561,7 @@ class AndroidMedia3PlaybackControllerTest {
             fromIndex: Int,
             toIndex: Int,
         ): ListenableFuture<*> {
+            removeMediaItemsCalls++
             val clampedTo = toIndex.coerceAtMost(entries.size)
             val removedBeforeCurrent = (fromIndex until clampedTo).count { it < currentIndex }
             for (i in clampedTo - 1 downTo fromIndex) {
@@ -495,6 +598,15 @@ class AndroidMedia3PlaybackControllerTest {
             currentIndex = toIndex
             positionMs = 0L
             pendingAutoDiscontinuityPositionUs = 0L
+            invalidateState()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+
+        fun simulateRepeatSameTrack() {
+            currentStatePositionBox = null
+            repeatModeInt = REPEAT_MODE_ONE
+            positionMs = 0L
+            pendingRepeatDiscontinuityPositionUs = 0L
             invalidateState()
             shadowOf(Looper.getMainLooper()).idle()
         }

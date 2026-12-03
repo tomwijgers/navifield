@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.media3.datasource.DataSpec
 import androidx.test.core.app.ApplicationProvider
+import com.navifield.domain.model.DomainError
 import com.navifield.domain.model.NetworkTransport
 import com.navifield.domain.model.ResolvedMediaSource
 import com.navifield.domain.model.StorageTier
@@ -126,6 +127,71 @@ class ResolvingPlaybackDataSourceTest {
 
         assertEquals("tr-3", thrown.trackId)
         assertNull(resolvedStore.get("tr-3"))
+    }
+
+    @Test
+    fun throwsPlaybackSourceResolutionExceptionWhenResolverReturnsError() {
+        val track = sampleTrack("tr-4")
+        val registry = TrackLookupRegistry().apply { register(listOf(track)) }
+        val resolvedStore = ResolvedTrackMetadataRegistry()
+        val resolver =
+            FakePlaybackSourceResolver { _, _ -> ResolvedMediaSource.Error(DomainError.Unauthorized) }
+        val factory =
+            ResolvingPlaybackDataSource.Factory(
+                context = ApplicationProvider.getApplicationContext<Context>(),
+                okHttpCallFactory = OkHttpClient(),
+                trackRegistry = registry,
+                resolvedMetadataRegistry = resolvedStore,
+                playbackSourceResolver = resolver,
+                connectivityObserver = FakeConnectivity(online = true),
+            )
+
+        val thrown =
+            assertThrows(PlaybackSourceResolutionException::class.java) {
+                factory.resolver.resolveDataSpec(DataSpec(Uri.parse("navifield://track/tr-4")))
+            }
+
+        assertEquals(DomainError.Unauthorized, thrown.domainError)
+        assertNull(resolvedStore.get("tr-4"))
+    }
+
+    @Test
+    fun wrapsInterruptedExceptionIntoInterruptedIoExceptionAndRetainsActiveRegistryIds() {
+        val t1 = sampleTrack("tr-1")
+        val t2 = sampleTrack("tr-2")
+        val registry = TrackLookupRegistry().apply { register(listOf(t1, t2)) }
+        val resolvedStore =
+            ResolvedTrackMetadataRegistry().apply {
+                put("tr-1", ResolvedTrackInfo("FLAC 980 kbps", null))
+                put("tr-2", ResolvedTrackInfo("OPUS 192 kbps", null))
+            }
+        val interruptingResolver =
+            FakePlaybackSourceResolver { _, _ -> throw InterruptedException("Loader cancelled") }
+        val factory =
+            ResolvingPlaybackDataSource.Factory(
+                context = ApplicationProvider.getApplicationContext<Context>(),
+                okHttpCallFactory = OkHttpClient(),
+                trackRegistry = registry,
+                resolvedMetadataRegistry = resolvedStore,
+                playbackSourceResolver = interruptingResolver,
+                connectivityObserver = FakeConnectivity(online = true),
+            )
+
+        try {
+            assertThrows(java.io.InterruptedIOException::class.java) {
+                factory.resolver.resolveDataSpec(DataSpec(Uri.parse("navifield://track/tr-1")))
+            }
+            assertEquals(true, Thread.currentThread().isInterrupted)
+        } finally {
+            Thread.interrupted()
+        }
+
+        registry.retainOnly(setOf("tr-2"))
+        resolvedStore.retainOnly(setOf("tr-2"))
+        assertNull(registry.get("tr-1"))
+        assertEquals(t2, registry.get("tr-2"))
+        assertNull(resolvedStore.get("tr-1"))
+        assertEquals("OPUS 192 kbps", resolvedStore.get("tr-2")?.qualityLabel)
     }
 
     private fun sampleTrack(id: String) =

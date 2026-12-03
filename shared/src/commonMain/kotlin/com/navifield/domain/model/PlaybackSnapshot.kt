@@ -19,4 +19,5 @@ data class PlaybackSnapshot(
     val durationMs: Long,
     val qualityLabel: String?,
     val sourceTier: StorageTier? = null,
+    val playWhenReady: Boolean = false,
 )
