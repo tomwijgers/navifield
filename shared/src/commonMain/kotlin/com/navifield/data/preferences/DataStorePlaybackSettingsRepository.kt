@@ -12,6 +12,7 @@ import com.navifield.domain.model.StreamQualityConfig
 import com.navifield.domain.repository.PlaybackSettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 private val ALLOWED_TRANSCODE_CODECS = setOf(AudioCodec.OPUS, AudioCodec.MP3, AudioCodec.AAC)
@@ -41,6 +42,7 @@ class DataStorePlaybackSettingsRepository(
                     defaultConfig = DEFAULT_WIFI_QUALITY,
                 )
             }
+            .distinctUntilChanged()
 
     override suspend fun setWifiStreamQuality(config: StreamQualityConfig) {
         val normalized = normalizeConfig(config)
@@ -69,6 +71,7 @@ class DataStorePlaybackSettingsRepository(
                     defaultConfig = DEFAULT_CELLULAR_QUALITY,
                 )
             }
+            .distinctUntilChanged()
 
     override suspend fun setCellularStreamQuality(config: StreamQualityConfig) {
         val normalized = normalizeConfig(config)

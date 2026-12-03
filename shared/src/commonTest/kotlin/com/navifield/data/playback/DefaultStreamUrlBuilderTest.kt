@@ -118,6 +118,30 @@ class DefaultStreamUrlBuilderTest {
         }
 
     @Test
+    fun rejectsBlankTrackIdAndInvalidBaseUrlWithTypedInvalidUrlError() =
+        runTest {
+            val signer = DefaultSubsonicAuthSigner(SaltGenerator { "salt1111" })
+            val quality = StreamQualityConfig(mode = StreamQualityConfig.Mode.TRANSCODED, maxBitrateKbps = 0)
+
+            val blankTrackBuilder =
+                DefaultStreamUrlBuilder(
+                    preferencesRepository = FakePrefs(ServerConfig("https://music.example.com", "alex")),
+                    secretStore = FakeSecrets("pw"),
+                    authSigner = signer,
+                )
+            val blankUrlBuilder =
+                DefaultStreamUrlBuilder(
+                    preferencesRepository = FakePrefs(ServerConfig("   ", "alex")),
+                    secretStore = FakeSecrets("pw"),
+                    authSigner = signer,
+                )
+
+            assertTrue(blankTrackBuilder.buildStreamUrl(" ", quality) is AppResult.Failure)
+            assertEquals(AppResult.Failure(DomainError.InvalidUrl("   ")), blankUrlBuilder.buildStreamUrl("tr-1", quality))
+            assertEquals("OPUS 192 kbps", blankTrackBuilder.formatQualityLabel(quality))
+        }
+
+    @Test
     fun formatsQualityLabelsForRawAndTranscodedConfigs() {
         val builder =
             DefaultStreamUrlBuilder(

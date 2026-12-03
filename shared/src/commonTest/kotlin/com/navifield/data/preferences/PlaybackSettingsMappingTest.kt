@@ -2,20 +2,18 @@ package com.navifield.data.preferences
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.IOException
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.navifield.domain.model.AudioCodec
 import com.navifield.domain.model.StreamQualityConfig
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.test.runTest
-import okio.Path.Companion.toPath
-import java.io.File
-import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -23,10 +21,7 @@ class PlaybackSettingsMappingTest {
     @Test
     fun defaultsToOriginalRawOnWifiAndOpus192OnCellular() =
         runTest {
-            val file = File.createTempFile("playback_prefs_${UUID.randomUUID()}", ".preferences_pb").apply {
-                delete()
-            }
-            val dataStore = PreferenceDataStoreFactory.createWithPath(produceFile = { file.absolutePath.toPath() })
+            val dataStore = InMemoryPreferencesDataStore()
             val repo = DataStorePlaybackSettingsRepository(dataStore)
 
             assertEquals(
@@ -41,16 +36,12 @@ class PlaybackSettingsMappingTest {
                 ),
                 repo.observeCellularStreamQuality().first(),
             )
-            file.delete()
         }
 
     @Test
     fun persistsAndReadsUpdatedWifiAndCellularPresets() =
         runTest {
-            val file = File.createTempFile("playback_prefs_${UUID.randomUUID()}", ".preferences_pb").apply {
-                delete()
-            }
-            val dataStore = PreferenceDataStoreFactory.createWithPath(produceFile = { file.absolutePath.toPath() })
+            val dataStore = InMemoryPreferencesDataStore()
             val repo = DataStorePlaybackSettingsRepository(dataStore)
 
             val wifiUpdated = StreamQualityConfig(StreamQualityConfig.Mode.TRANSCODED, AudioCodec.AAC, 256)
@@ -61,23 +52,21 @@ class PlaybackSettingsMappingTest {
 
             assertEquals(wifiUpdated, repo.observeWifiStreamQuality().first())
             assertEquals(cellularUpdated, repo.observeCellularStreamQuality().first())
-            file.delete()
         }
 
     @Test
     fun fallsBackCleanlyOnUnknownStoredEnumsAndInvalidBitrate() =
         runTest {
-            val file = File.createTempFile("playback_prefs_${UUID.randomUUID()}", ".preferences_pb").apply {
-                delete()
-            }
-            val dataStore = PreferenceDataStoreFactory.createWithPath(produceFile = { file.absolutePath.toPath() })
-            dataStore.edit { prefs ->
-                prefs[stringPreferencesKey("wifi_stream_mode")] = "UNKNOWN_MODE"
-                prefs[stringPreferencesKey("wifi_stream_codec")] = "FLAC_INVALID"
-                prefs[intPreferencesKey("wifi_stream_bitrate_kbps")] = -10
-                prefs[stringPreferencesKey("cellular_stream_mode")] = "TRANSCODED"
-                prefs[stringPreferencesKey("cellular_stream_codec")] = "RAW"
-                prefs[intPreferencesKey("cellular_stream_bitrate_kbps")] = 999
+            val dataStore = InMemoryPreferencesDataStore()
+            dataStore.updateData { prefs ->
+                prefs.toMutablePreferences().apply {
+                    this[stringPreferencesKey("wifi_stream_mode")] = "UNKNOWN_MODE"
+                    this[stringPreferencesKey("wifi_stream_codec")] = "FLAC_INVALID"
+                    this[intPreferencesKey("wifi_stream_bitrate_kbps")] = -10
+                    this[stringPreferencesKey("cellular_stream_mode")] = "TRANSCODED"
+                    this[stringPreferencesKey("cellular_stream_codec")] = "RAW"
+                    this[intPreferencesKey("cellular_stream_bitrate_kbps")] = 999
+                }
             }
             val repo = DataStorePlaybackSettingsRepository(dataStore)
 
@@ -97,7 +86,6 @@ class PlaybackSettingsMappingTest {
                 ),
                 repo.observeCellularStreamQuality().first(),
             )
-            file.delete()
         }
 
     @Test
@@ -125,4 +113,13 @@ class PlaybackSettingsMappingTest {
                 repo.observeCellularStreamQuality().first(),
             )
         }
+
+    private class InMemoryPreferencesDataStore : DataStore<Preferences> {
+        private val state = MutableStateFlow(emptyPreferences())
+
+        override val data: Flow<Preferences> = state
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            state.updateAndGet { current -> transform(current) }
+    }
 }

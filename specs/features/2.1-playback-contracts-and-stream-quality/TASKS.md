@@ -46,7 +46,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-2.1-01` through `T-2.1-02` completed with one commit per task.
-- [ ] Confirmed `DomainLayerIsolationTest` passes with zero framework imports in `commonMain/domain`.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-2.1-01` through `T-2.1-02` completed with one commit per task.
+- [x] Confirmed `DomainLayerIsolationTest` passes with zero framework imports in `commonMain/domain`.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
