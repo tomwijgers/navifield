@@ -11,6 +11,7 @@ import com.navifield.data.network.NavidromeAuthApi
 import com.navifield.data.network.NavidromeCatalogApi
 import com.navifield.data.preferences.DataStoreAppPreferencesRepository
 import com.navifield.data.repository.DefaultAuthRepository
+import com.navifield.data.repository.RoomCatalogDetailRepository
 import com.navifield.data.repository.RoomCatalogQueryRepository
 import com.navifield.data.sync.CatalogLocalStore
 import com.navifield.data.sync.CatalogPostAuthSyncTrigger
@@ -25,17 +26,23 @@ import com.navifield.domain.auth.SubsonicAuthSigner
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
+import com.navifield.domain.repository.CatalogDetailRepository
 import com.navifield.domain.repository.CatalogQueryRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PostAuthSyncTrigger
+import com.navifield.ui.detail.AlbumDetailViewModel
+import com.navifield.ui.detail.ArtistDetailViewModel
+import com.navifield.ui.detail.PlaylistDetailViewModel
 import com.navifield.ui.home.HomeViewModel
 import com.navifield.ui.library.LibraryViewModel
 import com.navifield.ui.onboarding.OnboardingViewModel
 import com.navifield.ui.search.SearchViewModel
 import com.navifield.ui.settings.SettingsViewModel
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -45,6 +52,7 @@ import org.koin.dsl.module
 
 val PREFERENCES_DATASTORE_QUALIFIER = named("app_preferences_datastore")
 val SECRETS_DATASTORE_QUALIFIER = named("secrets_datastore")
+val APP_BACKGROUND_SCOPE_QUALIFIER = named("app_background_scope")
 
 /**
  * Core KMP Koin module providing shared domain and data bindings.
@@ -52,6 +60,9 @@ val SECRETS_DATASTORE_QUALIFIER = named("secrets_datastore")
 val sharedCoreModule: Module =
     module {
         single<AppDispatchers> { DefaultAppDispatchers() }
+        single<CoroutineScope>(APP_BACKGROUND_SCOPE_QUALIFIER) {
+            CoroutineScope(SupervisorJob() + get<AppDispatchers>().io)
+        }
         single<SaltGenerator> { SecureSaltGenerator() }
         single<SubsonicAuthSigner> { DefaultSubsonicAuthSigner(saltGenerator = get()) }
         single<HttpClient> { HttpClientFactory.create() }
@@ -85,6 +96,7 @@ val sharedCoreModule: Module =
             CatalogPostAuthSyncTrigger(
                 catalogSyncRepository = get(),
                 dispatchers = get(),
+                backgroundScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
             )
         }
         single<CoverArtUrlBuilder> {
@@ -103,6 +115,11 @@ val sharedCoreModule: Module =
         single<CatalogQueryRepository> {
             RoomCatalogQueryRepository(
                 catalogQueryDao = get(),
+            )
+        }
+        single<CatalogDetailRepository> {
+            RoomCatalogDetailRepository(
+                catalogDetailDao = get(),
             )
         }
         single<AuthRepository> {
@@ -127,6 +144,7 @@ val sharedCoreModule: Module =
                 preferencesRepository = get(),
                 catalogSyncRepository = get(),
                 dispatchers = get(),
+                syncScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
             )
         }
         viewModel {
@@ -135,6 +153,7 @@ val sharedCoreModule: Module =
                 catalogSyncRepository = get(),
                 connectivityObserver = get(),
                 dispatchers = get(),
+                syncScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
             )
         }
         viewModel {
@@ -146,6 +165,32 @@ val sharedCoreModule: Module =
         viewModel {
             LibraryViewModel(
                 catalogQueryRepository = get(),
+                dispatchers = get(),
+                catalogSyncRepository = get(),
+                syncScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
+            )
+        }
+        viewModel { (albumId: String) ->
+            AlbumDetailViewModel(
+                albumId = albumId,
+                catalogDetailRepository = get(),
+                connectivityObserver = get(),
+                dispatchers = get(),
+            )
+        }
+        viewModel { (artistId: String) ->
+            ArtistDetailViewModel(
+                artistId = artistId,
+                catalogDetailRepository = get(),
+                connectivityObserver = get(),
+                dispatchers = get(),
+            )
+        }
+        viewModel { (playlistId: String) ->
+            PlaylistDetailViewModel(
+                playlistId = playlistId,
+                catalogDetailRepository = get(),
+                connectivityObserver = get(),
                 dispatchers = get(),
             )
         }

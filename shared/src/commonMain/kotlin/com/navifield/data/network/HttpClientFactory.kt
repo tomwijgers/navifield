@@ -28,6 +28,7 @@ object HttpClientFactory {
         Json {
             ignoreUnknownKeys = true
             isLenient = true
+            coerceInputValues = true
         }
 
     fun create(

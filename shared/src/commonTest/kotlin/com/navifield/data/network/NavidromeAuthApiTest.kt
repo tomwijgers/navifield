@@ -124,4 +124,33 @@ class NavidromeAuthApiTest {
             val result = api.ping("http://192.168.1.50:4533", "alex", "pass")
             assertEquals(AppResult.Failure(DomainError.NetworkUnavailable), result)
         }
+
+    @Test
+    fun http401And403MapToUnauthorizedAndHtml200MapsToServerError() =
+        runTest {
+            for (status in listOf(HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden)) {
+                val engine =
+                    MockEngine {
+                        respond(content = "Unauthorized", status = status)
+                    }
+                val api = NavidromeAuthApi(HttpClientFactory.create(engine = engine), fixedSigner)
+                assertEquals(
+                    AppResult.Failure(DomainError.Unauthorized),
+                    api.ping("https://music.example.com", "alex", "pass"),
+                )
+            }
+
+            val htmlEngine =
+                MockEngine {
+                    respond(
+                        content = "<html><body>Sign in</body></html>",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "text/html"),
+                    )
+                }
+            val htmlApi = NavidromeAuthApi(HttpClientFactory.create(engine = htmlEngine), fixedSigner)
+            val htmlResult = htmlApi.ping("https://music.example.com", "alex", "pass")
+            val failure = assertIs<AppResult.Failure>(htmlResult)
+            assertIs<DomainError.ServerError>(failure.error)
+        }
 }

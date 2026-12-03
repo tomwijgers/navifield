@@ -17,6 +17,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.navifield.domain.model.DomainError
 import com.navifield.ui.theme.NavifieldTheme
@@ -33,7 +35,15 @@ fun LoadingState(
     val spacing = NavifieldTheme.spacing
 
     Column(
-        modifier = modifier.fillMaxWidth().padding(spacing.spaceXL),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(spacing.spaceXL)
+                .semantics(mergeDescendants = true) {
+                    if (message.isNullOrBlank()) {
+                        contentDescription = "Loading"
+                    }
+                },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(spacing.spaceMD),
     ) {

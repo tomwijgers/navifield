@@ -1,5 +1,6 @@
 package com.navifield.ui.settings
 
+import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.model.AppResult
@@ -14,8 +15,11 @@ import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -148,7 +152,79 @@ class SettingsViewModelTest {
             assertEquals(1, syncRepo.syncCalls)
         }
 
-    private class FakeCatalogSyncRepo : CatalogSyncRepository {
+    @Test
+    fun syncNowUsingExternalSyncScopeSurvivesViewModelClear() =
+        runTest(testDispatcher) {
+            val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
+            val authRepo = FakeAuthRepo(prefsRepo)
+            val syncGate = CompletableDeferred<Unit>()
+            val syncRepo = FakeCatalogSyncRepo(syncDeferred = syncGate)
+            val appScope = CoroutineScope(SupervisorJob() + testDispatcher)
+            val store = ViewModelStore()
+            val viewModel = SettingsViewModel(authRepo, prefsRepo, syncRepo, dispatchers, syncScope = appScope)
+            store.put("settings", viewModel)
+            advanceUntilIdle()
+
+            viewModel.onSyncNow()
+            testScheduler.runCurrent()
+            store.clear() // Simulates user navigating Back out of Settings mid-sync
+            testScheduler.runCurrent()
+
+            syncGate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, syncRepo.syncCalls)
+            assertIsSummarySuccess(syncRepo.statusFlow.value)
+        }
+
+    @Test
+    fun themeOrDisconnectFailureSurfacesTypedErrorInUiState() =
+        runTest(testDispatcher) {
+            val failingPrefsRepo =
+                object : AppPreferencesRepository {
+                    val serverConfig = MutableStateFlow<ServerConfig?>(ServerConfig("https://music.example.com", "alex"))
+                    val themeMode = MutableStateFlow(ThemeMode.DARK)
+
+                    override fun observeServerConfig(): Flow<ServerConfig?> = serverConfig
+                    override suspend fun saveServerConfig(config: ServerConfig) = Unit
+                    override suspend fun clearServerConfig() = Unit
+                    override fun observeThemeMode(): Flow<ThemeMode> = themeMode
+                    override suspend fun setThemeMode(mode: ThemeMode) {
+                        throw IllegalStateException("Disk write failed")
+                    }
+                }
+            val failingAuthRepo =
+                object : AuthRepository {
+                    override suspend fun testConnection(baseUrl: String, username: String, password: String): AppResult<ConnectionTestResult> =
+                        AppResult.Failure(DomainError.NetworkUnavailable)
+                    override suspend fun saveConnection(config: ServerConfig, password: String) = Unit
+                    override suspend fun disconnect(clearAllSecrets: Boolean) {
+                        throw IllegalStateException("Disconnect failed")
+                    }
+                    override fun observeServerConfig(): Flow<ServerConfig?> = failingPrefsRepo.serverConfig
+                }
+            val viewModel = SettingsViewModel(failingAuthRepo, failingPrefsRepo, FakeCatalogSyncRepo(), dispatchers)
+            advanceUntilIdle()
+
+            viewModel.onThemeModeSelected(ThemeMode.LIGHT)
+            advanceUntilIdle()
+            assertNotNull(viewModel.uiState.value.error)
+
+            viewModel.onRequestDisconnect()
+            assertEquals(null, viewModel.uiState.value.error)
+
+            viewModel.onConfirmDisconnect()
+            advanceUntilIdle()
+            assertNotNull(viewModel.uiState.value.error)
+            assertFalse(viewModel.uiState.value.isDisconnecting)
+        }
+
+    private fun assertIsSummarySuccess(status: SyncStatus) {
+        assertTrue(status is SyncStatus.Success)
+    }
+
+    private class FakeCatalogSyncRepo(
+        private val syncDeferred: CompletableDeferred<Unit>? = null,
+    ) : CatalogSyncRepository {
         val statusFlow = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
         var syncCalls = 0
 
@@ -156,6 +232,8 @@ class SettingsViewModelTest {
 
         override suspend fun syncCatalog(forceFull: Boolean): AppResult<SyncSummary> {
             syncCalls++
+            statusFlow.value = SyncStatus.Syncing(completedAlbums = 0, totalAlbums = 1)
+            syncDeferred?.await()
             val summary = SyncSummary(1, 1, 1, 0, 1, wasIncremental = false, syncedAt = Instant.parse("2026-02-01T12:00:00Z"))
             statusFlow.value = SyncStatus.Success(summary)
             return AppResult.Success(summary)

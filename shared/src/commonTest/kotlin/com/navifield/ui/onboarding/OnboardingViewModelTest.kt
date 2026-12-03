@@ -150,7 +150,8 @@ class OnboardingViewModelTest {
 
             assertFalse(viewModel.uiState.value.isSaving)
             val error = assertIs<DomainError.ServerError>(viewModel.uiState.value.error)
-            assertTrue(error.message.contains("Keystore unavailable"))
+            assertFalse(error.message.contains("Keystore unavailable"))
+            assertTrue(error.message.contains("Could not save server credentials"))
         }
 
     @Test

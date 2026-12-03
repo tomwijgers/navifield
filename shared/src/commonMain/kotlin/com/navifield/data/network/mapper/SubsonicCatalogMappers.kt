@@ -72,11 +72,15 @@ fun SubsonicAlbumDto.toDomainAlbum(): Album =
 
 fun SubsonicAlbumDto?.toDomainTracks(): List<Track> {
     if (this == null) return emptyList()
+    val albumCover = coverArt?.takeIf { it.isNotBlank() }
+    val albumTitle = title?.takeIf { it.isNotBlank() } ?: name.orEmpty()
     return song.map { trackDto ->
         trackDto.toDomainTrack(
             fallbackAlbumId = id,
             fallbackArtistId = artistId.orEmpty(),
-            fallbackAlbumTitle = title?.takeIf { it.isNotBlank() } ?: name.orEmpty(),
+            fallbackArtistName = artist,
+            fallbackAlbumTitle = albumTitle,
+            fallbackCoverArtId = albumCover,
         )
     }
 }
@@ -90,14 +94,16 @@ fun SubsonicAlbumDto.toAlbumWithTracks(): AlbumWithTracks =
 fun SubsonicTrackDto.toDomainTrack(
     fallbackAlbumId: String = "",
     fallbackArtistId: String = "",
+    fallbackArtistName: String = "",
     fallbackAlbumTitle: String = "",
+    fallbackCoverArtId: String? = null,
 ): Track =
     Track(
         id = id,
         albumId = albumId?.takeIf { it.isNotBlank() } ?: fallbackAlbumId,
         artistId = artistId?.takeIf { it.isNotBlank() } ?: fallbackArtistId,
         title = title,
-        artistName = artist,
+        artistName = artist.takeIf { it.isNotBlank() } ?: fallbackArtistName,
         albumTitle = album.takeIf { it.isNotBlank() } ?: fallbackAlbumTitle,
         durationSec = duration,
         trackNumber = track,
@@ -107,7 +113,7 @@ fun SubsonicTrackDto.toDomainTrack(
         bitRateKbps = bitRate,
         suffix = suffix?.takeIf { it.isNotBlank() },
         sizeBytes = size ?: 0L,
-        coverArtId = coverArt?.takeIf { it.isNotBlank() },
+        coverArtId = coverArt?.takeIf { it.isNotBlank() } ?: fallbackCoverArtId,
         createdAt = parseInstantOrNull(created),
         isStarred = !starred.isNullOrBlank(),
     )

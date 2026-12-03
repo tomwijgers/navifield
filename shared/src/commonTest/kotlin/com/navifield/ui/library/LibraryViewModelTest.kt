@@ -1,23 +1,29 @@
 package com.navifield.ui.library
 
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.model.AppResult
 import com.navifield.domain.model.Album
 import com.navifield.domain.model.CatalogSearchResult
 import com.navifield.domain.model.LibraryFilter
 import com.navifield.domain.model.LibraryItems
 import com.navifield.domain.model.LibrarySort
 import com.navifield.domain.model.ServerPlaylist
+import com.navifield.domain.model.SyncStatus
+import com.navifield.domain.model.SyncSummary
 import com.navifield.domain.repository.CatalogQueryRepository
+import com.navifield.domain.repository.CatalogSyncRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.Instant
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -80,6 +86,44 @@ class LibraryViewModelTest {
             viewModel.onFilterSelected(LibraryFilter.DOWNLOADED)
             advanceUntilIdle()
             assertIs<LibraryItems.Downloaded>(viewModel.uiState.value.items)
+        }
+
+    @Test
+    fun libraryObservesIsSyncingAndGuardsDuplicateSyncNowCalls() =
+        runTest(testDispatcher) {
+            val repo = FakeLibraryRepo()
+            val statusFlow = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
+            var syncCalls = 0
+            val syncRepo =
+                object : CatalogSyncRepository {
+                    override fun observeSyncStatus(): Flow<SyncStatus> = statusFlow
+
+                    override suspend fun syncCatalog(forceFull: Boolean): AppResult<SyncSummary> {
+                        syncCalls++
+                        return AppResult.Success(
+                            SyncSummary(0, 0, 0, 0, 0, wasIncremental = false, syncedAt = Instant.parse("2026-02-01T12:00:00Z")),
+                        )
+                    }
+                }
+            val viewModel = LibraryViewModel(repo, dispatchers, catalogSyncRepository = syncRepo)
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isSyncing)
+
+            statusFlow.value = SyncStatus.Syncing(completedAlbums = 1, totalAlbums = 5)
+            testScheduler.runCurrent()
+            assertTrue(viewModel.uiState.value.isSyncing)
+
+            viewModel.onSyncNow()
+            advanceUntilIdle()
+            assertEquals(0, syncCalls)
+
+            statusFlow.value = SyncStatus.Idle
+            testScheduler.runCurrent()
+            assertFalse(viewModel.uiState.value.isSyncing)
+
+            viewModel.onSyncNow()
+            advanceUntilIdle()
+            assertEquals(1, syncCalls)
         }
 
     private class FakeLibraryRepo : CatalogQueryRepository {

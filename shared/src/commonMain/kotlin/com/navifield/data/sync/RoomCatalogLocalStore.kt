@@ -47,7 +47,12 @@ class RoomCatalogLocalStore(
         if (artists.isEmpty()) return
         database.useWriterConnection { writer ->
             writer.immediateTransaction {
-                catalogDao.upsertArtists(artists.map { it.toEntity() })
+                val starredIds = catalogDao.selectStarredArtistIds().toHashSet()
+                catalogDao.upsertArtists(
+                    artists.map { artist ->
+                        artist.copy(isStarred = artist.isStarred || artist.id in starredIds).toEntity()
+                    },
+                )
             }
         }
     }
@@ -56,7 +61,12 @@ class RoomCatalogLocalStore(
         if (albums.isEmpty()) return
         database.useWriterConnection { writer ->
             writer.immediateTransaction {
-                catalogDao.upsertAlbums(albums.map { it.toEntity() })
+                val starredIds = catalogDao.selectStarredAlbumIds().toHashSet()
+                catalogDao.upsertAlbums(
+                    albums.map { album ->
+                        album.copy(isStarred = album.isStarred || album.id in starredIds).toEntity()
+                    },
+                )
             }
         }
     }
@@ -67,9 +77,23 @@ class RoomCatalogLocalStore(
     ) {
         database.useWriterConnection { writer ->
             writer.immediateTransaction {
-                catalogDao.upsertAlbums(listOf(album.toEntity()))
+                val starredAlbumIds = catalogDao.selectStarredAlbumIds().toHashSet()
+                catalogDao.upsertAlbums(
+                    listOf(album.copy(isStarred = album.isStarred || album.id in starredAlbumIds).toEntity()),
+                )
+                val existingTrackIds = catalogDao.selectTrackIdsForAlbum(album.id)
+                val incomingTrackIds = tracks.mapTo(hashSetOf()) { it.id }
+                val droppedTrackIds = existingTrackIds.filter { it !in incomingTrackIds }
+                droppedTrackIds.chunked(SQLITE_IN_CHUNK_SIZE).forEach { chunk ->
+                    catalogDao.deleteTracksByIds(chunk)
+                }
                 if (tracks.isNotEmpty()) {
-                    catalogDao.upsertTracks(tracks.map { it.toEntity() })
+                    val starredTrackIds = catalogDao.selectStarredTrackIds().toHashSet()
+                    catalogDao.upsertTracks(
+                        tracks.map { track ->
+                            track.copy(isStarred = track.isStarred || track.id in starredTrackIds).toEntity()
+                        },
+                    )
                 }
             }
         }

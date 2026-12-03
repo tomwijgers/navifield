@@ -191,12 +191,7 @@ class NavidromeCatalogApi(
                     }
                 }
             if (!response.status.isSuccess()) {
-                return AppResult.Failure(
-                    DomainError.ServerError(
-                        code = response.status.value,
-                        message = response.status.description,
-                    ),
-                )
+                return AppResult.Failure(SubsonicErrorMapper.mapHttpStatus(response.status))
             }
             val envelope = response.body<SubsonicCatalogEnvelope>()
             val payload = envelope.subsonicResponse
