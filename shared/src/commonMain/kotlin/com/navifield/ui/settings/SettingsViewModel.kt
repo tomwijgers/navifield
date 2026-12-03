@@ -3,6 +3,7 @@ package com.navifield.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.model.AppResult
 import com.navifield.domain.model.AudioCodec
 import com.navifield.domain.model.DomainError
 import com.navifield.domain.model.ServerConfig
@@ -13,6 +14,7 @@ import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.PlaybackSettingsRepository
+import com.navifield.domain.repository.ScrobbleRepository
 import com.navifield.ui.components.toUserMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +41,10 @@ data class SettingsUiState(
     val syncStatus: SyncStatus = SyncStatus.Idle,
     val isSyncing: Boolean = false,
     val syncStatusText: String? = null,
+    val scrobblingEnabled: Boolean = true,
+    val pendingScrobbleCount: Int = 0,
+    val isFlushingScrobbles: Boolean = false,
+    val scrobbleStatusText: String? = null,
     val isDisconnecting: Boolean = false,
     val showDisconnectDialog: Boolean = false,
     val clearAllSecretsChecked: Boolean = false,
@@ -60,6 +66,7 @@ class SettingsViewModel(
     private val dispatchers: AppDispatchers,
     private val playbackSettingsRepository: PlaybackSettingsRepository,
     private val syncScope: CoroutineScope? = null,
+    private val scrobbleRepository: ScrobbleRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
@@ -69,19 +76,32 @@ class SettingsViewModel(
 
     init {
         viewModelScope.launch(dispatchers.io) {
+            val scrobblingEnabledFlow =
+                scrobbleRepository?.observeScrobblingEnabled() ?: flowOf(true)
+            val pendingScrobblesFlow =
+                scrobbleRepository?.observePendingScrobbleCount() ?: flowOf(0)
+            val playbackQualityFlow =
+                combine(
+                    playbackSettingsRepository.observeWifiStreamQuality(),
+                    playbackSettingsRepository.observeCellularStreamQuality(),
+                ) { wifi, cellular -> wifi to cellular }
+            val scrobblingStateFlow =
+                combine(scrobblingEnabledFlow, pendingScrobblesFlow) { enabled, pending -> enabled to pending }
             combine(
                 authRepository.observeServerConfig(),
                 preferencesRepository.observeThemeMode(),
                 catalogSyncRepository.observeSyncStatus(),
-                playbackSettingsRepository.observeWifiStreamQuality(),
-                playbackSettingsRepository.observeCellularStreamQuality(),
-            ) { serverConfig, themeMode, syncStatus, wifiQuality, cellularQuality ->
+                playbackQualityFlow,
+                scrobblingStateFlow,
+            ) { serverConfig, themeMode, syncStatus, qualityPair, scrobblePair ->
                 SettingsObservedData(
                     serverConfig = serverConfig,
                     themeMode = themeMode,
                     syncStatus = syncStatus,
-                    wifiQuality = wifiQuality,
-                    cellularQuality = cellularQuality,
+                    wifiQuality = qualityPair.first,
+                    cellularQuality = qualityPair.second,
+                    scrobblingEnabled = scrobblePair.first,
+                    pendingScrobbleCount = scrobblePair.second,
                 )
             }.collect { observed ->
                 _uiState.update { state ->
@@ -90,6 +110,8 @@ class SettingsViewModel(
                         themeMode = observed.themeMode,
                         wifiStreamQuality = observed.wifiQuality,
                         cellularStreamQuality = observed.cellularQuality,
+                        scrobblingEnabled = observed.scrobblingEnabled,
+                        pendingScrobbleCount = observed.pendingScrobbleCount,
                         syncStatus = observed.syncStatus,
                         isSyncing = observed.syncStatus is SyncStatus.Syncing,
                         syncStatusText = formatSyncStatus(observed.syncStatus),
@@ -146,6 +168,60 @@ class SettingsViewModel(
         val scope = syncScope ?: viewModelScope
         scope.launch(dispatchers.io) {
             catalogSyncRepository.syncCatalog(forceFull = false)
+        }
+    }
+
+    fun onScrobblingEnabledChanged(enabled: Boolean) {
+        val repo = scrobbleRepository ?: return
+        viewModelScope.launch(dispatchers.io) {
+            _uiState.update { it.copy(error = null) }
+            try {
+                repo.setScrobblingEnabled(enabled)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        error = DomainError.ServerError(code = 0, message = "Could not save scrobbling setting."),
+                    )
+                }
+            }
+        }
+    }
+
+    fun onFlushScrobblesNow() {
+        val repo = scrobbleRepository ?: return
+        if (_uiState.value.isFlushingScrobbles) return
+        val scope = syncScope ?: viewModelScope
+        scope.launch(dispatchers.io) {
+            _uiState.update { it.copy(isFlushingScrobbles = true, error = null, scrobbleStatusText = null) }
+            try {
+                when (val result = repo.flushPendingScrobbles()) {
+                    is AppResult.Success -> {
+                        val flushed = result.value
+                        val message =
+                            if (flushed == 1) {
+                                "Flushed 1 scrobble"
+                            } else {
+                                "Flushed $flushed scrobbles"
+                            }
+                        _uiState.update { it.copy(scrobbleStatusText = message) }
+                    }
+                    is AppResult.Failure -> {
+                        _uiState.update { it.copy(error = result.error) }
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        error = DomainError.ServerError(code = 0, message = "Could not flush pending scrobbles."),
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(isFlushingScrobbles = false) }
+            }
         }
     }
 
@@ -236,5 +312,7 @@ class SettingsViewModel(
         val syncStatus: SyncStatus,
         val wifiQuality: StreamQualityConfig,
         val cellularQuality: StreamQualityConfig,
+        val scrobblingEnabled: Boolean,
+        val pendingScrobbleCount: Int,
     )
 }

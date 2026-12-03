@@ -224,6 +224,7 @@ val sharedCoreModule: Module =
                 dispatchers = get(),
                 syncScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
                 playbackSettingsRepository = get(),
+                scrobbleRepository = get(),
             )
         }
         viewModel {

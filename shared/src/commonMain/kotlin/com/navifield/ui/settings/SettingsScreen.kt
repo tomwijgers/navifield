@@ -92,7 +92,17 @@ fun SettingsScreen(
                     onCellularQualityUpdate = viewModel::onCellularStreamQualityUpdated,
                 )
             },
-        scrobblingSlot = scrobblingSlot,
+        scrobblingSlot =
+            scrobblingSlot ?: {
+                ScrobblingSettingsSection(
+                    scrobblingEnabled = state.scrobblingEnabled,
+                    pendingScrobbleCount = state.pendingScrobbleCount,
+                    isFlushing = state.isFlushingScrobbles,
+                    statusText = state.scrobbleStatusText,
+                    onScrobblingEnabledChange = viewModel::onScrobblingEnabledChanged,
+                    onFlushNow = viewModel::onFlushScrobblesNow,
+                )
+            },
         storageSlot = storageSlot,
         geminiAiSlot = geminiAiSlot,
         modifier = modifier,

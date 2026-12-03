@@ -35,7 +35,7 @@
   * **Acceptance Criteria Covered:** `FR-2.7-01`, `BR-2.7-01`, `BR-2.7-02`, `BR-2.7-03`, `BR-2.7-04`, `AC-2.7-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.7-03: Implement `ScrobblingSettingsSection` and Settings integration**
+- [x] **T-2.7-03: Implement `ScrobblingSettingsSection` and Settings integration**
   * **Commit unit:** Single commit after `T-2.7-02`.
   * **Tests First:**
     * Update `SettingsViewModelTest.kt` and `KoinGraphTest.kt` for `ScrobbleRepository` integration.

@@ -16,6 +16,7 @@ import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.PlaybackSettingsRepository
+import com.navifield.domain.repository.ScrobbleRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -299,6 +300,83 @@ class SettingsViewModelTest {
             assertFalse(viewModel.uiState.value.isDisconnecting)
         }
 
+    @Test
+    fun scrobblingSettingsObserveToggleAndManualFlushWithInFlightGuard() =
+        runTest(testDispatcher) {
+            val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
+            val authRepo = FakeAuthRepo(prefsRepo)
+            val syncRepo = FakeCatalogSyncRepo()
+            val flushGate = CompletableDeferred<AppResult<Int>>()
+            val scrobbleRepo = FakeScrobbleRepo(flushDeferred = flushGate)
+            scrobbleRepo.pendingCount.value = 3
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = authRepo,
+                    preferencesRepository = prefsRepo,
+                    catalogSyncRepository = syncRepo,
+                    dispatchers = dispatchers,
+                    scrobbleRepository = scrobbleRepo,
+                )
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.scrobblingEnabled)
+            assertEquals(3, viewModel.uiState.value.pendingScrobbleCount)
+
+            viewModel.onScrobblingEnabledChanged(false)
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.scrobblingEnabled)
+
+            viewModel.onScrobblingEnabledChanged(true)
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.scrobblingEnabled)
+
+            viewModel.onFlushScrobblesNow()
+            testScheduler.runCurrent()
+            assertTrue(viewModel.uiState.value.isFlushingScrobbles)
+            viewModel.onFlushScrobblesNow()
+            testScheduler.runCurrent()
+
+            flushGate.complete(AppResult.Success(3))
+            advanceUntilIdle()
+
+            assertEquals(1, scrobbleRepo.flushCalls)
+            assertFalse(viewModel.uiState.value.isFlushingScrobbles)
+            assertEquals(0, viewModel.uiState.value.pendingScrobbleCount)
+            assertTrue(viewModel.uiState.value.scrobbleStatusText?.contains("3") == true)
+        }
+
+    @Test
+    fun scrobblingFlushFailureAndToggleErrorSurfaceInUiState() =
+        runTest(testDispatcher) {
+            val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
+            val authRepo = FakeAuthRepo(prefsRepo)
+            val syncRepo = FakeCatalogSyncRepo()
+            val scrobbleRepo =
+                FakeScrobbleRepo(
+                    failSetEnabled = true,
+                    flushDeferred = CompletableDeferred(AppResult.Failure(DomainError.NetworkUnavailable)),
+                )
+            scrobbleRepo.pendingCount.value = 2
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = authRepo,
+                    preferencesRepository = prefsRepo,
+                    catalogSyncRepository = syncRepo,
+                    dispatchers = dispatchers,
+                    scrobbleRepository = scrobbleRepo,
+                )
+            advanceUntilIdle()
+
+            viewModel.onScrobblingEnabledChanged(false)
+            advanceUntilIdle()
+            assertNotNull(viewModel.uiState.value.error)
+
+            viewModel.onFlushScrobblesNow()
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isFlushingScrobbles)
+            assertEquals(DomainError.NetworkUnavailable, viewModel.uiState.value.error)
+        }
+
     private fun assertIsSummarySuccess(status: SyncStatus) {
         assertTrue(status is SyncStatus.Success)
     }
@@ -396,6 +474,42 @@ class SettingsViewModelTest {
 
         override suspend fun updateCellularStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig) {
             cellular.value = transform(cellular.value)
+        }
+    }
+
+    private class FakeScrobbleRepo(
+        private val failSetEnabled: Boolean = false,
+        private val flushDeferred: CompletableDeferred<AppResult<Int>> = CompletableDeferred(AppResult.Success(0)),
+    ) : ScrobbleRepository {
+        val enabledFlow = MutableStateFlow(true)
+        val pendingCount = MutableStateFlow(0)
+        var flushCalls = 0
+
+        override fun observePendingScrobbleCount(): Flow<Int> = pendingCount
+
+        override fun observeScrobblingEnabled(): Flow<Boolean> = enabledFlow
+
+        override suspend fun setScrobblingEnabled(enabled: Boolean) {
+            if (failSetEnabled) {
+                throw IllegalStateException("DataStore failed")
+            }
+            enabledFlow.value = enabled
+        }
+
+        override suspend fun submitNowPlaying(trackId: String) = Unit
+
+        override suspend fun submitCompletedScrobble(
+            trackId: String,
+            timestamp: Instant,
+        ) = Unit
+
+        override suspend fun flushPendingScrobbles(): AppResult<Int> {
+            flushCalls++
+            val result = flushDeferred.await()
+            if (result is AppResult.Success) {
+                pendingCount.value = 0
+            }
+            return result
         }
     }
 }
