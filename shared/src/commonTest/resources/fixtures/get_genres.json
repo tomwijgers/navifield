@@ -1,0 +1,23 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.54.3",
+    "openSubsonic": true,
+    "genres": {
+      "genre": [
+        {
+          "value": "Electronic",
+          "songCount": 42,
+          "albumCount": 6
+        },
+        {
+          "value": "Ambient",
+          "songCount": 18,
+          "albumCount": 3
+        }
+      ]
+    }
+  }
+}

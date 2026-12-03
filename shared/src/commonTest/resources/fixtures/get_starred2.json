@@ -1,0 +1,20 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.54.3",
+    "openSubsonic": true,
+    "starred2": {
+      "artist": [
+        { "id": "ar-1", "name": "Boards of Canada", "albumCount": 2 }
+      ],
+      "album": [
+        { "id": "al-1", "name": "Geogaddi", "artist": "Boards of Canada", "artistId": "ar-1", "songCount": 3, "duration": 960 }
+      ],
+      "song": [
+        { "id": "tr-1", "albumId": "al-1", "artistId": "ar-1", "title": "Music Is Math", "artist": "Boards of Canada", "album": "Geogaddi", "duration": 321 }
+      ]
+    }
+  }
+}

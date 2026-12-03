@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-1.5-01: Implement `CatalogQueryDao` and `RoomCatalogQueryRepository` with Room query tests**
+- [x] **T-1.5-01: Implement `CatalogQueryDao` and `RoomCatalogQueryRepository` with Room query tests**
   * **Commit unit:** Single commit on branch `feat/1.5-library-and-search-ui` (chained from `1.4`).
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/repository/RoomCatalogQueryRepositoryTest.kt` (Robolectric + in-memory `NavifieldDatabase`) testing:
@@ -21,7 +21,7 @@
   * **Acceptance Criteria Covered:** `FR-1.5-01`, `FR-1.5-02`, `BR-1.5-01`, `BR-1.5-03`, `AC-1.5-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.5-02: Implement `HomeViewModel`, `SearchViewModel` (150ms debounce), and `LibraryViewModel`**
+- [x] **T-1.5-02: Implement `HomeViewModel`, `SearchViewModel` (150ms debounce), and `LibraryViewModel`**
   * **Commit unit:** Single commit after `T-1.5-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/home/HomeViewModelTest.kt` testing `Recently Added` / `Server Playlists` state, `SyncStatus` updates, and `onSyncNow()`.
@@ -32,7 +32,7 @@
   * **Acceptance Criteria Covered:** `FR-1.5-01`, `FR-1.5-02`, `FR-1.5-03`, `BR-1.5-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.5-03: Build Home, Search, and Library Compose screens and wire global Offline/Sync chrome**
+- [x] **T-1.5-03: Build Home, Search, and Library Compose screens and wire global Offline/Sync chrome**
   * **Commit unit:** Single commit after `T-1.5-02`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/ui/home/HomeScreenUiTest.kt`, `SearchScreenUiTest.kt`, and `LibraryScreenUiTest.kt` (Robolectric Compose UI) verifying:
@@ -48,7 +48,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-1.5-01` through `T-1.5-03` completed with one commit per task.
-- [ ] Verified zero network calls in `CatalogQueryRepository` and `150ms` debounce in `SearchViewModel`.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-1.5-01` through `T-1.5-03` completed with one commit per task.
+- [x] Verified zero network calls in `CatalogQueryRepository` and `150ms` debounce in `SearchViewModel`.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

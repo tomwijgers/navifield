@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-1.6-01: Implement `CatalogDetailDao` and `RoomCatalogDetailRepository`**
+- [x] **T-1.6-01: Implement `CatalogDetailDao` and `RoomCatalogDetailRepository`**
   * **Commit unit:** Single commit on branch `feat/1.6-detail-screens-ui` (chained from `1.5`).
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/repository/RoomCatalogDetailRepositoryTest.kt` (Robolectric + in-memory Room) verifying:
@@ -21,7 +21,7 @@
   * **Acceptance Criteria Covered:** `FR-1.6-01`, `FR-1.6-02`, `FR-1.6-03`, `BR-1.6-01`, `AC-1.6-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.6-02: Implement `DurationFormatter`, `TrackRow`, and `PlaylistCollageArt` with accessibility & 200% font scale tests**
+- [x] **T-1.6-02: Implement `DurationFormatter`, `TrackRow`, and `PlaylistCollageArt` with accessibility & 200% font scale tests**
   * **Commit unit:** Single commit after `T-1.6-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/components/DurationFormatterTest.kt` testing `0:00`, `3:45`, and `1:02:09` formatting.
@@ -34,7 +34,7 @@
   * **Acceptance Criteria Covered:** `FR-1.6-04`, `BR-1.6-02`, `BR-1.6-03`, `AC-1.6-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-1.6-03: Implement Detail ViewModels, Album/Artist/Playlist Detail screens, and wire routes in `NavifieldApp`**
+- [x] **T-1.6-03: Implement Detail ViewModels, Album/Artist/Playlist Detail screens, and wire routes in `NavifieldApp`**
   * **Commit unit:** Single commit after `T-1.6-02`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/detail/DetailViewModelsTest.kt` testing `AlbumDetailViewModel`, `ArtistDetailViewModel`, and `PlaylistDetailViewModel` loading, live updates, `isOffline` propagation, and `NotFound` state on `null` emission.
@@ -51,7 +51,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-1.6-01` through `T-1.6-03` completed with one commit per task.
+- [x] All tasks `T-1.6-01` through `T-1.6-03` completed with one commit per task.
 - [ ] Verified Milestone 1 exit criteria in Airplane Mode (`Room` + `coverArtId` disk cache browsing/search/detail navigation).
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

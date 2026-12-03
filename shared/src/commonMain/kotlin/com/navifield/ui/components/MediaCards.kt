@@ -1,0 +1,305 @@
+package com.navifield.ui.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
+import com.navifield.domain.model.Album
+import com.navifield.domain.model.Artist
+import com.navifield.domain.model.CoverArtSizeBucket
+import com.navifield.domain.model.ServerPlaylist
+import com.navifield.domain.model.Track
+import com.navifield.ui.theme.NavifieldTheme
+
+@Composable
+fun AlbumCard(
+    album: Album,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NavifieldTheme.colors
+    val spacing = NavifieldTheme.spacing
+    val typography = NavifieldTheme.typography
+    val cardWidth = spacing.spaceXL * 6
+
+    Column(
+        modifier =
+            modifier
+                .width(cardWidth)
+                .sizeIn(minWidth = spacing.minTouchTarget, minHeight = spacing.minTouchTarget)
+                .clickable(onClick = onClick)
+                .padding(spacing.spaceXS),
+        verticalArrangement = Arrangement.spacedBy(spacing.spaceXS),
+    ) {
+        CoverArtImage(
+            coverArtId = album.coverArtId,
+            sizeBucket = CoverArtSizeBucket.CARD,
+            contentDescription = "${album.title} cover art",
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f),
+        )
+        Text(
+            text = album.title,
+            style = typography.titleTrack,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = album.artistName,
+            style = typography.bodySubtitle,
+            color = colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+fun PlaylistCard(
+    playlist: ServerPlaylist,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NavifieldTheme.colors
+    val spacing = NavifieldTheme.spacing
+    val typography = NavifieldTheme.typography
+    val cardWidth = spacing.spaceXL * 6
+
+    Column(
+        modifier =
+            modifier
+                .width(cardWidth)
+                .sizeIn(minWidth = spacing.minTouchTarget, minHeight = spacing.minTouchTarget)
+                .clickable(onClick = onClick)
+                .padding(spacing.spaceXS),
+        verticalArrangement = Arrangement.spacedBy(spacing.spaceXS),
+    ) {
+        CoverArtImage(
+            coverArtId = playlist.coverArtId,
+            sizeBucket = CoverArtSizeBucket.CARD,
+            contentDescription = "${playlist.name} playlist cover art",
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1f),
+        )
+        Text(
+            text = playlist.name,
+            style = typography.titleTrack,
+            color = colors.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(spacing.spaceSM),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OriginPill(origin = playlist.origin)
+            Text(
+                text = "${playlist.songCount} tracks",
+                style = typography.labelMono,
+                color = colors.textSecondary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+fun AlbumListRow(
+    album: Album,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NavifieldTheme.colors
+    val spacing = NavifieldTheme.spacing
+    val typography = NavifieldTheme.typography
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .sizeIn(minHeight = spacing.minTouchTarget)
+                .clickable(onClick = onClick)
+                .padding(vertical = spacing.spaceSM),
+        horizontalArrangement = Arrangement.spacedBy(spacing.spaceMD),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverArtImage(
+            coverArtId = album.coverArtId,
+            sizeBucket = CoverArtSizeBucket.THUMB,
+            contentDescription = "${album.title} cover art",
+            modifier = Modifier.size(spacing.minTouchTarget),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = album.title,
+                style = typography.titleTrack,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = album.artistName,
+                style = typography.bodySubtitle,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        album.year?.let { year ->
+            Text(
+                text = year.toString(),
+                style = typography.labelMono,
+                color = colors.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+fun PlaylistListRow(
+    playlist: ServerPlaylist,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NavifieldTheme.colors
+    val spacing = NavifieldTheme.spacing
+    val typography = NavifieldTheme.typography
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .sizeIn(minHeight = spacing.minTouchTarget)
+                .clickable(onClick = onClick)
+                .padding(vertical = spacing.spaceSM),
+        horizontalArrangement = Arrangement.spacedBy(spacing.spaceMD),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverArtImage(
+            coverArtId = playlist.coverArtId,
+            sizeBucket = CoverArtSizeBucket.THUMB,
+            contentDescription = "${playlist.name} playlist cover art",
+            modifier = Modifier.size(spacing.minTouchTarget),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = playlist.name,
+                style = typography.titleTrack,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${playlist.songCount} tracks",
+                style = typography.labelMono,
+                color = colors.textSecondary,
+            )
+        }
+        OriginPill(origin = playlist.origin)
+    }
+}
+
+@Composable
+fun ArtistRow(
+    artist: Artist,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NavifieldTheme.colors
+    val spacing = NavifieldTheme.spacing
+    val typography = NavifieldTheme.typography
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .sizeIn(minHeight = spacing.minTouchTarget)
+                .clickable(onClick = onClick)
+                .padding(vertical = spacing.spaceSM),
+        horizontalArrangement = Arrangement.spacedBy(spacing.spaceMD),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverArtImage(
+            coverArtId = artist.coverArtId,
+            sizeBucket = CoverArtSizeBucket.THUMB,
+            contentDescription = "${artist.name} artwork",
+            shape = NavifieldTheme.shapes.pill,
+            modifier = Modifier.size(spacing.minTouchTarget),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = artist.name,
+                style = typography.titleTrack,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${artist.albumCount} albums",
+                style = typography.labelMono,
+                color = colors.textSecondary,
+            )
+        }
+    }
+}
+
+@Composable
+fun TrackSearchRow(
+    track: Track,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NavifieldTheme.colors
+    val spacing = NavifieldTheme.spacing
+    val typography = NavifieldTheme.typography
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .sizeIn(minHeight = spacing.minTouchTarget)
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+                .padding(vertical = spacing.spaceSM),
+        horizontalArrangement = Arrangement.spacedBy(spacing.spaceMD),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverArtImage(
+            coverArtId = track.coverArtId,
+            sizeBucket = CoverArtSizeBucket.THUMB,
+            contentDescription = "${track.albumTitle} cover art",
+            modifier = Modifier.size(spacing.minTouchTarget),
+        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = track.title,
+                style = typography.titleTrack,
+                color = colors.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "${track.artistName} • ${track.albumTitle}",
+                style = typography.bodySubtitle,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}

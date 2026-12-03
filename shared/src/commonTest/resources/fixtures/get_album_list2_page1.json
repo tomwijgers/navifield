@@ -1,0 +1,36 @@
+{
+  "subsonic-response": {
+    "status": "ok",
+    "version": "1.16.1",
+    "type": "navidrome",
+    "serverVersion": "0.54.3",
+    "openSubsonic": true,
+    "albumList2": {
+      "album": [
+        {
+          "id": "al-1",
+          "name": "Geogaddi",
+          "title": "Geogaddi",
+          "artist": "Boards of Canada",
+          "artistId": "ar-1",
+          "coverArt": "al-cov-1",
+          "songCount": 3,
+          "duration": 960,
+          "year": 2002,
+          "genre": "Electronic",
+          "created": "2025-10-01T12:00:00Z",
+          "starred": "2025-11-02T09:15:00Z"
+        },
+        {
+          "id": "al-2",
+          "name": "Promises",
+          "artist": "Floating Points",
+          "artistId": "ar-2",
+          "songCount": 1,
+          "duration": 300,
+          "created": "not-a-timestamp"
+        }
+      ]
+    }
+  }
+}

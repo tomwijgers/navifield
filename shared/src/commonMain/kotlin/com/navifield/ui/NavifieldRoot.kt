@@ -1,0 +1,224 @@
+package com.navifield.ui
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import com.navifield.domain.model.ServerConfig
+import com.navifield.domain.model.SyncStatus
+import com.navifield.domain.model.ThemeMode
+import com.navifield.domain.repository.AppPreferencesRepository
+import com.navifield.domain.repository.CatalogSyncRepository
+import com.navifield.domain.repository.ConnectivityObserver
+import com.navifield.domain.repository.SecretStore
+import com.navifield.ui.components.LoadingState
+import com.navifield.ui.detail.AlbumDetailScreen
+import com.navifield.ui.detail.AlbumDetailViewModel
+import com.navifield.ui.detail.ArtistDetailScreen
+import com.navifield.ui.detail.ArtistDetailViewModel
+import com.navifield.ui.detail.PlaylistDetailScreen
+import com.navifield.ui.detail.PlaylistDetailViewModel
+import com.navifield.ui.home.HomeScreen
+import com.navifield.ui.home.HomeViewModel
+import com.navifield.ui.library.LibraryScreen
+import com.navifield.ui.library.LibraryViewModel
+import com.navifield.ui.onboarding.OnboardingScreen
+import com.navifield.ui.onboarding.OnboardingViewModel
+import com.navifield.ui.search.SearchScreen
+import com.navifield.ui.search.SearchViewModel
+import com.navifield.ui.settings.SettingsScreen
+import com.navifield.ui.settings.SettingsViewModel
+import com.navifield.ui.theme.NavifieldTheme
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+
+private data class RootAppState(
+    val serverConfig: ServerConfig?,
+    val hasStoredPassword: Boolean,
+    val themeMode: ThemeMode,
+    val isOffline: Boolean,
+    val isSyncing: Boolean,
+    val syncProgress: Float?,
+)
+
+/**
+ * Koin-wired root entry composable bridging preferences, connectivity, catalog sync,
+ * auth onboarding, settings, and Milestone 1 browsing screens into [NavifieldApp].
+ */
+@Composable
+fun NavifieldRoot(
+    preferencesRepository: AppPreferencesRepository = koinInject(),
+    secretStore: SecretStore = koinInject(),
+    connectivityObserver: ConnectivityObserver = koinInject(),
+    catalogSyncRepository: CatalogSyncRepository = koinInject(),
+    onDarkThemeChanged: (Boolean) -> Unit = {},
+) {
+    var authRefreshToken by remember { mutableIntStateOf(0) }
+    val initialState by produceState<RootAppState?>(
+        initialValue = null,
+        preferencesRepository,
+        secretStore,
+        connectivityObserver,
+        catalogSyncRepository,
+        authRefreshToken,
+    ) {
+        val authStateFlow =
+            preferencesRepository.observeServerConfig()
+                .distinctUntilChanged()
+                .map { config ->
+                    val hasPassword = config != null && !secretStore.getNavidromePassword().isNullOrEmpty()
+                    config to hasPassword
+                }
+        combine(
+            authStateFlow,
+            preferencesRepository.observeThemeMode(),
+            connectivityObserver.observeIsOnline(),
+            catalogSyncRepository.observeSyncStatus(),
+        ) { (config, hasPassword), theme, isOnline, syncStatus ->
+            val progress =
+                (syncStatus as? SyncStatus.Syncing)?.let { syncing ->
+                    val total = syncing.totalAlbums
+                    if (total != null && total > 0) {
+                        (syncing.completedAlbums.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        null
+                    }
+                }
+            RootAppState(
+                serverConfig = config,
+                hasStoredPassword = hasPassword,
+                themeMode = theme,
+                isOffline = !isOnline,
+                isSyncing = syncStatus is SyncStatus.Syncing,
+                syncProgress = progress,
+            )
+        }.collect { value = it }
+    }
+
+    val state = initialState
+    val systemDark = isSystemInDarkTheme()
+    val resolvedDarkTheme =
+        when (state?.themeMode ?: ThemeMode.DARK) {
+            ThemeMode.DARK -> true
+            ThemeMode.LIGHT -> false
+            ThemeMode.SYSTEM -> systemDark
+        }
+    LaunchedEffect(resolvedDarkTheme) {
+        onDarkThemeChanged(resolvedDarkTheme)
+    }
+
+    if (state == null) {
+        NavifieldTheme(themeMode = ThemeMode.DARK) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = NavifieldTheme.colors.surfacePrimary,
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LoadingState()
+                }
+            }
+        }
+        return
+    }
+
+    NavifieldApp(
+        isServerConfigured = state.serverConfig != null && state.hasStoredPassword,
+        themeMode = state.themeMode,
+        isOffline = state.isOffline,
+        isSyncing = state.isSyncing,
+        syncProgress = state.syncProgress,
+        onboardingContent = { isEditMode, onConnected, onNavigateBack ->
+            val onboardingViewModel: OnboardingViewModel =
+                koinViewModel(key = "onboarding_$isEditMode") {
+                    parametersOf(isEditMode)
+                }
+            OnboardingScreen(
+                viewModel = onboardingViewModel,
+                onConnected = {
+                    authRefreshToken++
+                    onConnected()
+                },
+                onNavigateBack = onNavigateBack,
+            )
+        },
+        homeContent = { onOpenSettings, onOpenAlbum, onOpenPlaylist ->
+            val homeViewModel: HomeViewModel = koinViewModel()
+            HomeScreen(
+                viewModel = homeViewModel,
+                onOpenSettings = onOpenSettings,
+                onOpenAlbum = onOpenAlbum,
+                onOpenPlaylist = onOpenPlaylist,
+            )
+        },
+        searchContent = { onOpenAlbum, onOpenArtist, onOpenPlaylist ->
+            val searchViewModel: SearchViewModel = koinViewModel()
+            SearchScreen(
+                viewModel = searchViewModel,
+                onOpenAlbum = onOpenAlbum,
+                onOpenArtist = onOpenArtist,
+                onOpenPlaylist = onOpenPlaylist,
+            )
+        },
+        libraryContent = { onOpenAlbum, onOpenArtist, onOpenPlaylist ->
+            val libraryViewModel: LibraryViewModel = koinViewModel()
+            LibraryScreen(
+                viewModel = libraryViewModel,
+                onOpenAlbum = onOpenAlbum,
+                onOpenArtist = onOpenArtist,
+                onOpenPlaylist = onOpenPlaylist,
+                onSyncNow = libraryViewModel::onSyncNow,
+            )
+        },
+        settingsContent = { onNavigateBack, onEditServer, onDisconnected ->
+            val settingsViewModel: SettingsViewModel = koinViewModel()
+            SettingsScreen(
+                viewModel = settingsViewModel,
+                onNavigateBack = onNavigateBack,
+                onEditServer = onEditServer,
+                onDisconnected = onDisconnected,
+            )
+        },
+        albumDetailContent = { albumId, onNavigateBack, onOpenArtist ->
+            val viewModel: AlbumDetailViewModel =
+                koinViewModel(key = "album_$albumId") { parametersOf(albumId) }
+            AlbumDetailScreen(
+                viewModel = viewModel,
+                onNavigateBack = onNavigateBack,
+                onOpenArtist = onOpenArtist,
+            )
+        },
+        artistDetailContent = { artistId, onNavigateBack, onOpenAlbum ->
+            val viewModel: ArtistDetailViewModel =
+                koinViewModel(key = "artist_$artistId") { parametersOf(artistId) }
+            ArtistDetailScreen(
+                viewModel = viewModel,
+                onNavigateBack = onNavigateBack,
+                onOpenAlbum = onOpenAlbum,
+            )
+        },
+        playlistDetailContent = { playlistId, onNavigateBack ->
+            val viewModel: PlaylistDetailViewModel =
+                koinViewModel(key = "playlist_$playlistId") { parametersOf(playlistId) }
+            PlaylistDetailScreen(
+                viewModel = viewModel,
+                onNavigateBack = onNavigateBack,
+            )
+        },
+    )
+}

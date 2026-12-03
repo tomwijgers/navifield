@@ -2,11 +2,26 @@ package com.navifield.di
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import coil3.ImageLoader
 import com.navifield.data.local.NavifieldDatabase
 import com.navifield.data.local.dao.SchemaMetaDao
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.repository.AppPreferencesRepository
+import com.navifield.domain.repository.AuthRepository
+import com.navifield.domain.repository.CatalogDetailRepository
+import com.navifield.domain.repository.CatalogQueryRepository
+import com.navifield.domain.repository.CatalogSyncRepository
+import com.navifield.domain.repository.ConnectivityObserver
+import com.navifield.domain.repository.CoverArtUrlBuilder
+import com.navifield.domain.repository.DisconnectCleaner
+import com.navifield.domain.repository.PostAuthSyncTrigger
+import com.navifield.domain.repository.SecretStore
+import com.navifield.ui.detail.AlbumDetailViewModel
+import com.navifield.ui.detail.ArtistDetailViewModel
+import com.navifield.ui.detail.PlaylistDetailViewModel
 import org.junit.After
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,6 +29,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.parameter.parametersOf
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -49,11 +65,46 @@ class KoinGraphTest {
         val dispatchers = koin.get<AppDispatchers>()
         val database = koin.get<NavifieldDatabase>().also { resolvedDatabase = it }
         val dao = koin.get<SchemaMetaDao>()
+        val secretStore = koin.get<SecretStore>()
+        val preferences = koin.get<AppPreferencesRepository>()
+        val syncTrigger = koin.get<PostAuthSyncTrigger>()
+        val connectivityObserver = koin.get<ConnectivityObserver>()
+        val catalogSyncRepository = koin.get<CatalogSyncRepository>()
+        val catalogQueryRepository = koin.get<CatalogQueryRepository>()
+        val catalogDetailRepository = koin.get<CatalogDetailRepository>()
+        val coverArtUrlBuilder = koin.get<CoverArtUrlBuilder>()
+        val imageLoader = koin.get<ImageLoader>()
+        val authRepository = koin.get<AuthRepository>()
+        val cleaners = koin.getAll<DisconnectCleaner>()
+        val albumVm = koin.get<AlbumDetailViewModel> { parametersOf("al-1") }
+        val artistVm = koin.get<ArtistDetailViewModel> { parametersOf("ar-1") }
+        val playlistVm = koin.get<PlaylistDetailViewModel> { parametersOf("pl-1") }
 
         assertNotNull(dispatchers.io)
         assertNotNull(dispatchers.default)
         assertNotNull(dispatchers.main)
         assertNotNull(database)
         assertNotNull(dao)
+        assertNotNull(secretStore)
+        assertNotNull(preferences)
+        assertNotNull(syncTrigger)
+        assertNotNull(connectivityObserver)
+        assertNotNull(catalogSyncRepository)
+        assertNotNull(catalogQueryRepository)
+        assertNotNull(catalogDetailRepository)
+        assertNotNull(coverArtUrlBuilder)
+        assertNotNull(imageLoader)
+        assertNotNull(authRepository)
+        assertTrue(cleaners.size >= 3)
+        val syncCleaner = catalogSyncRepository as DisconnectCleaner
+        val storageCleaners = cleaners.filter { it !== syncCleaner }
+        assertTrue(
+            "Expected CatalogSyncRepository cleaner priority (${syncCleaner.priority}) < storage cleaners",
+            storageCleaners.all { syncCleaner.priority < it.priority },
+        )
+        assertNotNull(albumVm)
+        assertNotNull(artistVm)
+        assertNotNull(playlistVm)
+        imageLoader.shutdown()
     }
 }
