@@ -52,11 +52,12 @@ class QueueStateMachine(
         }
 
         val created =
-            tracks.map { track ->
+            tracks.mapIndexed { index, track ->
                 QueueItem(
                     queueEntryId = entryIdGenerator(),
                     track = track,
                     source = QueueItemSource.MANUAL,
+                    sourceIndex = index,
                 )
             }
         linearOrder.addAll(created)

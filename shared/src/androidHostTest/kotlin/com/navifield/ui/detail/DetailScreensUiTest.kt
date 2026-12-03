@@ -319,6 +319,65 @@ class DetailScreensUiTest {
     }
 
     @Test
+    fun playlistDetailHighlightsOnlyActiveIndexWhenDuplicateTracksExist() {
+        val duplicateTrack = sampleTracks().first()
+        var firstRowTitleColor = Color.Unspecified
+        var secondRowTitleColor = Color.Unspecified
+        var expectedAccent = Color.Unspecified
+        var expectedPrimary = Color.Unspecified
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                expectedAccent = NavifieldTheme.colors.accentPrimary
+                expectedPrimary = NavifieldTheme.colors.textPrimary
+                PlaylistDetailScreenContent(
+                    state =
+                        PlaylistDetailUiState.Content(
+                            detail =
+                                PlaylistDetail(
+                                    id = "pl-dup",
+                                    name = "Duplicates",
+                                    coverArtId = null,
+                                    collageCoverArtIds = emptyList(),
+                                    origin = PlaylistOrigin.SERVER,
+                                    tracks = listOf(duplicateTrack, duplicateTrack),
+                                    totalDurationSec = 642,
+                                ),
+                            isOffline = false,
+                        ),
+                    activeTrackId = "tr-1",
+                    activeTrackIndex = 1,
+                    onNavigateBack = {},
+                    onPlay = {},
+                    onShuffle = {},
+                    onTrackClick = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("playlist_detail_list").performScrollToIndex(2)
+        val firstLayout = mutableListOf<TextLayoutResult>()
+        composeRule.onAllNodesWithTag("track_title_tr-1", useUnmergedTree = true)[0]
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout ->
+                getLayout(firstLayout)
+            }
+        firstRowTitleColor = firstLayout.first().layoutInput.style.color
+
+        composeRule.onNodeWithTag("playlist_detail_list").performScrollToIndex(3)
+        val secondLayout = mutableListOf<TextLayoutResult>()
+        composeRule.onAllNodesWithTag("track_title_tr-1", useUnmergedTree = true).let { nodes ->
+            nodes[nodes.fetchSemanticsNodes().lastIndex]
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { getLayout ->
+                    getLayout(secondLayout)
+                }
+        }
+        secondRowTitleColor = secondLayout.first().layoutInput.style.color
+
+        assertEquals(expectedPrimary, firstRowTitleColor)
+        assertEquals(expectedAccent, secondRowTitleColor)
+    }
+
+    @Test
     fun artistDetailPassesTrackIndexOnClick() {
         val artistClicks = mutableListOf<Int>()
 

@@ -161,6 +161,25 @@ class QueueStateMachineTest {
         assertNotEquals(batch.map { it.id }, fromEmptyShuffled.items.map { it.track.id })
     }
 
+    @Test
+    fun setQueueRecordsOriginalSourceIndexAcrossShuffleAndPlayNext() {
+        val machine = createMachine()
+        val tracks = (1..4).map { sampleTrack("tr-$it") }
+
+        machine.setQueue(tracks, startIndex = 2, shuffle = true)
+        val shuffled = machine.currentState()
+        assertEquals(2, shuffled.items[shuffled.currentIndex].sourceIndex)
+
+        machine.playNext(sampleTrack("tr-injected"))
+        machine.skipToIndex(shuffled.currentIndex + 1)
+        val injectedState = machine.currentState()
+        assertEquals(-1, injectedState.items[injectedState.currentIndex].sourceIndex)
+
+        machine.setShuffle(false)
+        val linear = machine.currentState()
+        assertEquals(listOf(0, 1, 2, -1, 3), linear.items.map { it.sourceIndex })
+    }
+
     private fun createMachine(): QueueStateMachine {
         var nextId = 0
         return QueueStateMachine(

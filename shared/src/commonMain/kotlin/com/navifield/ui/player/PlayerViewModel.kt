@@ -12,17 +12,31 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 private const val SEEK_CATCHUP_TOLERANCE_MS = 1_500L
 private const val PENDING_SEEK_TIMEOUT_MS = 1_500L
+
+data class ActiveTrackHighlight(
+    val trackId: String? = null,
+    val sourceKey: String? = null,
+    val sourceIndex: Int = -1,
+) {
+    fun activeTrackIndexFor(screenSourceKey: String): Int =
+        if (sourceKey == screenSourceKey && sourceIndex >= 0) sourceIndex else -1
+
+    fun activeTrackIdFor(screenSourceKey: String): String? =
+        if (sourceKey == screenSourceKey && sourceIndex >= 0) trackId else null
+}
 
 /**
  * Shared playback [ViewModel] coordinating [PlaybackController], [QueueRepository],
@@ -42,9 +56,38 @@ class PlayerViewModel(
     }
 
     private val positionOverride = MutableStateFlow<PositionOverride?>(null)
+    private val activeSourceKey = MutableStateFlow<String?>(null)
     private var pendingSeekTimeoutJob: Job? = null
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+
+    val hasActiveTrack: StateFlow<Boolean> =
+        playbackController.state
+            .map { it.currentTrack != null }
+            .distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.Eagerly, playbackController.state.value.currentTrack != null)
+
+    val activeHighlight: StateFlow<ActiveTrackHighlight> =
+        combine(
+            playbackController.state.map { it.currentTrack?.id }.distinctUntilChanged(),
+            queueRepository.observeQueue()
+                .map { queue -> queue.items.getOrNull(queue.currentIndex)?.let { it.track.id to it.sourceIndex } }
+                .distinctUntilChanged(),
+            activeSourceKey,
+        ) { playingTrackId, activeEntry, sourceKey ->
+            val resolvedIndex =
+                if (playingTrackId != null && activeEntry != null && activeEntry.first == playingTrackId) {
+                    activeEntry.second
+                } else {
+                    -1
+                }
+            ActiveTrackHighlight(
+                trackId = playingTrackId,
+                sourceKey = if (playingTrackId != null) sourceKey else null,
+                sourceIndex = resolvedIndex,
+            )
+        }.distinctUntilChanged()
+            .stateIn(viewModelScope, SharingStarted.Eagerly, ActiveTrackHighlight())
 
     private val _notices = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val notices: SharedFlow<String> = _notices.asSharedFlow()
@@ -119,9 +162,11 @@ class PlayerViewModel(
         tracks: List<Track>,
         startIndex: Int = 0,
         shuffle: Boolean = false,
+        sourceKey: String? = null,
     ) {
         pendingSeekTimeoutJob?.cancel()
         positionOverride.value = null
+        activeSourceKey.value = sourceKey
         viewModelScope.launch(dispatchers.io) {
             queueRepository.setQueue(tracks = tracks, startIndex = startIndex, shuffle = shuffle)
         }
@@ -144,9 +189,8 @@ class PlayerViewModel(
     }
 
     fun toggleShuffle() {
-        val target = !_uiState.value.shuffleEnabled
         viewModelScope.launch(dispatchers.io) {
-            queueRepository.setShuffle(target)
+            queueRepository.toggleShuffle()
         }
     }
 

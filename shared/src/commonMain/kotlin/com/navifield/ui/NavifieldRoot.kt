@@ -9,13 +9,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.navifield.domain.model.ServerConfig
@@ -147,7 +147,7 @@ fun NavifieldRoot(
 
     val isConfigured = state.serverConfig != null && state.hasStoredPassword
     val playerViewModel: PlayerViewModel = koinViewModel()
-    val playerState by playerViewModel.uiState.collectAsState()
+    val hasActiveTrack by playerViewModel.hasActiveTrack.collectAsStateWithLifecycle()
     var isNowPlayingExpanded by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -157,8 +157,8 @@ fun NavifieldRoot(
         }
     }
 
-    LaunchedEffect(playerState.currentTrack == null) {
-        if (playerState.currentTrack == null) {
+    LaunchedEffect(hasActiveTrack) {
+        if (!hasActiveTrack) {
             isNowPlayingExpanded = false
         }
     }
@@ -185,10 +185,11 @@ fun NavifieldRoot(
             }
         },
         miniPlayerSlot =
-            if (playerState.currentTrack != null) {
+            if (hasActiveTrack) {
                 {
+                    val miniPlayerState by playerViewModel.uiState.collectAsStateWithLifecycle()
                     MiniPlayerBar(
-                        state = playerState,
+                        state = miniPlayerState,
                         onExpand = { isNowPlayingExpanded = true },
                         onTogglePlayPause = playerViewModel::togglePlayPause,
                         onToggleFavorite = null,
@@ -252,41 +253,57 @@ fun NavifieldRoot(
         albumDetailContent = { albumId, onNavigateBack, onOpenArtist ->
             val viewModel: AlbumDetailViewModel =
                 koinViewModel(key = "album_$albumId") { parametersOf(albumId) }
+            val highlight by playerViewModel.activeHighlight.collectAsStateWithLifecycle()
+            val sourceKey = "album:$albumId"
             AlbumDetailScreen(
                 viewModel = viewModel,
                 onNavigateBack = onNavigateBack,
                 onOpenArtist = onOpenArtist,
-                activeTrackId = playerState.currentTrack?.id,
-                onPlayTracks = playerViewModel::playTracks,
+                activeTrackId = highlight.activeTrackIdFor(sourceKey),
+                activeTrackIndex = highlight.activeTrackIndexFor(sourceKey),
+                onPlayTracks = { tracks, startIndex, shuffle ->
+                    playerViewModel.playTracks(tracks, startIndex, shuffle, sourceKey = sourceKey)
+                },
             )
         },
         artistDetailContent = { artistId, onNavigateBack, onOpenAlbum ->
             val viewModel: ArtistDetailViewModel =
                 koinViewModel(key = "artist_$artistId") { parametersOf(artistId) }
+            val highlight by playerViewModel.activeHighlight.collectAsStateWithLifecycle()
+            val sourceKey = "artist:$artistId"
             ArtistDetailScreen(
                 viewModel = viewModel,
                 onNavigateBack = onNavigateBack,
                 onOpenAlbum = onOpenAlbum,
-                activeTrackId = playerState.currentTrack?.id,
-                onPlayTracks = playerViewModel::playTracks,
+                activeTrackId = highlight.activeTrackIdFor(sourceKey),
+                activeTrackIndex = highlight.activeTrackIndexFor(sourceKey),
+                onPlayTracks = { tracks, startIndex, shuffle ->
+                    playerViewModel.playTracks(tracks, startIndex, shuffle, sourceKey = sourceKey)
+                },
             )
         },
         playlistDetailContent = { playlistId, onNavigateBack ->
             val viewModel: PlaylistDetailViewModel =
                 koinViewModel(key = "playlist_$playlistId") { parametersOf(playlistId) }
+            val highlight by playerViewModel.activeHighlight.collectAsStateWithLifecycle()
+            val sourceKey = "playlist:$playlistId"
             PlaylistDetailScreen(
                 viewModel = viewModel,
                 onNavigateBack = onNavigateBack,
-                activeTrackId = playerState.currentTrack?.id,
-                onPlayTracks = playerViewModel::playTracks,
+                activeTrackId = highlight.activeTrackIdFor(sourceKey),
+                activeTrackIndex = highlight.activeTrackIndexFor(sourceKey),
+                onPlayTracks = { tracks, startIndex, shuffle ->
+                    playerViewModel.playTracks(tracks, startIndex, shuffle, sourceKey = sourceKey)
+                },
             )
         },
     )
 
-    if (isNowPlayingExpanded && playerState.currentTrack != null) {
+    if (isNowPlayingExpanded && hasActiveTrack) {
+        val sheetPlayerState by playerViewModel.uiState.collectAsStateWithLifecycle()
         NavifieldTheme(themeMode = state.themeMode) {
             NowPlayingSheet(
-                state = playerState,
+                state = sheetPlayerState,
                 onDismiss = { isNowPlayingExpanded = false },
                 onTogglePlayPause = playerViewModel::togglePlayPause,
                 onToggleShuffle = playerViewModel::toggleShuffle,

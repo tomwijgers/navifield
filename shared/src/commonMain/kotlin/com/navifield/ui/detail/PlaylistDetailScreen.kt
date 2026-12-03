@@ -11,8 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -33,15 +33,17 @@ fun PlaylistDetailScreen(
     viewModel: PlaylistDetailViewModel,
     onNavigateBack: () -> Unit,
     activeTrackId: String? = null,
+    activeTrackIndex: Int? = null,
     onPlayTracks: ((tracks: List<Track>, startIndex: Int, shuffle: Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val playlistTracks = (state as? PlaylistDetailUiState.Content)?.detail?.tracks.orEmpty()
 
     PlaylistDetailScreenContent(
         state = state,
         activeTrackId = activeTrackId,
+        activeTrackIndex = activeTrackIndex,
         onNavigateBack = onNavigateBack,
         onPlay = onPlayTracks?.let { play -> { if (playlistTracks.isNotEmpty()) play(playlistTracks, 0, false) } },
         onShuffle = onPlayTracks?.let { play -> { if (playlistTracks.isNotEmpty()) play(playlistTracks, 0, true) } },
@@ -59,6 +61,7 @@ fun PlaylistDetailScreenContent(
     state: PlaylistDetailUiState,
     onNavigateBack: () -> Unit,
     activeTrackId: String? = null,
+    activeTrackIndex: Int? = null,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onDownloadOffline: (() -> Unit)? = null,
@@ -148,6 +151,7 @@ fun PlaylistDetailScreenContent(
                         useTrackNumberLabel = false,
                         isOffline = state.isOffline,
                         activeTrackId = activeTrackId,
+                        activeTrackIndex = activeTrackIndex,
                         onTrackClick = onTrackClick,
                         onToggleTrackFavorite = onToggleTrackFavorite,
                         onTrackOverflowClick = onTrackOverflowClick,

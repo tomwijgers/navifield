@@ -147,6 +147,41 @@ class NowPlayingSheetUiTest {
         composeRule.onNodeWithTag("now_playing_scrubber").performScrollTo().assertIsNotEnabled()
     }
 
+    @Test
+    fun modalCollapseButtonAnimatesSheetAndInvokesOnDismiss() {
+        var dismissCount = 0
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                NowPlayingSheet(
+                    state =
+                        PlayerUiState(
+                            currentTrack = sampleTrack(),
+                            status = PlaybackStatus.Playing,
+                            positionMs = 10_000L,
+                            durationMs = 200_000L,
+                        ),
+                    onDismiss = { dismissCount++ },
+                    onTogglePlayPause = {},
+                    onSkipPrevious = {},
+                    onSkipNext = {},
+                    onToggleShuffle = {},
+                    onCycleRepeat = {},
+                    onScrubStart = {},
+                    onScrubChange = {},
+                    onScrubFinish = {},
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Collapse now playing")
+            .performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        composeRule.waitForIdle()
+        assertEquals(1, dismissCount)
+    }
+
     private fun sampleTrack() =
         Track(
             id = "tr-1",

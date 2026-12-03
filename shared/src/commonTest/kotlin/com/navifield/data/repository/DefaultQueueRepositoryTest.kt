@@ -260,6 +260,28 @@ class DefaultQueueRepositoryTest {
             assertEquals(false, controller.syncCalls.last().autoPlay)
         }
 
+    @Test
+    fun toggleShuffleAtomicallyTogglesAndSyncsWithPlayer() =
+        runTest {
+            val controller = FakePlaybackController()
+            val dao = FakeQueuePersistenceDao()
+            val tracks = (1..4).map { sampleTrack("tr-$it") }
+            val repo = createRepository(controller, dao)
+
+            repo.setQueue(tracks, startIndex = 1, shuffle = false)
+            assertFalse(repo.observeQueue().first().shuffleEnabled)
+
+            val firstToggle = repo.toggleShuffle()
+            assertEquals(true, firstToggle)
+            assertEquals(true, repo.observeQueue().first().shuffleEnabled)
+            assertEquals("tr-2", repo.observeQueue().first().items[repo.observeQueue().first().currentIndex].track.id)
+
+            val secondToggle = repo.toggleShuffle()
+            assertEquals(false, secondToggle)
+            assertFalse(repo.observeQueue().first().shuffleEnabled)
+            assertEquals(1, repo.observeQueue().first().currentIndex)
+        }
+
     private fun TestScope.createRepository(
         controller: FakePlaybackController,
         dao: FakeQueuePersistenceDao,

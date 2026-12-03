@@ -9,6 +9,7 @@ data class QueueItem(
     val queueEntryId: String,
     val track: Track,
     val source: QueueItemSource,
+    val sourceIndex: Int = -1,
 )
 
 data class PlaybackQueueState(

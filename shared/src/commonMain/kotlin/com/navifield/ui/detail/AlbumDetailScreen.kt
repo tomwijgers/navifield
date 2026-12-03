@@ -13,8 +13,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -35,16 +35,18 @@ fun AlbumDetailScreen(
     onNavigateBack: () -> Unit,
     onOpenArtist: (String) -> Unit,
     activeTrackId: String? = null,
+    activeTrackIndex: Int? = null,
     onPlayTracks: ((tracks: List<Track>, startIndex: Int, shuffle: Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val orderedTracks =
         (state as? AlbumDetailUiState.Content)?.detail?.tracks?.let(::orderTracksByDisc).orEmpty()
 
     AlbumDetailScreenContent(
         state = state,
         activeTrackId = activeTrackId,
+        activeTrackIndex = activeTrackIndex,
         onNavigateBack = onNavigateBack,
         onOpenArtist = onOpenArtist,
         onPlay = onPlayTracks?.let { play -> { if (orderedTracks.isNotEmpty()) play(orderedTracks, 0, false) } },
@@ -70,6 +72,7 @@ fun AlbumDetailScreenContent(
     onNavigateBack: () -> Unit,
     onOpenArtist: (String) -> Unit,
     activeTrackId: String? = null,
+    activeTrackIndex: Int? = null,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onDownloadOffline: (() -> Unit)? = null,
@@ -190,6 +193,7 @@ fun AlbumDetailScreenContent(
                                 useTrackNumberLabel = true,
                                 isOffline = state.isOffline,
                                 activeTrackId = activeTrackId,
+                                activeTrackIndex = activeTrackIndex,
                                 indexOffset = discOffset,
                                 onTrackClick = onTrackClick,
                                 onToggleTrackFavorite = onToggleTrackFavorite,
@@ -204,6 +208,7 @@ fun AlbumDetailScreenContent(
                             useTrackNumberLabel = true,
                             isOffline = state.isOffline,
                             activeTrackId = activeTrackId,
+                            activeTrackIndex = activeTrackIndex,
                             onTrackClick = onTrackClick,
                             onToggleTrackFavorite = onToggleTrackFavorite,
                             onTrackOverflowClick = onTrackOverflowClick,

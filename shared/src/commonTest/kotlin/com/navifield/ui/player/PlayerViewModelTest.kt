@@ -149,6 +149,7 @@ class PlayerViewModelTest {
 
             vm.playTracks(tracks, startIndex = 1, shuffle = true)
             vm.toggleShuffle()
+            vm.toggleShuffle()
             vm.cycleRepeat()
             vm.togglePlayPause()
             vm.skipNext()
@@ -158,11 +159,56 @@ class PlayerViewModelTest {
             assertEquals(1, queueRepo.setQueueCalls.size)
             assertEquals(1, queueRepo.setQueueCalls.first().second)
             assertTrue(queueRepo.setQueueCalls.first().third)
-            assertEquals(listOf(true), queueRepo.shuffleUpdates)
+            assertEquals(2, queueRepo.toggleShuffleCalls)
+            assertEquals(listOf(false, true), queueRepo.shuffleUpdates)
             assertEquals(1, queueRepo.repeatCycles)
             assertEquals(1, controller.togglePlayPauseCalls)
             assertEquals(1, controller.skipNextCalls)
             assertEquals(1, controller.skipPreviousCalls)
+        }
+
+    @Test
+    fun activeHighlightIsolatesDuplicateSourceIndexAndDoesNotEmitOnPositionTicks() =
+        runTest(testDispatcher) {
+            val controller = FakePlaybackController()
+            val queueRepo = FakeQueueRepository()
+            val dupTrack = sampleTrack("tr-1")
+            val otherTrack = sampleTrack("tr-2")
+            val vm = PlayerViewModel(controller, queueRepo, dispatchers)
+
+            vm.playTracks(listOf(dupTrack, otherTrack, dupTrack), startIndex = 2, shuffle = false, sourceKey = "playlist:pl-dup")
+            queueRepo.queueFlow.value =
+                PlaybackQueueState(
+                    items =
+                        listOf(
+                            QueueItem("qe-0", dupTrack, QueueItemSource.MANUAL, sourceIndex = 0),
+                            QueueItem("qe-1", otherTrack, QueueItemSource.MANUAL, sourceIndex = 1),
+                            QueueItem("qe-2", dupTrack, QueueItemSource.MANUAL, sourceIndex = 2),
+                        ),
+                    currentIndex = 2,
+                    shuffleEnabled = false,
+                    repeatMode = RepeatMode.OFF,
+                )
+            controller.emitState(PlaybackSnapshot(dupTrack, PlaybackStatus.Playing, 1_000L, 180_000L, null))
+            runCurrent()
+
+            assertTrue(vm.hasActiveTrack.value)
+            assertEquals(2, vm.activeHighlight.value.activeTrackIndexFor("playlist:pl-dup"))
+            assertEquals("tr-1", vm.activeHighlight.value.activeTrackIdFor("playlist:pl-dup"))
+            assertEquals(-1, vm.activeHighlight.value.activeTrackIndexFor("playlist:pl-other"))
+            assertEquals(null, vm.activeHighlight.value.activeTrackIdFor("playlist:pl-other"))
+
+            // Position tick advances uiState.positionMs without changing activeHighlight or hasActiveTrack
+            vm.activeHighlight.test {
+                val initial = awaitItem()
+                assertEquals(2, initial.sourceIndex)
+                controller.emitState(PlaybackSnapshot(dupTrack, PlaybackStatus.Playing, 1_250L, 180_000L, null))
+                controller.emitState(PlaybackSnapshot(dupTrack, PlaybackStatus.Playing, 1_500L, 180_000L, null))
+                runCurrent()
+                assertEquals(1_500L, vm.uiState.value.positionMs)
+                expectNoEvents()
+                cancelAndIgnoreRemainingEvents()
+            }
         }
 
     private fun sampleTrack(id: String) =
@@ -238,12 +284,15 @@ class PlayerViewModelTest {
         val setQueueCalls = mutableListOf<Triple<List<Track>, Int, Boolean>>()
         val shuffleUpdates = mutableListOf<Boolean>()
         val savedPositions = mutableListOf<Long>()
+        var toggleShuffleCalls = 0
+        private var currentShuffle = false
         var repeatCycles = 0
         var restoreCalls = 0
 
         override fun observeQueue(): Flow<PlaybackQueueState> = queueFlow
 
         override suspend fun setQueue(tracks: List<Track>, startIndex: Int, shuffle: Boolean) {
+            currentShuffle = shuffle
             setQueueCalls += Triple(tracks, startIndex, shuffle)
         }
 
@@ -262,7 +311,15 @@ class PlayerViewModelTest {
         override suspend fun onExternalIndexChanged(newIndex: Int) = Unit
 
         override suspend fun setShuffle(enabled: Boolean) {
+            currentShuffle = enabled
             shuffleUpdates += enabled
+        }
+
+        override suspend fun toggleShuffle(): Boolean {
+            toggleShuffleCalls++
+            currentShuffle = !currentShuffle
+            shuffleUpdates += currentShuffle
+            return currentShuffle
         }
 
         override suspend fun cycleRepeat(): RepeatMode {
