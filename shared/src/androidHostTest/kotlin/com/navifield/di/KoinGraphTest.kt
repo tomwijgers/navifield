@@ -19,6 +19,7 @@ import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PlaybackSettingsRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
+import com.navifield.domain.repository.QueueRepository
 import com.navifield.domain.repository.SecretStore
 import com.navifield.ui.detail.AlbumDetailViewModel
 import com.navifield.ui.detail.ArtistDetailViewModel
@@ -82,6 +83,7 @@ class KoinGraphTest {
         val streamUrlBuilder = koin.get<StreamUrlBuilder>()
         val playbackSourceResolver = koin.get<PlaybackSourceResolver>()
         val playbackController = koin.get<PlaybackController>()
+        val queueRepository = koin.get<QueueRepository>()
         val imageLoader = koin.get<ImageLoader>()
         val authRepository = koin.get<AuthRepository>()
         val cleaners = koin.getAll<DisconnectCleaner>()
@@ -107,6 +109,7 @@ class KoinGraphTest {
         assertNotNull(streamUrlBuilder)
         assertNotNull(playbackSourceResolver)
         assertNotNull(playbackController)
+        assertNotNull(queueRepository)
         assertNotNull(imageLoader)
         assertNotNull(authRepository)
         assertTrue(cleaners.size >= 4)

@@ -34,7 +34,7 @@
   * **Acceptance Criteria Covered:** `FR-2.3-03`, `AC-2.3-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.3-03: Implement `DefaultQueueRepository` with `PlaybackController` sync, 5s debounce, idempotent restore, and `DisconnectCleaner`**
+- [x] **T-2.3-03: Implement `DefaultQueueRepository` with `PlaybackController` sync, 5s debounce, idempotent restore, and `DisconnectCleaner`**
   * **Commit unit:** Single commit after `T-2.3-02`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/repository/DefaultQueueRepositoryTest.kt` (fake `PlaybackController` + fake `QueuePersistenceDao` + virtual time) verifying:

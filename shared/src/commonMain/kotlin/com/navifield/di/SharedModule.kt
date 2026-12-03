@@ -14,6 +14,7 @@ import com.navifield.data.playback.RemoteOnlyPlaybackSourceResolver
 import com.navifield.data.preferences.DataStoreAppPreferencesRepository
 import com.navifield.data.preferences.DataStorePlaybackSettingsRepository
 import com.navifield.data.repository.DefaultAuthRepository
+import com.navifield.data.repository.DefaultQueueRepository
 import com.navifield.data.repository.RoomCatalogDetailRepository
 import com.navifield.data.repository.RoomCatalogQueryRepository
 import com.navifield.data.sync.CatalogLocalStore
@@ -38,6 +39,7 @@ import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PlaybackSettingsRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
+import com.navifield.domain.repository.QueueRepository
 import com.navifield.ui.detail.AlbumDetailViewModel
 import com.navifield.ui.detail.ArtistDetailViewModel
 import com.navifield.ui.detail.PlaylistDetailViewModel
@@ -98,6 +100,13 @@ val sharedCoreModule: Module =
                 connectivityObserver = get(),
             )
         }
+        single {
+            DefaultQueueRepository(
+                playbackController = get(),
+                queuePersistenceDao = get(),
+                observerScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
+            )
+        } binds arrayOf(QueueRepository::class, DisconnectCleaner::class)
         single<PreSyncFavoritesHook> { NoOpPreSyncFavoritesHook() }
         single<PostSyncDownloadReconciler> { NoOpPostSyncDownloadReconciler() }
         single<CatalogLocalStore> {
