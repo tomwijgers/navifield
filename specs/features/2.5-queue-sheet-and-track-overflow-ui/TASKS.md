@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.5-01: Implement `QueueSheetViewModel` and `QueueBottomSheet` (drag reorder, accessibility actions, swipe-to-remove)**
+- [x] **T-2.5-01: Implement `QueueSheetViewModel` and `QueueBottomSheet` (drag reorder, accessibility actions, swipe-to-remove)**
   * **Commit unit:** Single commit on branch `feat/2.5-queue-sheet-and-track-overflow-ui` (chained from `2.4`).
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/ui/player/QueueSheetViewModelTest.kt` testing `QueueSheetUiState` derivation (`nowPlaying` vs `upcomingItems`), `moveUpcomingItem` index translation (`> currentIndex`), `removeItem`, and `skipToUpcomingItem`.
