@@ -262,6 +262,7 @@ val sharedCoreModule: Module =
                 connectivityObserver = get(),
                 dispatchers = get(),
                 syncScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
+                favoritesRepository = get(),
             )
         }
         viewModel {
@@ -308,6 +309,7 @@ val sharedCoreModule: Module =
                 queueRepository = get(),
                 dispatchers = get(),
                 onContainerStarted = get<PlaybackTelemetryObserver>()::setActiveContainer,
+                favoritesRepository = get(),
             )
         }
         viewModel {

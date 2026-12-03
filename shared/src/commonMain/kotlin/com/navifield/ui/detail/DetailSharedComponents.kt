@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.navifield.domain.model.Track
 import com.navifield.ui.components.EmptyState
+import com.navifield.ui.components.FavoriteHeartButton
 import com.navifield.ui.components.LoadingState
 import com.navifield.ui.components.TrackRow
 import com.navifield.ui.theme.NavifieldTheme
@@ -77,6 +78,8 @@ internal fun DetailActionRow(
     onPlay: (() -> Unit)?,
     onShuffle: (() -> Unit)?,
     onDownloadOffline: (() -> Unit)?,
+    isAlbumStarred: Boolean = false,
+    onToggleAlbumFavorite: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = NavifieldTheme.colors
@@ -147,6 +150,13 @@ internal fun DetailActionRow(
             Icon(
                 imageVector = Icons.Filled.Download,
                 contentDescription = "Download offline",
+            )
+        }
+
+        if (onToggleAlbumFavorite != null) {
+            FavoriteHeartButton(
+                isFavorite = isAlbumStarred,
+                onClick = onToggleAlbumFavorite,
             )
         }
     }

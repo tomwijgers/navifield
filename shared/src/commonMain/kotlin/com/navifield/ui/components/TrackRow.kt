@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -153,26 +151,10 @@ fun TrackRow(
             modifier = Modifier.alpha(if (unavailableOffline) OFFLINE_UNAVAILABLE_ALPHA else 1f),
         )
 
-        IconButton(
-            onClick = { onToggleFavorite?.invoke() },
-            enabled = onToggleFavorite != null,
-            modifier =
-                Modifier.sizeIn(
-                    minWidth = spacing.minTouchTarget,
-                    minHeight = spacing.minTouchTarget,
-                ),
-        ) {
-            Icon(
-                imageVector = if (track.isStarred) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                contentDescription = if (track.isStarred) "Remove from favorites" else "Add to favorites",
-                tint =
-                    if (track.isStarred) {
-                        colors.accentPrimary.copy(alpha = if (onToggleFavorite != null) 1f else OFFLINE_UNAVAILABLE_ALPHA)
-                    } else {
-                        colors.textSecondary.copy(alpha = if (onToggleFavorite != null) 1f else OFFLINE_UNAVAILABLE_ALPHA)
-                    },
-            )
-        }
+        FavoriteHeartButton(
+            isFavorite = track.isStarred,
+            onClick = onToggleFavorite,
+        )
 
         IconButton(
             onClick = { onOverflowClick?.invoke() },

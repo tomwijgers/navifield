@@ -41,6 +41,8 @@ fun AlbumDetailScreen(
     activeTrackId: String? = null,
     activeTrackIndex: Int? = null,
     onPlayTracks: ((tracks: List<Track>, startIndex: Int, shuffle: Boolean) -> Unit)? = null,
+    onToggleAlbumFavorite: ((String) -> Unit)? = null,
+    onToggleTrackFavorite: ((Track) -> Unit)? = null,
     onPlayNext: ((Track) -> Unit)? = null,
     onAddToQueue: ((Track) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -57,7 +59,9 @@ fun AlbumDetailScreen(
         onOpenArtist = onOpenArtist,
         onPlay = onPlayTracks?.let { play -> { if (orderedTracks.isNotEmpty()) play(orderedTracks, 0, false) } },
         onShuffle = onPlayTracks?.let { play -> { if (orderedTracks.isNotEmpty()) play(orderedTracks, 0, true) } },
+        onToggleAlbumFavorite = onToggleAlbumFavorite,
         onTrackClick = onPlayTracks?.let { play -> { index, _ -> if (orderedTracks.isNotEmpty()) play(orderedTracks, index, false) } },
+        onToggleTrackFavorite = onToggleTrackFavorite,
         onPlayNext = onPlayNext,
         onAddToQueue = onAddToQueue,
         modifier = modifier,
@@ -84,6 +88,7 @@ fun AlbumDetailScreenContent(
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onDownloadOffline: (() -> Unit)? = null,
+    onToggleAlbumFavorite: ((String) -> Unit)? = null,
     onTrackClick: ((Int, Track) -> Unit)? = null,
     onToggleTrackFavorite: ((Track) -> Unit)? = null,
     onTrackOverflowClick: ((Track) -> Unit)? = null,
@@ -193,6 +198,8 @@ fun AlbumDetailScreenContent(
                                 onPlay = onPlay?.takeIf { detail.tracks.isNotEmpty() },
                                 onShuffle = onShuffle?.takeIf { detail.tracks.isNotEmpty() },
                                 onDownloadOffline = onDownloadOffline,
+                                isAlbumStarred = album.isStarred,
+                                onToggleAlbumFavorite = onToggleAlbumFavorite?.let { toggle -> { toggle(album.id) } },
                             )
                         }
                     }

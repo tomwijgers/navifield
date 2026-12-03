@@ -34,7 +34,7 @@
   * **Acceptance Criteria Covered:** `FR-2.8-02`, `BR-2.8-02`, `AC-2.8-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.8-03: Create `FavoriteHeartButton` and wire Heart toggles + Home Favorites carousel across all surfaces**
+- [x] **T-2.8-03: Create `FavoriteHeartButton` and wire Heart toggles + Home Favorites carousel across all surfaces**
   * **Commit unit:** Single commit after `T-2.8-02`.
   * **Tests First:**
     * Update `PlayerViewModelTest.kt`, `HomeViewModelTest.kt`, and `KoinGraphTest.kt` to verify live `isFavorite`, `toggleCurrentTrackFavorite()`, and Home `favoriteAlbums` / `favoriteTracks` emissions.

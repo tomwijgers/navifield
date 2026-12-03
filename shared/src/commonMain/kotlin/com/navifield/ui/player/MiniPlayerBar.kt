@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
@@ -30,13 +28,13 @@ import androidx.compose.ui.unit.dp
 import com.navifield.domain.model.CoverArtSizeBucket
 import com.navifield.domain.model.PlaybackStatus
 import com.navifield.ui.components.CoverArtImage
+import com.navifield.ui.components.FavoriteHeartButton
 import com.navifield.ui.components.VerificationBadge
 import com.navifield.ui.theme.NavifieldTheme
 import com.navifield.ui.theme.titleTrackMaxLines
 
 private val MiniPlayerArtSize = 40.dp
 private val MiniPlayerProgressHeight = 2.dp
-private const val DISABLED_SLOT_ALPHA = 0.45f
 
 /**
  * Floating Spotify-inspired mini-player anchored above the bottom navigation bar.
@@ -122,27 +120,10 @@ fun MiniPlayerBar(
 
                 VerificationBadge(state = state.verificationBadgeState)
 
-                IconButton(
-                    onClick = { onToggleFavorite?.invoke() },
-                    enabled = onToggleFavorite != null,
-                    modifier =
-                        Modifier.sizeIn(
-                            minWidth = spacing.minTouchTarget,
-                            minHeight = spacing.minTouchTarget,
-                        ),
-                ) {
-                    val alpha = if (onToggleFavorite != null) 1f else DISABLED_SLOT_ALPHA
-                    Icon(
-                        imageVector = if (state.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = if (state.isFavorite) "Remove from favorites" else "Add to favorites",
-                        tint =
-                            if (state.isFavorite) {
-                                colors.accentPrimary.copy(alpha = alpha)
-                            } else {
-                                colors.textSecondary.copy(alpha = alpha)
-                            },
-                    )
-                }
+                FavoriteHeartButton(
+                    isFavorite = state.isFavorite,
+                    onClick = onToggleFavorite,
+                )
 
                 IconButton(
                     onClick = onTogglePlayPause,

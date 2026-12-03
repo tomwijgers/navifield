@@ -11,12 +11,14 @@ import com.navifield.domain.model.Track
 import com.navifield.domain.repository.CatalogQueryRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
+import com.navifield.domain.repository.FavoritesRepository
 import com.navifield.domain.repository.TelemetryRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 data class HomeUiState(
@@ -24,6 +26,8 @@ data class HomeUiState(
     val recentlyAddedAlbums: List<Album> = emptyList(),
     val mostPlayedTracks: List<Track> = emptyList(),
     val recentlyPlayedTracks: List<Track> = emptyList(),
+    val favoriteAlbums: List<Album> = emptyList(),
+    val favoriteTracks: List<Track> = emptyList(),
     val serverPlaylists: List<ServerPlaylist> = emptyList(),
     val syncStatus: SyncStatus = SyncStatus.Idle,
     val isOffline: Boolean = false,
@@ -37,6 +41,8 @@ data class HomeUiState(
                 recentlyAddedAlbums.isEmpty() &&
                 mostPlayedTracks.isEmpty() &&
                 recentlyPlayedTracks.isEmpty() &&
+                favoriteAlbums.isEmpty() &&
+                favoriteTracks.isEmpty() &&
                 serverPlaylists.isEmpty()
 }
 
@@ -46,9 +52,14 @@ private data class HomeTelemetryShelves(
     val recentlyPlayed: List<Track>,
 )
 
+private data class HomeFavoriteShelves(
+    val albums: List<Album>,
+    val tracks: List<Track>,
+)
+
 /**
  * ViewModel backing the Home screen Quick-Resume grid, telemetry discovery carousels,
- * base catalog shelves, and manual sync trigger.
+ * favorites carousel, base catalog shelves, and manual sync trigger.
  */
 class HomeViewModel(
     private val catalogQueryRepository: CatalogQueryRepository,
@@ -57,6 +68,7 @@ class HomeViewModel(
     private val connectivityObserver: ConnectivityObserver,
     private val dispatchers: AppDispatchers,
     private val syncScope: CoroutineScope? = null,
+    private val favoritesRepository: FavoritesRepository? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
@@ -76,19 +88,37 @@ class HomeViewModel(
                     )
                 }
 
+            val favoritesFlow =
+                combine(
+                    favoritesRepository?.observeFavoriteAlbums(limit = 20) ?: flowOf(emptyList()),
+                    favoritesRepository?.observeFavoriteTracks(limit = 20) ?: flowOf(emptyList()),
+                ) { favAlbums, favTracks ->
+                    HomeFavoriteShelves(albums = favAlbums, tracks = favTracks)
+                }
+
+            val discoveryAndCatalogFlow =
+                combine(
+                    telemetryFlow,
+                    favoritesFlow,
+                    catalogQueryRepository.observeRecentlyAddedAlbums(limit = 20),
+                    catalogQueryRepository.observeServerPlaylists(limit = 20),
+                ) { telemetry, favorites, albums, playlists ->
+                    Triple(telemetry, favorites, albums to playlists)
+                }
+
             combine(
-                telemetryFlow,
-                catalogQueryRepository.observeRecentlyAddedAlbums(limit = 20),
-                catalogQueryRepository.observeServerPlaylists(limit = 20),
+                discoveryAndCatalogFlow,
                 catalogSyncRepository.observeSyncStatus(),
                 connectivityObserver.observeIsOnline(),
-            ) { telemetry, albums, playlists, syncStatus, isOnline ->
+            ) { (telemetry, favorites, albumsAndPlaylists), syncStatus, isOnline ->
                 HomeUiState(
                     quickResumeItems = telemetry.quickResume,
-                    recentlyAddedAlbums = albums,
+                    recentlyAddedAlbums = albumsAndPlaylists.first,
                     mostPlayedTracks = telemetry.mostPlayed,
                     recentlyPlayedTracks = telemetry.recentlyPlayed,
-                    serverPlaylists = playlists,
+                    favoriteAlbums = favorites.albums,
+                    favoriteTracks = favorites.tracks,
+                    serverPlaylists = albumsAndPlaylists.second,
                     syncStatus = syncStatus,
                     isOffline = !isOnline,
                     isSyncing = syncStatus is SyncStatus.Syncing,
