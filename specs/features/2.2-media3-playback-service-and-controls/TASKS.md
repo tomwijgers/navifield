@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.2-01: Add Media3 dependencies (`androidMain` only) and implement `Media3MetadataMapper`, `CoilMedia3BitmapLoader`, and `ResolvingPlaybackDataSource`**
+- [x] **T-2.2-01: Add Media3 dependencies (`androidMain` only) and implement `Media3MetadataMapper`, `CoilMedia3BitmapLoader`, and `ResolvingPlaybackDataSource`**
   * **Commit unit:** Single commit on branch `feat/2.2-media3-playback-service-and-controls` (chained from `2.1`).
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/playback/Media3MetadataMapperTest.kt` verifying `Track` maps to `MediaItem` with `mediaId = track.id`, `navifield://track/<id>` URI, title/artist/album metadata, and `navifield://cover/<coverArtId>?size=512` artwork URI (or `null` when `coverArtId == null`), with zero auth tokens.
@@ -19,7 +19,7 @@
   * **Acceptance Criteria Covered:** `FR-2.2-02`, `FR-2.2-04`, `BR-2.2-01`, `BR-2.2-02`, `AC-2.2-01`, `AC-2.2-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.2-02: Implement `NavifieldPlaybackService`, `NotificationPermissionHelper`, and Manifest registration**
+- [x] **T-2.2-02: Implement `NavifieldPlaybackService`, `NotificationPermissionHelper`, and Manifest registration**
   * **Commit unit:** Single commit after `T-2.2-01`.
   * **Tests First:**
     * Update `androidApp/src/test/kotlin/com/navifield/app/ManifestAndNetworkSecurityTest.kt` to verify `<service android:name="com.navifield.playback.NavifieldPlaybackService" android:foregroundServiceType="mediaPlayback" android:exported="true">` and its `androidx.media3.session.MediaSessionService` intent filter.
@@ -29,7 +29,7 @@
   * **Acceptance Criteria Covered:** `FR-2.2-01`, `FR-2.2-02`, `FR-2.2-03`, `BR-2.2-03`, `AC-2.2-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`
 
-- [ ] **T-2.2-03: Implement `AndroidMedia3PlaybackController`, seamless `syncQueue`, error mapping, and Koin wiring**
+- [x] **T-2.2-03: Implement `AndroidMedia3PlaybackController`, seamless `syncQueue`, error mapping, and Koin wiring**
   * **Commit unit:** Single commit after `T-2.2-02`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/playback/AndroidMedia3PlaybackControllerTest.kt` (Robolectric + test `Player` / `MediaController` harness) verifying:
@@ -52,7 +52,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-2.2-01` through `T-2.2-03` completed with one commit per task.
-- [ ] Confirmed zero `androidx.media3` imports inside `commonMain/domain` and `commonMain/ui`, and zero auth tokens in `MediaMetadata`.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-2.2-01` through `T-2.2-03` completed with one commit per task.
+- [x] Confirmed zero `androidx.media3` imports inside `commonMain/domain` and `commonMain/ui`, and zero auth tokens in `MediaMetadata`.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

@@ -15,15 +15,23 @@ import com.navifield.data.repository.AndroidDisconnectCleaner
 import com.navifield.data.security.AeadCipher
 import com.navifield.data.security.AndroidKeystoreAead
 import com.navifield.data.security.DataStoreSecretStore
+import com.navifield.domain.playback.PlaybackController
 import com.navifield.domain.repository.ConnectivityObserver
 import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.SecretStore
+import com.navifield.playback.AndroidMedia3PlaybackController
+import com.navifield.playback.CoilMedia3BitmapLoader
+import com.navifield.playback.ResolvedTrackMetadataRegistry
+import com.navifield.playback.ResolvingPlaybackDataSource
+import com.navifield.playback.TrackLookupRegistry
 import com.navifield.ui.art.CoilImageLoaderFactory
 import com.navifield.ui.art.CoverArtFetcher
 import com.navifield.ui.art.CoverArtKeyer
+import okhttp3.OkHttpClient
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
 import org.koin.dsl.bind
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 private const val APP_PREFERENCES_FILE = "navifield_preferences.preferences_pb"
@@ -86,4 +94,32 @@ actual fun platformModule(): Module =
                 dispatchers = get(),
             )
         } bind DisconnectCleaner::class
+        single { TrackLookupRegistry() }
+        single { ResolvedTrackMetadataRegistry() }
+        single { OkHttpClient() }
+        single {
+            ResolvingPlaybackDataSource.Factory(
+                context = androidContext(),
+                okHttpCallFactory = get<OkHttpClient>(),
+                trackRegistry = get(),
+                resolvedMetadataRegistry = get(),
+                playbackSourceResolver = get(),
+                connectivityObserver = get(),
+            )
+        }
+        single {
+            CoilMedia3BitmapLoader(
+                context = androidContext(),
+                imageLoader = get(),
+                dispatchers = get(),
+            )
+        }
+        single {
+            AndroidMedia3PlaybackController(
+                context = androidContext(),
+                trackLookupRegistry = get(),
+                resolvedMetadataRegistry = get(),
+                dispatchers = get(),
+            )
+        } binds arrayOf(PlaybackController::class, DisconnectCleaner::class)
     }

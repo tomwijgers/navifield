@@ -6,6 +6,7 @@ import coil3.ImageLoader
 import com.navifield.data.local.NavifieldDatabase
 import com.navifield.data.local.dao.SchemaMetaDao
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.playback.PlaybackController
 import com.navifield.domain.playback.PlaybackSourceResolver
 import com.navifield.domain.playback.StreamUrlBuilder
 import com.navifield.domain.repository.AppPreferencesRepository
@@ -80,6 +81,7 @@ class KoinGraphTest {
         val playbackSettingsRepository = koin.get<PlaybackSettingsRepository>()
         val streamUrlBuilder = koin.get<StreamUrlBuilder>()
         val playbackSourceResolver = koin.get<PlaybackSourceResolver>()
+        val playbackController = koin.get<PlaybackController>()
         val imageLoader = koin.get<ImageLoader>()
         val authRepository = koin.get<AuthRepository>()
         val cleaners = koin.getAll<DisconnectCleaner>()
@@ -104,14 +106,17 @@ class KoinGraphTest {
         assertNotNull(playbackSettingsRepository)
         assertNotNull(streamUrlBuilder)
         assertNotNull(playbackSourceResolver)
+        assertNotNull(playbackController)
         assertNotNull(imageLoader)
         assertNotNull(authRepository)
-        assertTrue(cleaners.size >= 3)
-        val syncCleaner = catalogSyncRepository as DisconnectCleaner
-        val storageCleaners = cleaners.filter { it !== syncCleaner }
+        assertTrue(cleaners.size >= 4)
+        val cancelWorkCleaners = cleaners.filter { it.priority < DisconnectCleaner.PRIORITY_STORAGE }
+        val storageCleaners = cleaners.filter { it.priority >= DisconnectCleaner.PRIORITY_STORAGE }
+        assertTrue("Expected cancel-work cleaners including CatalogSyncRepository & PlaybackController", cancelWorkCleaners.size >= 2)
+        assertTrue("Expected storage cleaners", storageCleaners.isNotEmpty())
         assertTrue(
-            "Expected CatalogSyncRepository cleaner priority (${syncCleaner.priority}) < storage cleaners",
-            storageCleaners.all { syncCleaner.priority < it.priority },
+            "Expected all cancel-work cleaners to run before storage cleaners",
+            cancelWorkCleaners.all { cancel -> storageCleaners.all { storage -> cancel.priority < storage.priority } },
         )
         assertNotNull(albumVm)
         assertNotNull(artistVm)

@@ -88,7 +88,8 @@ data class PlaybackSnapshot(
     val positionMs: Long,
     val durationMs: Long,
     val qualityLabel: String?,
-    val sourceTier: StorageTier? = null
+    val sourceTier: StorageTier? = null,
+    val playWhenReady: Boolean = false
 )
 
 sealed interface PlaybackEvent {
