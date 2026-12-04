@@ -6,6 +6,8 @@ import coil3.ImageLoader
 import com.navifield.data.local.NavifieldDatabase
 import com.navifield.data.local.dao.SchemaMetaDao
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.playback.PlaybackSourceResolver
+import com.navifield.domain.playback.StreamUrlBuilder
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.CatalogDetailRepository
@@ -14,11 +16,13 @@ import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
 import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
+import com.navifield.domain.repository.PlaybackSettingsRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.domain.repository.SecretStore
 import com.navifield.ui.detail.AlbumDetailViewModel
 import com.navifield.ui.detail.ArtistDetailViewModel
 import com.navifield.ui.detail.PlaylistDetailViewModel
+import com.navifield.ui.settings.SettingsViewModel
 import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -73,12 +77,16 @@ class KoinGraphTest {
         val catalogQueryRepository = koin.get<CatalogQueryRepository>()
         val catalogDetailRepository = koin.get<CatalogDetailRepository>()
         val coverArtUrlBuilder = koin.get<CoverArtUrlBuilder>()
+        val playbackSettingsRepository = koin.get<PlaybackSettingsRepository>()
+        val streamUrlBuilder = koin.get<StreamUrlBuilder>()
+        val playbackSourceResolver = koin.get<PlaybackSourceResolver>()
         val imageLoader = koin.get<ImageLoader>()
         val authRepository = koin.get<AuthRepository>()
         val cleaners = koin.getAll<DisconnectCleaner>()
         val albumVm = koin.get<AlbumDetailViewModel> { parametersOf("al-1") }
         val artistVm = koin.get<ArtistDetailViewModel> { parametersOf("ar-1") }
         val playlistVm = koin.get<PlaylistDetailViewModel> { parametersOf("pl-1") }
+        val settingsVm = koin.get<SettingsViewModel>()
 
         assertNotNull(dispatchers.io)
         assertNotNull(dispatchers.default)
@@ -93,6 +101,9 @@ class KoinGraphTest {
         assertNotNull(catalogQueryRepository)
         assertNotNull(catalogDetailRepository)
         assertNotNull(coverArtUrlBuilder)
+        assertNotNull(playbackSettingsRepository)
+        assertNotNull(streamUrlBuilder)
+        assertNotNull(playbackSourceResolver)
         assertNotNull(imageLoader)
         assertNotNull(authRepository)
         assertTrue(cleaners.size >= 3)
@@ -105,6 +116,7 @@ class KoinGraphTest {
         assertNotNull(albumVm)
         assertNotNull(artistVm)
         assertNotNull(playlistVm)
+        assertNotNull(settingsVm)
         imageLoader.shutdown()
     }
 }

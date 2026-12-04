@@ -3,13 +3,16 @@ package com.navifield.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.model.AudioCodec
 import com.navifield.domain.model.DomainError
 import com.navifield.domain.model.ServerConfig
+import com.navifield.domain.model.StreamQualityConfig
 import com.navifield.domain.model.SyncStatus
 import com.navifield.domain.model.ThemeMode
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.CatalogSyncRepository
+import com.navifield.domain.repository.PlaybackSettingsRepository
 import com.navifield.ui.components.toUserMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +29,13 @@ import kotlinx.coroutines.launch
 data class SettingsUiState(
     val serverConfig: ServerConfig? = null,
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val wifiStreamQuality: StreamQualityConfig = StreamQualityConfig(StreamQualityConfig.Mode.ORIGINAL_RAW),
+    val cellularStreamQuality: StreamQualityConfig =
+        StreamQualityConfig(
+            mode = StreamQualityConfig.Mode.TRANSCODED,
+            codec = AudioCodec.OPUS,
+            maxBitrateKbps = 192,
+        ),
     val syncStatus: SyncStatus = SyncStatus.Idle,
     val isSyncing: Boolean = false,
     val syncStatusText: String? = null,
@@ -40,13 +50,15 @@ sealed interface SettingsEvent {
 }
 
 /**
- * ViewModel managing active server info, catalog sync triggers, appearance theme selection, and disconnect.
+ * ViewModel managing active server info, catalog sync triggers, appearance theme selection,
+ * streaming quality presets, and disconnect.
  */
 class SettingsViewModel(
     private val authRepository: AuthRepository,
     private val preferencesRepository: AppPreferencesRepository,
     private val catalogSyncRepository: CatalogSyncRepository,
     private val dispatchers: AppDispatchers,
+    private val playbackSettingsRepository: PlaybackSettingsRepository,
     private val syncScope: CoroutineScope? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -61,16 +73,68 @@ class SettingsViewModel(
                 authRepository.observeServerConfig(),
                 preferencesRepository.observeThemeMode(),
                 catalogSyncRepository.observeSyncStatus(),
-            ) { serverConfig, themeMode, syncStatus ->
-                Triple(serverConfig, themeMode, syncStatus)
-            }.collect { (serverConfig, themeMode, syncStatus) ->
+                playbackSettingsRepository.observeWifiStreamQuality(),
+                playbackSettingsRepository.observeCellularStreamQuality(),
+            ) { serverConfig, themeMode, syncStatus, wifiQuality, cellularQuality ->
+                SettingsObservedData(
+                    serverConfig = serverConfig,
+                    themeMode = themeMode,
+                    syncStatus = syncStatus,
+                    wifiQuality = wifiQuality,
+                    cellularQuality = cellularQuality,
+                )
+            }.collect { observed ->
                 _uiState.update { state ->
                     state.copy(
-                        serverConfig = serverConfig,
-                        themeMode = themeMode,
-                        syncStatus = syncStatus,
-                        isSyncing = syncStatus is SyncStatus.Syncing,
-                        syncStatusText = formatSyncStatus(syncStatus),
+                        serverConfig = observed.serverConfig,
+                        themeMode = observed.themeMode,
+                        wifiStreamQuality = observed.wifiQuality,
+                        cellularStreamQuality = observed.cellularQuality,
+                        syncStatus = observed.syncStatus,
+                        isSyncing = observed.syncStatus is SyncStatus.Syncing,
+                        syncStatusText = formatSyncStatus(observed.syncStatus),
+                    )
+                }
+            }
+        }
+    }
+
+    fun onWifiStreamQualityChanged(config: StreamQualityConfig) {
+        onWifiStreamQualityUpdated { config }
+    }
+
+    fun onWifiStreamQualityUpdated(transform: (StreamQualityConfig) -> StreamQualityConfig) {
+        viewModelScope.launch(dispatchers.io) {
+            _uiState.update { it.copy(error = null) }
+            try {
+                playbackSettingsRepository.updateWifiStreamQuality(transform)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        error = DomainError.ServerError(code = 0, message = "Could not save Wi-Fi streaming quality."),
+                    )
+                }
+            }
+        }
+    }
+
+    fun onCellularStreamQualityChanged(config: StreamQualityConfig) {
+        onCellularStreamQualityUpdated { config }
+    }
+
+    fun onCellularStreamQualityUpdated(transform: (StreamQualityConfig) -> StreamQualityConfig) {
+        viewModelScope.launch(dispatchers.io) {
+            _uiState.update { it.copy(error = null) }
+            try {
+                playbackSettingsRepository.updateCellularStreamQuality(transform)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        error = DomainError.ServerError(code = 0, message = "Could not save cellular streaming quality."),
                     )
                 }
             }
@@ -165,4 +229,12 @@ class SettingsViewModel(
             }
         }
     }
+
+    private data class SettingsObservedData(
+        val serverConfig: ServerConfig?,
+        val themeMode: ThemeMode,
+        val syncStatus: SyncStatus,
+        val wifiQuality: StreamQualityConfig,
+        val cellularQuality: StreamQualityConfig,
+    )
 }

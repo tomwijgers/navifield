@@ -4,15 +4,18 @@ import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.model.AppResult
+import com.navifield.domain.model.AudioCodec
 import com.navifield.domain.model.ConnectionTestResult
 import com.navifield.domain.model.DomainError
 import com.navifield.domain.model.ServerConfig
+import com.navifield.domain.model.StreamQualityConfig
 import com.navifield.domain.model.SyncStatus
 import com.navifield.domain.model.SyncSummary
 import com.navifield.domain.model.ThemeMode
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.CatalogSyncRepository
+import com.navifield.domain.repository.PlaybackSettingsRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -62,7 +65,14 @@ class SettingsViewModelTest {
             val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
             val authRepo = FakeAuthRepo(prefsRepo)
             val syncRepo = FakeCatalogSyncRepo()
-            val viewModel = SettingsViewModel(authRepo, prefsRepo, syncRepo, dispatchers)
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = authRepo,
+                    preferencesRepository = prefsRepo,
+                    catalogSyncRepository = syncRepo,
+                    dispatchers = dispatchers,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
+                )
             advanceUntilIdle()
 
             assertEquals(ThemeMode.DARK, viewModel.uiState.value.themeMode)
@@ -96,7 +106,14 @@ class SettingsViewModelTest {
             val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
             val authRepo = FakeAuthRepo(prefsRepo, disconnectDeferred = disconnectGate)
             val syncRepo = FakeCatalogSyncRepo()
-            val viewModel = SettingsViewModel(authRepo, prefsRepo, syncRepo, dispatchers)
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = authRepo,
+                    preferencesRepository = prefsRepo,
+                    catalogSyncRepository = syncRepo,
+                    dispatchers = dispatchers,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
+                )
             advanceUntilIdle()
 
             viewModel.onRequestDisconnect()
@@ -119,7 +136,14 @@ class SettingsViewModelTest {
             val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
             val authRepo = FakeAuthRepo(prefsRepo)
             val syncRepo = FakeCatalogSyncRepo()
-            val viewModel = SettingsViewModel(authRepo, prefsRepo, syncRepo, dispatchers)
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = authRepo,
+                    preferencesRepository = prefsRepo,
+                    catalogSyncRepository = syncRepo,
+                    dispatchers = dispatchers,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
+                )
             advanceUntilIdle()
 
             syncRepo.statusFlow.value = SyncStatus.Syncing(completedAlbums = 3, totalAlbums = 10)
@@ -132,16 +156,16 @@ class SettingsViewModelTest {
             advanceUntilIdle()
             assertEquals(0, syncRepo.syncCalls)
 
-            val summary =
-                SyncSummary(
-                    artistCount = 4,
-                    albumCount = 10,
-                    trackCount = 95,
-                    playlistCount = 2,
-                    genreCount = 3,
-                    wasIncremental = false,
-                    syncedAt = Instant.parse("2026-02-01T12:00:00Z"),
-                )
+        val summary =
+            SyncSummary(
+                artistCount = 4,
+                albumCount = 10,
+                trackCount = 95,
+                playlistCount = 2,
+                genreCount = 3,
+                wasIncremental = false,
+                syncedAt = Instant.parse("2026-02-01T12:00:00Z"),
+            )
             syncRepo.statusFlow.value = SyncStatus.Success(summary)
             testScheduler.runCurrent()
             assertFalse(viewModel.uiState.value.isSyncing)
@@ -153,6 +177,48 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun streamQualityPresetsObserveAndUpdatePlaybackSettingsRepository() =
+        runTest(testDispatcher) {
+            val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
+            val authRepo = FakeAuthRepo(prefsRepo)
+            val syncRepo = FakeCatalogSyncRepo()
+            val playbackSettingsRepo = FakePlaybackSettingsRepo()
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = authRepo,
+                    preferencesRepository = prefsRepo,
+                    catalogSyncRepository = syncRepo,
+                    dispatchers = dispatchers,
+                    playbackSettingsRepository = playbackSettingsRepo,
+                )
+            advanceUntilIdle()
+
+            assertEquals(StreamQualityConfig(StreamQualityConfig.Mode.ORIGINAL_RAW), viewModel.uiState.value.wifiStreamQuality)
+            assertEquals(
+                StreamQualityConfig(StreamQualityConfig.Mode.TRANSCODED, AudioCodec.OPUS, 192),
+                viewModel.uiState.value.cellularStreamQuality,
+            )
+
+            val newWifi = StreamQualityConfig(StreamQualityConfig.Mode.TRANSCODED, AudioCodec.AAC, 256)
+            val newCellular = StreamQualityConfig(StreamQualityConfig.Mode.TRANSCODED, AudioCodec.MP3, 320)
+            viewModel.onWifiStreamQualityChanged(newWifi)
+            viewModel.onCellularStreamQualityChanged(newCellular)
+            advanceUntilIdle()
+
+            assertEquals(newWifi, viewModel.uiState.value.wifiStreamQuality)
+            assertEquals(newCellular, viewModel.uiState.value.cellularStreamQuality)
+
+            // Concurrent rapid functional updates apply against latest state without dropping either change.
+            viewModel.onCellularStreamQualityUpdated { it.copy(codec = AudioCodec.AAC) }
+            viewModel.onCellularStreamQualityUpdated { it.copy(maxBitrateKbps = 128) }
+            advanceUntilIdle()
+            assertEquals(
+                StreamQualityConfig(StreamQualityConfig.Mode.TRANSCODED, AudioCodec.AAC, 128),
+                viewModel.uiState.value.cellularStreamQuality,
+            )
+        }
+
+    @Test
     fun syncNowUsingExternalSyncScopeSurvivesViewModelClear() =
         runTest(testDispatcher) {
             val prefsRepo = FakePrefsRepo(ServerConfig(baseUrl = "https://music.example.com", username = "alex"))
@@ -161,7 +227,15 @@ class SettingsViewModelTest {
             val syncRepo = FakeCatalogSyncRepo(syncDeferred = syncGate)
             val appScope = CoroutineScope(SupervisorJob() + testDispatcher)
             val store = ViewModelStore()
-            val viewModel = SettingsViewModel(authRepo, prefsRepo, syncRepo, dispatchers, syncScope = appScope)
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = authRepo,
+                    preferencesRepository = prefsRepo,
+                    catalogSyncRepository = syncRepo,
+                    dispatchers = dispatchers,
+                    syncScope = appScope,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
+                )
             store.put("settings", viewModel)
             advanceUntilIdle()
 
@@ -202,7 +276,14 @@ class SettingsViewModelTest {
                     }
                     override fun observeServerConfig(): Flow<ServerConfig?> = failingPrefsRepo.serverConfig
                 }
-            val viewModel = SettingsViewModel(failingAuthRepo, failingPrefsRepo, FakeCatalogSyncRepo(), dispatchers)
+            val viewModel =
+                SettingsViewModel(
+                    authRepository = failingAuthRepo,
+                    preferencesRepository = failingPrefsRepo,
+                    catalogSyncRepository = FakeCatalogSyncRepo(),
+                    dispatchers = dispatchers,
+                    playbackSettingsRepository = FakePlaybackSettingsRepo(),
+                )
             advanceUntilIdle()
 
             viewModel.onThemeModeSelected(ThemeMode.LIGHT)
@@ -291,5 +372,30 @@ class SettingsViewModelTest {
         }
 
         override fun observeServerConfig(): Flow<ServerConfig?> = prefs.observeServerConfig()
+    }
+
+    private class FakePlaybackSettingsRepo : PlaybackSettingsRepository {
+        val wifi = MutableStateFlow(StreamQualityConfig(StreamQualityConfig.Mode.ORIGINAL_RAW))
+        val cellular = MutableStateFlow(StreamQualityConfig(StreamQualityConfig.Mode.TRANSCODED, AudioCodec.OPUS, 192))
+
+        override fun observeWifiStreamQuality(): Flow<StreamQualityConfig> = wifi
+
+        override suspend fun setWifiStreamQuality(config: StreamQualityConfig) {
+            wifi.value = config
+        }
+
+        override suspend fun updateWifiStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig) {
+            wifi.value = transform(wifi.value)
+        }
+
+        override fun observeCellularStreamQuality(): Flow<StreamQualityConfig> = cellular
+
+        override suspend fun setCellularStreamQuality(config: StreamQualityConfig) {
+            cellular.value = config
+        }
+
+        override suspend fun updateCellularStreamQuality(transform: (StreamQualityConfig) -> StreamQualityConfig) {
+            cellular.value = transform(cellular.value)
+        }
     }
 }

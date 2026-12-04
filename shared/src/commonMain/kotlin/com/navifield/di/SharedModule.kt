@@ -9,7 +9,10 @@ import com.navifield.data.dispatchers.DefaultAppDispatchers
 import com.navifield.data.network.HttpClientFactory
 import com.navifield.data.network.NavidromeAuthApi
 import com.navifield.data.network.NavidromeCatalogApi
+import com.navifield.data.playback.DefaultStreamUrlBuilder
+import com.navifield.data.playback.RemoteOnlyPlaybackSourceResolver
 import com.navifield.data.preferences.DataStoreAppPreferencesRepository
+import com.navifield.data.preferences.DataStorePlaybackSettingsRepository
 import com.navifield.data.repository.DefaultAuthRepository
 import com.navifield.data.repository.RoomCatalogDetailRepository
 import com.navifield.data.repository.RoomCatalogQueryRepository
@@ -24,6 +27,8 @@ import com.navifield.data.sync.RoomCatalogLocalStore
 import com.navifield.domain.auth.SaltGenerator
 import com.navifield.domain.auth.SubsonicAuthSigner
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.playback.PlaybackSourceResolver
+import com.navifield.domain.playback.StreamUrlBuilder
 import com.navifield.domain.repository.AppPreferencesRepository
 import com.navifield.domain.repository.AuthRepository
 import com.navifield.domain.repository.CatalogDetailRepository
@@ -31,6 +36,7 @@ import com.navifield.domain.repository.CatalogQueryRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
+import com.navifield.domain.repository.PlaybackSettingsRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.ui.detail.AlbumDetailViewModel
 import com.navifield.ui.detail.ArtistDetailViewModel
@@ -71,6 +77,25 @@ val sharedCoreModule: Module =
         single<AppPreferencesRepository> {
             DataStoreAppPreferencesRepository(
                 dataStore = get(PREFERENCES_DATASTORE_QUALIFIER),
+            )
+        }
+        single<PlaybackSettingsRepository> {
+            DataStorePlaybackSettingsRepository(
+                dataStore = get(PREFERENCES_DATASTORE_QUALIFIER),
+            )
+        }
+        single<StreamUrlBuilder> {
+            DefaultStreamUrlBuilder(
+                preferencesRepository = get(),
+                secretStore = get(),
+                authSigner = get(),
+            )
+        }
+        single<PlaybackSourceResolver> {
+            RemoteOnlyPlaybackSourceResolver(
+                streamUrlBuilder = get(),
+                playbackSettingsRepository = get(),
+                connectivityObserver = get(),
             )
         }
         single<PreSyncFavoritesHook> { NoOpPreSyncFavoritesHook() }
@@ -145,6 +170,7 @@ val sharedCoreModule: Module =
                 catalogSyncRepository = get(),
                 dispatchers = get(),
                 syncScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
+                playbackSettingsRepository = get(),
             )
         }
         viewModel {

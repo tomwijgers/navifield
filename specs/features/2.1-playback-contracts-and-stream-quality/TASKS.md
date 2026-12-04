@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.1-01: Implement pure-Kotlin playback domain contracts, `DefaultStreamUrlBuilder`, and `RemoteOnlyPlaybackSourceResolver`**
+- [x] **T-2.1-01: Implement pure-Kotlin playback domain contracts, `DefaultStreamUrlBuilder`, and `RemoteOnlyPlaybackSourceResolver`**
   * **Commit unit:** Single commit on branch `feat/2.1-playback-contracts-and-stream-quality` (chained from Milestone 1).
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/playback/DefaultStreamUrlBuilderTest.kt` verifying:
@@ -27,7 +27,7 @@
   * **Acceptance Criteria Covered:** `FR-2.1-02`, `FR-2.1-03`, `BR-2.1-01`, `BR-2.1-02`, `BR-2.1-03`, `AC-2.1-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.1-02: Implement `DataStorePlaybackSettingsRepository`, `PlaybackQualitySettingsSection`, and Settings/Koin wiring**
+- [x] **T-2.1-02: Implement `DataStorePlaybackSettingsRepository`, `PlaybackQualitySettingsSection`, and Settings/Koin wiring**
   * **Commit unit:** Single commit after `T-2.1-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/preferences/PlaybackSettingsMappingTest.kt` testing default presets (`Wi-Fi = ORIGINAL_RAW`, `Cellular = TRANSCODED opus 192 kbps`), round-trip persistence, invalid/unknown stored enum fallback, and `IOException` DataStore corruption recovery.
@@ -46,7 +46,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-2.1-01` through `T-2.1-02` completed with one commit per task.
-- [ ] Confirmed `DomainLayerIsolationTest` passes with zero framework imports in `commonMain/domain`.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-2.1-01` through `T-2.1-02` completed with one commit per task.
+- [x] Confirmed `DomainLayerIsolationTest` passes with zero framework imports in `commonMain/domain`.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
