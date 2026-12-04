@@ -3,6 +3,7 @@ package com.navifield.ui.player
 import app.cash.turbine.test
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.model.PersistedQueueSnapshot
+import com.navifield.domain.model.PlaybackContainerContext
 import com.navifield.domain.model.PlaybackQueueState
 import com.navifield.domain.model.QueueItem
 import com.navifield.domain.model.QueueItemSource
@@ -196,7 +197,12 @@ class QueueSheetViewModelTest {
 
         override fun observeQueue(): Flow<PlaybackQueueState> = queueFlow
 
-        override suspend fun setQueue(tracks: List<Track>, startIndex: Int, shuffle: Boolean) = Unit
+        override suspend fun setQueue(
+            tracks: List<Track>,
+            startIndex: Int,
+            shuffle: Boolean,
+            containerContext: PlaybackContainerContext?,
+        ) = Unit
 
         override suspend fun playNext(track: Track) = Unit
 

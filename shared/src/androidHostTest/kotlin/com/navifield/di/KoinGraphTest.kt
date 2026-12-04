@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
 import com.navifield.data.local.NavifieldDatabase
 import com.navifield.data.local.dao.SchemaMetaDao
+import com.navifield.data.telemetry.PlaybackTelemetryObserver
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.playback.PlaybackController
 import com.navifield.domain.playback.PlaybackSourceResolver
@@ -21,9 +22,11 @@ import com.navifield.domain.repository.PlaybackSettingsRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.domain.repository.QueueRepository
 import com.navifield.domain.repository.SecretStore
+import com.navifield.domain.repository.TelemetryRepository
 import com.navifield.ui.detail.AlbumDetailViewModel
 import com.navifield.ui.detail.ArtistDetailViewModel
 import com.navifield.ui.detail.PlaylistDetailViewModel
+import com.navifield.ui.home.HomeViewModel
 import com.navifield.ui.player.PlayerViewModel
 import com.navifield.ui.player.QueueSheetViewModel
 import com.navifield.ui.settings.SettingsViewModel
@@ -86,9 +89,12 @@ class KoinGraphTest {
         val playbackSourceResolver = koin.get<PlaybackSourceResolver>()
         val playbackController = koin.get<PlaybackController>()
         val queueRepository = koin.get<QueueRepository>()
+        val telemetryRepository = koin.get<TelemetryRepository>()
+        val telemetryObserver = koin.get<PlaybackTelemetryObserver>()
         val imageLoader = koin.get<ImageLoader>()
         val authRepository = koin.get<AuthRepository>()
         val cleaners = koin.getAll<DisconnectCleaner>()
+        val homeVm = koin.get<HomeViewModel>()
         val albumVm = koin.get<AlbumDetailViewModel> { parametersOf("al-1") }
         val artistVm = koin.get<ArtistDetailViewModel> { parametersOf("ar-1") }
         val playlistVm = koin.get<PlaylistDetailViewModel> { parametersOf("pl-1") }
@@ -114,6 +120,9 @@ class KoinGraphTest {
         assertNotNull(playbackSourceResolver)
         assertNotNull(playbackController)
         assertNotNull(queueRepository)
+        assertNotNull(telemetryRepository)
+        assertNotNull(telemetryObserver)
+        assertNotNull(homeVm)
         assertNotNull(imageLoader)
         assertNotNull(authRepository)
         assertTrue(cleaners.size >= 4)

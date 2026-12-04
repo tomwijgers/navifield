@@ -9,12 +9,17 @@ import com.navifield.domain.model.LibraryFilter
 import com.navifield.domain.model.LibraryItems
 import com.navifield.domain.model.LibrarySort
 import com.navifield.domain.model.NetworkTransport
+import com.navifield.domain.model.QuickResumeItem
+import com.navifield.domain.model.QuickResumeType
 import com.navifield.domain.model.ServerPlaylist
 import com.navifield.domain.model.SyncStatus
 import com.navifield.domain.model.SyncSummary
+import com.navifield.domain.model.Track
+import com.navifield.domain.model.TrackTelemetry
 import com.navifield.domain.repository.CatalogQueryRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
+import com.navifield.domain.repository.TelemetryRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -61,18 +66,27 @@ class HomeViewModelTest {
     fun homeObservesRecentlyAddedAlbumsPlaylistsSyncStatusAndGuardsSyncNow() =
         runTest(testDispatcher) {
             val queryRepo = FakeQueryRepo()
+            val telemetryRepo = FakeTelemetryRepo()
             val syncRepo = FakeSyncRepo()
             val connectivity = FakeConnectivity(online = true)
-            val viewModel = HomeViewModel(queryRepo, syncRepo, connectivity, dispatchers)
+            val viewModel = HomeViewModel(queryRepo, telemetryRepo, syncRepo, connectivity, dispatchers)
 
             val album = Album("al-1", "ar-1", "Artist", "Geogaddi", 2002, "Electronic", 10, 1000, "cov-1", null, false)
             val playlist = ServerPlaylist("pl-1", "Mix", 5, 500, null, null)
+            val quickItem = QuickResumeItem("al-1", QuickResumeType.ALBUM, "Geogaddi", "cov-1", Instant.fromEpochMilliseconds(10_000L))
+            val track = Track("tr-1", "al-1", "ar-1", "Dawn", "Artist", "Geogaddi", 200, 1, 1, "Electronic", 2002, 320, "mp3", 10L, "cov-1", null, false)
             queryRepo.albums.value = listOf(album)
             queryRepo.playlists.value = listOf(playlist)
+            telemetryRepo.quickResume.value = listOf(quickItem)
+            telemetryRepo.mostPlayed.value = listOf(track)
+            telemetryRepo.recentlyPlayed.value = listOf(track)
             advanceUntilIdle()
 
             assertEquals(listOf(album), viewModel.uiState.value.recentlyAddedAlbums)
             assertEquals(listOf(playlist), viewModel.uiState.value.serverPlaylists)
+            assertEquals(listOf(quickItem), viewModel.uiState.value.quickResumeItems)
+            assertEquals(listOf(track), viewModel.uiState.value.mostPlayedTracks)
+            assertEquals(listOf(track), viewModel.uiState.value.recentlyPlayedTracks)
             assertFalse(viewModel.uiState.value.isOffline)
             assertFalse(viewModel.uiState.value.isSyncing)
 
@@ -100,12 +114,13 @@ class HomeViewModelTest {
     fun syncNowUsingExternalSyncScopeSurvivesViewModelClearAndOfflineBannerDependsOnlyOnConnectivity() =
         runTest(testDispatcher) {
             val queryRepo = FakeQueryRepo()
+            val telemetryRepo = FakeTelemetryRepo()
             val syncGate = CompletableDeferred<Unit>()
             val syncRepo = FakeSyncRepo(syncDeferred = syncGate)
             val connectivity = FakeConnectivity(online = true)
             val appScope = CoroutineScope(SupervisorJob() + testDispatcher)
             val store = ViewModelStore()
-            val viewModel = HomeViewModel(queryRepo, syncRepo, connectivity, dispatchers, syncScope = appScope)
+            val viewModel = HomeViewModel(queryRepo, telemetryRepo, syncRepo, connectivity, dispatchers, syncScope = appScope)
             store.put("home", viewModel)
             advanceUntilIdle()
 
@@ -169,5 +184,29 @@ class HomeViewModelTest {
         override fun observeTransport(): Flow<NetworkTransport> = flowOf(NetworkTransport.WIFI)
 
         override suspend fun currentTransport(): NetworkTransport = NetworkTransport.WIFI
+    }
+
+    private class FakeTelemetryRepo : TelemetryRepository {
+        val quickResume = MutableStateFlow<List<QuickResumeItem>>(emptyList())
+        val mostPlayed = MutableStateFlow<List<Track>>(emptyList())
+        val recentlyPlayed = MutableStateFlow<List<Track>>(emptyList())
+
+        override suspend fun recordPlayStarted(trackId: String, timestamp: Instant) = Unit
+
+        override suspend fun recordTrackCompleted(trackId: String, timestamp: Instant) = Unit
+
+        override suspend fun recordEarlySkip(trackId: String, elapsedMs: Long) = Unit
+
+        override suspend fun recordContainerPlayed(containerId: String, type: QuickResumeType, timestamp: Instant) = Unit
+
+        override suspend fun getAllTelemetry(): List<TrackTelemetry> = emptyList()
+
+        override fun observeMostPlayed(limit: Int): Flow<List<Track>> = mostPlayed
+
+        override fun observeRecentlyPlayed(limit: Int): Flow<List<Track>> = recentlyPlayed
+
+        override fun observeQuickResume(limit: Int): Flow<List<QuickResumeItem>> = quickResume
+
+        override suspend fun clearAll() = Unit
     }
 }

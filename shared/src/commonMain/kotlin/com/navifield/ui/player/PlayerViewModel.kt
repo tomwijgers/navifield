@@ -3,6 +3,7 @@ package com.navifield.ui.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.model.PlaybackContainerContext
 import com.navifield.domain.model.PlaybackEvent
 import com.navifield.domain.model.Track
 import com.navifield.domain.playback.PlaybackController
@@ -46,6 +47,7 @@ class PlayerViewModel(
     private val playbackController: PlaybackController,
     private val queueRepository: QueueRepository,
     private val dispatchers: AppDispatchers,
+    private val onContainerStarted: (PlaybackContainerContext?) -> Unit = {},
 ) : ViewModel() {
     private sealed interface PositionOverride {
         val trackId: String?
@@ -154,7 +156,10 @@ class PlayerViewModel(
         if (hasAttemptedRestore) return
         hasAttemptedRestore = true
         viewModelScope.launch(dispatchers.io) {
-            queueRepository.restorePersistedQueue()
+            val restored = queueRepository.restorePersistedQueue()
+            if (restored?.containerContext != null) {
+                onContainerStarted(restored.containerContext)
+            }
         }
     }
 
@@ -163,12 +168,19 @@ class PlayerViewModel(
         startIndex: Int = 0,
         shuffle: Boolean = false,
         sourceKey: String? = null,
+        containerContext: PlaybackContainerContext? = null,
     ) {
         pendingSeekTimeoutJob?.cancel()
         positionOverride.value = null
         activeSourceKey.value = sourceKey
         viewModelScope.launch(dispatchers.io) {
-            queueRepository.setQueue(tracks = tracks, startIndex = startIndex, shuffle = shuffle)
+            onContainerStarted(containerContext)
+            queueRepository.setQueue(
+                tracks = tracks,
+                startIndex = startIndex,
+                shuffle = shuffle,
+                containerContext = containerContext,
+            )
         }
     }
 

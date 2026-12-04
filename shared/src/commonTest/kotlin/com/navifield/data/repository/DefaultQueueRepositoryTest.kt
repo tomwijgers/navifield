@@ -4,10 +4,12 @@ import com.navifield.data.local.dao.QueuePersistenceDao
 import com.navifield.data.local.entity.PersistedQueueItemEntity
 import com.navifield.data.local.entity.PersistedQueueStateEntity
 import com.navifield.data.local.entity.TrackEntity
+import com.navifield.domain.model.PlaybackContainerContext
 import com.navifield.domain.model.PlaybackEvent
 import com.navifield.domain.model.PlaybackSnapshot
 import com.navifield.domain.model.PlaybackStatus
 import com.navifield.domain.model.QueueItemSource
+import com.navifield.domain.model.QuickResumeType
 import com.navifield.domain.model.RepeatMode
 import com.navifield.domain.model.Track
 import com.navifield.domain.playback.PlaybackController
@@ -280,6 +282,26 @@ class DefaultQueueRepositoryTest {
             assertEquals(false, secondToggle)
             assertFalse(repo.observeQueue().first().shuffleEnabled)
             assertEquals(1, repo.observeQueue().first().currentIndex)
+        }
+
+    @Test
+    fun setQueuePersistsContainerContextAndRestoresItOnColdStart() =
+        runTest {
+            val controller = FakePlaybackController()
+            val dao = FakeQueuePersistenceDao()
+            val track = sampleTrack("tr-1")
+            dao.catalogTracks["tr-1"] = sampleTrackEntity("tr-1")
+            val context = PlaybackContainerContext("pl-77", QuickResumeType.SERVER_PLAYLIST)
+
+            val firstRepo = createRepository(controller, dao)
+            firstRepo.setQueue(listOf(track), startIndex = 0, shuffle = false, containerContext = context)
+            assertEquals("pl-77", dao.state?.containerId)
+            assertEquals(QuickResumeType.SERVER_PLAYLIST.name, dao.state?.containerType)
+
+            val coldStartRepo = createRepository(FakePlaybackController(), dao)
+            val restored = coldStartRepo.restorePersistedQueue()
+            assertNotNull(restored)
+            assertEquals(context, restored?.containerContext)
         }
 
     private fun TestScope.createRepository(

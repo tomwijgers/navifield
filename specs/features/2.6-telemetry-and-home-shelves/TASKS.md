@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.6-01: Implement pure-Kotlin `TelemetrySessionTracker`, `PlaybackTelemetryHook`, and domain contracts**
+- [x] **T-2.6-01: Implement pure-Kotlin `TelemetrySessionTracker`, `PlaybackTelemetryHook`, and domain contracts**
   * **Commit unit:** Single commit on branch `feat/2.6-telemetry-and-home-shelves` (chained from `2.5`).
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/telemetry/TelemetrySessionTrackerTest.kt` verifying:
@@ -21,7 +21,7 @@
   * **Acceptance Criteria Covered:** `FR-2.6-01`, `BR-2.6-01`, `BR-2.6-02`, `AC-2.6-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.6-02: Upgrade `NavifieldDatabase` to v4 (`MIGRATION_3_4`), implement `RoomTelemetryRepository`, `PlaybackTelemetryObserver`, and `RECENTS` sort**
+- [x] **T-2.6-02: Upgrade `NavifieldDatabase` to v4 (`MIGRATION_3_4`), implement `RoomTelemetryRepository`, `PlaybackTelemetryObserver`, and `RECENTS` sort**
   * **Commit unit:** Single commit after `T-2.6-01`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/local/TelemetryMigrationAndDaoTest.kt` (Robolectric + Room) verifying:
@@ -35,7 +35,7 @@
   * **Acceptance Criteria Covered:** `FR-2.6-01`, `FR-2.6-02`, `BR-2.6-03`, `AC-2.6-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.6-03: Upgrade `HomeViewModel` and `HomeScreen` with Quick-Resume grid, Most/Recently Played carousels, and container hooks**
+- [x] **T-2.6-03: Upgrade `HomeViewModel` and `HomeScreen` with Quick-Resume grid, Most/Recently Played carousels, and container hooks**
   * **Commit unit:** Single commit after `T-2.6-02`.
   * **Tests First:**
     * Update `HomeViewModelTest.kt` (and `KoinGraphTest.kt`) to assert Quick-Resume, Most Played, and Recently Played state emissions.
@@ -54,7 +54,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-2.6-01` through `T-2.6-03` completed with one commit per task.
-- [ ] Verified single-completion-per-session (`BR-2.6-02`), 20s skip rule (`BR-2.6-01`), and `4.json` schema committed.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-2.6-01` through `T-2.6-03` completed with one commit per task.
+- [x] Verified single-completion-per-session (`BR-2.6-02`), 20s skip rule (`BR-2.6-01`), and `4.json` schema committed.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

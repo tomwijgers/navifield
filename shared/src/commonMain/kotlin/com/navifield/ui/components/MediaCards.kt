@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.navifield.domain.model.Album
 import com.navifield.domain.model.Artist
 import com.navifield.domain.model.CoverArtSizeBucket
+import com.navifield.domain.model.QuickResumeItem
 import com.navifield.domain.model.ServerPlaylist
 import com.navifield.domain.model.Track
 import com.navifield.ui.theme.NavifieldTheme
@@ -372,6 +374,167 @@ fun TrackSearchRow(
                     imageVector = Icons.Filled.MoreVert,
                     contentDescription = "Track options",
                     tint = colors.textSecondary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun QuickResumeTile(
+    item: QuickResumeItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NavifieldTheme.colors
+    val spacing = NavifieldTheme.spacing
+    val typography = NavifieldTheme.typography
+
+    Surface(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .sizeIn(minWidth = spacing.minTouchTarget, minHeight = spacing.minTouchTarget)
+                .clickable(onClick = onClick)
+                .testTag("quick_resume_tile_${item.id}"),
+        shape = NavifieldTheme.shapes.coverArt,
+        color = colors.surfaceElevated,
+        contentColor = colors.textPrimary,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.spaceSM),
+        ) {
+            CoverArtImage(
+                coverArtId = item.coverArtId,
+                sizeBucket = CoverArtSizeBucket.THUMB,
+                contentDescription = "${item.title} artwork",
+                shape = NavifieldTheme.shapes.coverArt,
+                modifier = Modifier.size(spacing.minTouchTarget),
+            )
+            Text(
+                text = item.title,
+                style = typography.titleTrack,
+                color = colors.textPrimary,
+                maxLines = titleTrackMaxLines(LocalDensity.current.fontScale),
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = spacing.spaceSM),
+            )
+        }
+    }
+}
+
+@Composable
+fun TrackCard(
+    track: Track,
+    onClick: (() -> Unit)? = null,
+    isActive: Boolean = false,
+    isOffline: Boolean = false,
+    isLocallyAvailable: Boolean = false,
+    onOverflowClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NavifieldTheme.colors
+    val spacing = NavifieldTheme.spacing
+    val typography = NavifieldTheme.typography
+    val cardWidth = spacing.spaceXL * 6
+    val unavailableOffline = isOffline && !isLocallyAvailable
+    val contentAlpha = if (unavailableOffline) SEARCH_ROW_OFFLINE_ALPHA else 1f
+
+    val clickableModifier =
+        if (onClick != null) {
+            Modifier.clickable(enabled = !unavailableOffline, onClick = onClick)
+        } else {
+            Modifier
+        }
+
+    Column(
+        modifier =
+            modifier
+                .width(cardWidth)
+                .sizeIn(minWidth = spacing.minTouchTarget, minHeight = spacing.minTouchTarget)
+                .then(clickableModifier)
+                .semantics(mergeDescendants = onClick == null) {
+                    if (unavailableOffline) {
+                        stateDescription = "Unavailable offline"
+                    }
+                }
+                .padding(spacing.spaceXS)
+                .testTag("track_card_${track.id}"),
+        verticalArrangement = Arrangement.spacedBy(spacing.spaceXS),
+    ) {
+        CoverArtImage(
+            coverArtId = track.coverArtId,
+            sizeBucket = CoverArtSizeBucket.CARD,
+            contentDescription = "${track.albumTitle} cover art",
+            shape = NavifieldTheme.shapes.coverArt,
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).alpha(contentAlpha),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(spacing.spaceXS),
+            ) {
+                Text(
+                    text = track.title,
+                    style = typography.titleTrack,
+                    color = if (isActive) colors.accentPrimary else colors.textPrimary,
+                    maxLines = titleTrackMaxLines(LocalDensity.current.fontScale),
+                    overflow = TextOverflow.Ellipsis,
+                    modifier =
+                        Modifier
+                            .testTag("track_card_title_${track.id}")
+                            .alpha(contentAlpha),
+                )
+                Text(
+                    text = track.artistName,
+                    style = typography.bodySubtitle,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.alpha(contentAlpha),
+                )
+            }
+            if (onOverflowClick != null) {
+                IconButton(
+                    onClick = onOverflowClick,
+                    modifier =
+                        Modifier
+                            .sizeIn(
+                                minWidth = spacing.minTouchTarget,
+                                minHeight = spacing.minTouchTarget,
+                            )
+                            .testTag("track_card_overflow_${track.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "Track options",
+                        tint = colors.textSecondary,
+                    )
+                }
+            }
+        }
+        if (unavailableOffline) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.spaceXS),
+                modifier = Modifier.clearAndSetSemantics {},
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.CloudOff,
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(spacing.spaceMD),
+                )
+                Text(
+                    text = "Unavailable offline",
+                    style = typography.labelMono,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
