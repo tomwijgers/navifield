@@ -23,6 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -32,6 +35,7 @@ import com.navifield.ui.components.ArtistRow
 import com.navifield.ui.components.EmptyState
 import com.navifield.ui.components.LoadingState
 import com.navifield.ui.components.PlaylistListRow
+import com.navifield.ui.components.TrackOverflowMenu
 import com.navifield.ui.components.TrackSearchRow
 import com.navifield.ui.theme.NavifieldTheme
 
@@ -44,7 +48,11 @@ fun SearchScreen(
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    activeTrackId: String? = null,
+    isOffline: Boolean = false,
     onPlayTrack: ((Track) -> Unit)? = null,
+    onPlayNext: ((Track) -> Unit)? = null,
+    onAddToQueue: ((Track) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -57,7 +65,11 @@ fun SearchScreen(
         onOpenAlbum = onOpenAlbum,
         onOpenArtist = onOpenArtist,
         onOpenPlaylist = onOpenPlaylist,
+        activeTrackId = activeTrackId,
+        isOffline = isOffline,
         onPlayTrack = onPlayTrack,
+        onPlayNext = onPlayNext,
+        onAddToQueue = onAddToQueue,
         modifier = modifier,
     )
 }
@@ -74,12 +86,17 @@ fun SearchScreenContent(
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    activeTrackId: String? = null,
+    isOffline: Boolean = false,
     onPlayTrack: ((Track) -> Unit)? = null,
+    onPlayNext: ((Track) -> Unit)? = null,
+    onAddToQueue: ((Track) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = NavifieldTheme.colors
     val spacing = NavifieldTheme.spacing
     val typography = NavifieldTheme.typography
+    var overflowTrack by remember { mutableStateOf<Track?>(null) }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -216,9 +233,19 @@ fun SearchScreenContent(
                                     track.albumId.isNotBlank() -> ({ onOpenAlbum(track.albumId) })
                                     else -> null
                                 }
+                            val overflowClick: (() -> Unit)? =
+                                if (onPlayNext != null || onAddToQueue != null) {
+                                    { overflowTrack = track }
+                                } else {
+                                    null
+                                }
                             TrackSearchRow(
                                 track = track,
                                 onClick = rowClick,
+                                isActive = track.id == activeTrackId,
+                                isOffline = isOffline,
+                                isLocallyAvailable = false,
+                                onOverflowClick = overflowClick,
                             )
                         }
                     }
@@ -274,4 +301,11 @@ fun SearchScreenContent(
             }
         }
     }
+
+    TrackOverflowMenu(
+        track = overflowTrack,
+        onDismiss = { overflowTrack = null },
+        onPlayNext = onPlayNext,
+        onAddToQueue = onAddToQueue,
+    )
 }

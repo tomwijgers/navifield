@@ -406,4 +406,42 @@ class DetailScreensUiTest {
         composeRule.onNodeWithTag("track_row_tr-2").performClick()
         assertEquals(listOf(1), artistClicks)
     }
+
+    @Test
+    fun albumDetailOverflowMenuTriggersPlayNextAndAddToQueue() {
+        var playNextId: String? = null
+        var addToQueueId: String? = null
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                AlbumDetailScreenContent(
+                    state =
+                        AlbumDetailUiState.Content(
+                            detail = AlbumDetail(sampleAlbum(), sampleTracks(), 420),
+                            isOffline = false,
+                        ),
+                    onNavigateBack = {},
+                    onOpenArtist = {},
+                    onPlayNext = { playNextId = it.id },
+                    onAddToQueue = { addToQueueId = it.id },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("album_detail_list").performScrollToNode(hasText("Music Is Math"))
+        composeRule.onAllNodesWithTag("track_overflow_btn_tr-1", useUnmergedTree = true).onFirst()
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Play Next").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        assertEquals("tr-1", playNextId)
+
+        composeRule.onAllNodesWithTag("track_overflow_btn_tr-1", useUnmergedTree = true).onFirst().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Add to Queue").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        assertEquals("tr-1", addToQueueId)
+    }
 }

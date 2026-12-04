@@ -178,10 +178,12 @@ fun TrackRow(
             onClick = { onOverflowClick?.invoke() },
             enabled = onOverflowClick != null,
             modifier =
-                Modifier.sizeIn(
-                    minWidth = spacing.minTouchTarget,
-                    minHeight = spacing.minTouchTarget,
-                ),
+                Modifier
+                    .sizeIn(
+                        minWidth = spacing.minTouchTarget,
+                        minHeight = spacing.minTouchTarget,
+                    )
+                    .testTag("track_overflow_btn_${track.id}"),
         ) {
             Icon(
                 imageVector = Icons.Filled.MoreVert,

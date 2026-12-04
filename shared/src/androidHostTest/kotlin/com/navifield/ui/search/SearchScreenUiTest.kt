@@ -1,5 +1,6 @@
 package com.navifield.ui.search
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import com.navifield.domain.model.Album
@@ -230,5 +232,53 @@ class SearchScreenUiTest {
         composeRule.onNodeWithText("Music Is Math").performClick()
         assertEquals("tr-1", playedTrackId)
         assertEquals(null, openedAlbumId)
+    }
+
+    @Test
+    fun trackOverflowMenuInSearchTriggersPlayNextAndAddToQueue() {
+        var playNextId: String? = null
+        var addToQueueId: String? = null
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                SearchScreenContent(
+                    state =
+                        SearchUiState(
+                            query = "Math",
+                            result =
+                                CatalogSearchResult(
+                                    tracks =
+                                        listOf(
+                                            Track("tr-1", "al-1", "ar-1", "Music Is Math", "Boards of Canada", "Geogaddi", 321, 2, 1, "Electronic", 2002, 945, "flac", 1024L, null, null, false),
+                                        ),
+                                ),
+                        ),
+                    onQueryChanged = {},
+                    onGenreSelected = {},
+                    onClearFilters = {},
+                    onOpenAlbum = {},
+                    onOpenArtist = {},
+                    onOpenPlaylist = {},
+                    onPlayNext = { playNextId = it.id },
+                    onAddToQueue = { addToQueueId = it.id },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("Music Is Math"))
+        composeRule.onNodeWithTag("track_search_overflow_tr-1", useUnmergedTree = true)
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Play Next").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        assertEquals("tr-1", playNextId)
+
+        composeRule.onNodeWithTag("track_search_overflow_tr-1", useUnmergedTree = true).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Add to Queue").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        assertEquals("tr-1", addToQueueId)
     }
 }
