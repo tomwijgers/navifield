@@ -7,8 +7,10 @@ import com.navifield.data.local.NavifieldDatabase
 import com.navifield.data.local.dao.OfflineSyncQueueDao
 import com.navifield.data.local.dao.SchemaMetaDao
 import com.navifield.data.network.NavidromeFeedbackApi
+import com.navifield.data.repository.FavoritesPreSyncHook
 import com.navifield.data.repository.OfflineQueueFlusher
 import com.navifield.data.repository.ReconnectSyncFlusher
+import com.navifield.data.sync.PreSyncFavoritesHook
 import com.navifield.data.telemetry.PlaybackTelemetryObserver
 import com.navifield.data.telemetry.ScrobbleTelemetryHook
 import com.navifield.domain.dispatchers.AppDispatchers
@@ -23,6 +25,7 @@ import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
 import com.navifield.domain.repository.CoverArtUrlBuilder
 import com.navifield.domain.repository.DisconnectCleaner
+import com.navifield.domain.repository.FavoritesRepository
 import com.navifield.domain.repository.PlaybackSettingsRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.domain.repository.QueueRepository
@@ -100,6 +103,8 @@ class KoinGraphTest {
         val offlineSyncQueueDao = koin.get<OfflineSyncQueueDao>()
         val feedbackApi = koin.get<NavidromeFeedbackApi>()
         val scrobbleRepository = koin.get<ScrobbleRepository>()
+        val favoritesRepository = koin.get<FavoritesRepository>()
+        val preSyncFavoritesHook = koin.get<PreSyncFavoritesHook>()
         val scrobbleTelemetryHook = koin.get<ScrobbleTelemetryHook>()
         val reconnectSyncFlusher = koin.get<ReconnectSyncFlusher>()
         val queueFlushers = koin.getAll<OfflineQueueFlusher>()
@@ -137,9 +142,11 @@ class KoinGraphTest {
         assertNotNull(offlineSyncQueueDao)
         assertNotNull(feedbackApi)
         assertNotNull(scrobbleRepository)
+        assertNotNull(favoritesRepository)
+        assertTrue(preSyncFavoritesHook is FavoritesPreSyncHook)
         assertNotNull(scrobbleTelemetryHook)
         assertNotNull(reconnectSyncFlusher)
-        assertTrue(queueFlushers.isNotEmpty())
+        assertTrue(queueFlushers.size >= 2)
         assertNotNull(homeVm)
         assertNotNull(imageLoader)
         assertNotNull(authRepository)

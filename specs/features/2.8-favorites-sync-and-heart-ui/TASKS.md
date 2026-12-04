@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.8-01: Implement `FavoritesRepository`, `CatalogDao` star helpers, and `DefaultFavoritesRepository`**
+- [x] **T-2.8-01: Implement `FavoritesRepository`, `CatalogDao` star helpers, and `DefaultFavoritesRepository`**
   * **Commit unit:** Single commit on branch `feat/2.8-favorites-sync-and-heart-ui` (chained from `2.7`).
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/repository/DefaultFavoritesRepositoryTest.kt` verifying:
@@ -23,7 +23,7 @@
   * **Acceptance Criteria Covered:** `FR-2.8-01`, `BR-2.8-01`, `AC-2.8-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.8-02: Extend `PreSyncFavoritesHook` + `DefaultCatalogSyncRepository` and implement `FavoritesPreSyncHook`**
+- [x] **T-2.8-02: Extend `PreSyncFavoritesHook` + `DefaultCatalogSyncRepository` and implement `FavoritesPreSyncHook`**
   * **Commit unit:** Single commit after `T-2.8-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/sync/FavoritesPreSyncHookTest.kt` verifying `flushBeforeSync()` flushes pending mutations and `applyPendingOverrides()` preserves still-unflushed star/unstar toggles over incoming `getStarred2` `StarredIds` (`BR-2.8-02`).
@@ -34,7 +34,7 @@
   * **Acceptance Criteria Covered:** `FR-2.8-02`, `BR-2.8-02`, `AC-2.8-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.8-03: Create `FavoriteHeartButton` and wire Heart toggles + Home Favorites carousel across all surfaces**
+- [x] **T-2.8-03: Create `FavoriteHeartButton` and wire Heart toggles + Home Favorites carousel across all surfaces**
   * **Commit unit:** Single commit after `T-2.8-02`.
   * **Tests First:**
     * Update `PlayerViewModelTest.kt`, `HomeViewModelTest.kt`, and `KoinGraphTest.kt` to verify live `isFavorite`, `toggleCurrentTrackFavorite()`, and Home `favoriteAlbums` / `favoriteTracks` emissions.
@@ -55,7 +55,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-2.8-01` through `T-2.8-03` completed with one commit per task.
-- [ ] Confirmed `PendingStarMutation` coalesces cleanly, `PreSyncFavoritesHook` prevents sync flicker, and all Heart buttons meet `>= 48.dp` WCAG bounds.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-2.8-01` through `T-2.8-03` completed with one commit per task.
+- [x] Confirmed `PendingStarMutation` coalesces cleanly, `PreSyncFavoritesHook` prevents sync flicker, and all Heart buttons meet `>= 48.dp` WCAG bounds.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.navifield.domain.model.Track
 import com.navifield.ui.components.EmptyState
+import com.navifield.ui.components.FavoriteHeartButton
 import com.navifield.ui.components.LoadingState
 import com.navifield.ui.components.TrackRow
 import com.navifield.ui.theme.NavifieldTheme
@@ -77,15 +79,17 @@ internal fun DetailActionRow(
     onPlay: (() -> Unit)?,
     onShuffle: (() -> Unit)?,
     onDownloadOffline: (() -> Unit)?,
+    isAlbumStarred: Boolean = false,
+    onToggleAlbumFavorite: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = NavifieldTheme.colors
     val spacing = NavifieldTheme.spacing
 
-    Row(
+    FlowRow(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(spacing.spaceSM),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.spaceSM, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(spacing.spaceSM),
     ) {
         Button(
             onClick = { onPlay?.invoke() },
@@ -99,10 +103,12 @@ internal fun DetailActionRow(
                     disabledContentColor = colors.textSecondary,
                 ),
             modifier =
-                Modifier.sizeIn(
-                    minWidth = spacing.minTouchTarget,
-                    minHeight = spacing.minTouchTarget,
-                ),
+                Modifier
+                    .align(Alignment.CenterVertically)
+                    .sizeIn(
+                        minWidth = spacing.minTouchTarget,
+                        minHeight = spacing.minTouchTarget,
+                    ),
         ) {
             Text(text = "Play")
         }
@@ -122,10 +128,12 @@ internal fun DetailActionRow(
                     disabledContentColor = colors.textSecondary,
                 ),
             modifier =
-                Modifier.sizeIn(
-                    minWidth = spacing.minTouchTarget,
-                    minHeight = spacing.minTouchTarget,
-                ),
+                Modifier
+                    .align(Alignment.CenterVertically)
+                    .sizeIn(
+                        minWidth = spacing.minTouchTarget,
+                        minHeight = spacing.minTouchTarget,
+                    ),
         ) {
             Text(text = "Shuffle")
         }
@@ -139,14 +147,24 @@ internal fun DetailActionRow(
                     disabledContentColor = colors.textSecondary,
                 ),
             modifier =
-                Modifier.sizeIn(
-                    minWidth = spacing.minTouchTarget,
-                    minHeight = spacing.minTouchTarget,
-                ),
+                Modifier
+                    .align(Alignment.CenterVertically)
+                    .sizeIn(
+                        minWidth = spacing.minTouchTarget,
+                        minHeight = spacing.minTouchTarget,
+                    ),
         ) {
             Icon(
                 imageVector = Icons.Filled.Download,
                 contentDescription = "Download offline",
+            )
+        }
+
+        if (onToggleAlbumFavorite != null) {
+            FavoriteHeartButton(
+                isFavorite = isAlbumStarred,
+                onClick = onToggleAlbumFavorite,
+                modifier = Modifier.align(Alignment.CenterVertically),
             )
         }
     }

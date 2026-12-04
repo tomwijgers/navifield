@@ -3,11 +3,14 @@ package com.navifield.ui.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.model.AppResult
 import com.navifield.domain.model.PlaybackContainerContext
 import com.navifield.domain.model.PlaybackEvent
 import com.navifield.domain.model.Track
 import com.navifield.domain.playback.PlaybackController
+import com.navifield.domain.repository.FavoritesRepository
 import com.navifield.domain.repository.QueueRepository
+import com.navifield.ui.components.toUserMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -19,6 +22,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -48,6 +52,7 @@ class PlayerViewModel(
     private val queueRepository: QueueRepository,
     private val dispatchers: AppDispatchers,
     private val onContainerStarted: (PlaybackContainerContext?) -> Unit = {},
+    private val favoritesRepository: FavoritesRepository? = null,
 ) : ViewModel() {
     private sealed interface PositionOverride {
         val trackId: String?
@@ -108,11 +113,14 @@ class PlayerViewModel(
         }
 
         viewModelScope.launch(dispatchers.io) {
+            val favoriteTrackIdsFlow =
+                favoritesRepository?.observeFavoriteTrackIds() ?: flowOf(emptySet())
             combine(
                 playbackController.state,
                 queueRepository.observeQueue(),
                 positionOverride,
-            ) { snapshot, queueState, override ->
+                favoriteTrackIdsFlow,
+            ) { snapshot, queueState, override, favoriteIds ->
                 val trackId = snapshot.currentTrack?.id
                 val effectivePosition =
                     when {
@@ -129,6 +137,12 @@ class PlayerViewModel(
                         }
                         else -> snapshot.positionMs
                     }
+                val isFavorite =
+                    if (favoritesRepository != null) {
+                        trackId != null && trackId in favoriteIds
+                    } else {
+                        snapshot.currentTrack?.isStarred == true
+                    }
                 PlayerUiState(
                     currentTrack = snapshot.currentTrack,
                     status = snapshot.status,
@@ -137,6 +151,7 @@ class PlayerViewModel(
                     qualityLabel = snapshot.qualityLabel,
                     shuffleEnabled = queueState.shuffleEnabled,
                     repeatMode = queueState.repeatMode,
+                    isFavorite = isFavorite,
                 )
             }.collect { updated ->
                 _uiState.value = updated
@@ -198,6 +213,31 @@ class PlayerViewModel(
 
     fun togglePlayPause() {
         playbackController.togglePlayPause()
+    }
+
+    fun toggleCurrentTrackFavorite() {
+        val trackId = _uiState.value.currentTrack?.id ?: return
+        toggleTrackFavorite(trackId)
+    }
+
+    fun toggleTrackFavorite(trackId: String) {
+        val repo = favoritesRepository ?: return
+        viewModelScope.launch(dispatchers.io) {
+            val result = repo.toggleTrackFavorite(trackId)
+            if (result is AppResult.Failure) {
+                _notices.tryEmit(result.error.toUserMessage())
+            }
+        }
+    }
+
+    fun toggleAlbumFavorite(albumId: String) {
+        val repo = favoritesRepository ?: return
+        viewModelScope.launch(dispatchers.io) {
+            val result = repo.toggleAlbumFavorite(albumId)
+            if (result is AppResult.Failure) {
+                _notices.tryEmit(result.error.toUserMessage())
+            }
+        }
     }
 
     fun toggleShuffle() {

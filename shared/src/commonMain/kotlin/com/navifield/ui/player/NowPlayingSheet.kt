@@ -17,8 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -57,6 +55,7 @@ import com.navifield.domain.model.CoverArtSizeBucket
 import com.navifield.domain.model.PlaybackStatus
 import com.navifield.domain.model.RepeatMode
 import com.navifield.ui.components.CoverArtImage
+import com.navifield.ui.components.FavoriteHeartButton
 import com.navifield.ui.components.VerificationBadge
 import com.navifield.ui.components.formatDurationMs
 import com.navifield.ui.components.toUserMessage
@@ -275,27 +274,10 @@ fun NowPlayingSheetContent(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconButton(
-                    onClick = { onToggleFavorite?.invoke() },
-                    enabled = onToggleFavorite != null,
-                    modifier =
-                        Modifier.sizeIn(
-                            minWidth = spacing.minTouchTarget,
-                            minHeight = spacing.minTouchTarget,
-                        ),
-                ) {
-                    val alpha = if (onToggleFavorite != null) 1f else DISABLED_ALPHA
-                    Icon(
-                        imageVector = if (state.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = if (state.isFavorite) "Remove from favorites" else "Add to favorites",
-                        tint =
-                            if (state.isFavorite) {
-                                colors.accentPrimary.copy(alpha = alpha)
-                            } else {
-                                colors.textSecondary.copy(alpha = alpha)
-                            },
-                    )
-                }
+                FavoriteHeartButton(
+                    isFavorite = state.isFavorite,
+                    onClick = onToggleFavorite,
+                )
             }
 
             Column(modifier = Modifier.fillMaxWidth()) {

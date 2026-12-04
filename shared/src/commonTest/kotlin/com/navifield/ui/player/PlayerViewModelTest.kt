@@ -2,6 +2,8 @@ package com.navifield.ui.player
 
 import app.cash.turbine.test
 import com.navifield.domain.dispatchers.AppDispatchers
+import com.navifield.domain.model.Album
+import com.navifield.domain.model.AppResult
 import com.navifield.domain.model.PersistedQueueSnapshot
 import com.navifield.domain.model.PlaybackContainerContext
 import com.navifield.domain.model.PlaybackEvent
@@ -13,6 +15,7 @@ import com.navifield.domain.model.QueueItemSource
 import com.navifield.domain.model.RepeatMode
 import com.navifield.domain.model.Track
 import com.navifield.domain.playback.PlaybackController
+import com.navifield.domain.repository.FavoritesRepository
 import com.navifield.domain.repository.QueueRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -34,6 +38,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -212,6 +217,31 @@ class PlayerViewModelTest {
             }
         }
 
+    @Test
+    fun observesFavoriteTrackIdsReactivelyAndDispatchesTrackAndAlbumFavoriteToggles() =
+        runTest(testDispatcher) {
+            val controller = FakePlaybackController()
+            val queueRepo = FakeQueueRepository()
+            val favoritesRepo = FakeFavoritesRepository()
+            val track = sampleTrack("tr-1")
+            val vm = PlayerViewModel(controller, queueRepo, dispatchers, favoritesRepository = favoritesRepo)
+
+            controller.emitState(PlaybackSnapshot(track, PlaybackStatus.Playing, 0L, 180_000L, null))
+            advanceUntilIdle()
+            assertFalse(vm.uiState.value.isFavorite)
+
+            vm.toggleCurrentTrackFavorite()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.isFavorite)
+            assertEquals(listOf("tr-1"), favoritesRepo.toggledTrackIds)
+
+            vm.toggleTrackFavorite("tr-9")
+            vm.toggleAlbumFavorite("al-9")
+            advanceUntilIdle()
+            assertEquals(listOf("tr-1", "tr-9"), favoritesRepo.toggledTrackIds)
+            assertEquals(listOf("al-9"), favoritesRepo.toggledAlbumIds)
+        }
+
     private fun sampleTrack(id: String) =
         Track(
             id = id,
@@ -341,5 +371,32 @@ class PlayerViewModelTest {
             restoreCalls++
             return null
         }
+    }
+
+    private class FakeFavoritesRepository : FavoritesRepository {
+        val favoriteTrackIds = MutableStateFlow<Set<String>>(emptySet())
+        val toggledTrackIds = mutableListOf<String>()
+        val toggledAlbumIds = mutableListOf<String>()
+
+        override fun observeFavoriteTracks(limit: Int): Flow<List<Track>> = flowOf(emptyList())
+
+        override fun observeFavoriteAlbums(limit: Int): Flow<List<Album>> = flowOf(emptyList())
+
+        override fun observeFavoriteTrackIds(): Flow<Set<String>> = favoriteTrackIds
+
+        override suspend fun toggleTrackFavorite(trackId: String): AppResult<Boolean> {
+            toggledTrackIds += trackId
+            val next = trackId !in favoriteTrackIds.value
+            favoriteTrackIds.value =
+                if (next) favoriteTrackIds.value + trackId else favoriteTrackIds.value - trackId
+            return AppResult.Success(next)
+        }
+
+        override suspend fun toggleAlbumFavorite(albumId: String): AppResult<Boolean> {
+            toggledAlbumIds += albumId
+            return AppResult.Success(true)
+        }
+
+        override suspend fun flushPendingFavorites(): AppResult<Int> = AppResult.Success(0)
     }
 }

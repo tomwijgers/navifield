@@ -19,6 +19,7 @@ import com.navifield.domain.model.TrackTelemetry
 import com.navifield.domain.repository.CatalogQueryRepository
 import com.navifield.domain.repository.CatalogSyncRepository
 import com.navifield.domain.repository.ConnectivityObserver
+import com.navifield.domain.repository.FavoritesRepository
 import com.navifield.domain.repository.TelemetryRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -140,6 +141,37 @@ class HomeViewModelTest {
             assertTrue(syncRepo.status.value is SyncStatus.Success)
         }
 
+    @Test
+    fun homeObservesFavoriteAlbumsAndTracksAndMarksNonEmpty() =
+        runTest(testDispatcher) {
+            val queryRepo = FakeQueryRepo()
+            val telemetryRepo = FakeTelemetryRepo()
+            val syncRepo = FakeSyncRepo()
+            val connectivity = FakeConnectivity(online = true)
+            val favoritesRepo = FakeFavoritesRepo()
+            val viewModel =
+                HomeViewModel(
+                    catalogQueryRepository = queryRepo,
+                    telemetryRepository = telemetryRepo,
+                    catalogSyncRepository = syncRepo,
+                    connectivityObserver = connectivity,
+                    dispatchers = dispatchers,
+                    favoritesRepository = favoritesRepo,
+                )
+            advanceUntilIdle()
+            assertTrue(viewModel.uiState.value.isEmpty)
+
+            val favAlbum = Album("al-fav", "ar-1", "Artist", "Fav Album", 2020, null, 8, 1200, null, null, true)
+            val favTrack = Track("tr-fav", "al-fav", "ar-1", "Fav Track", "Artist", "Fav Album", 180, 1, 1, null, 2020, null, null, 10L, null, null, true)
+            favoritesRepo.albums.value = listOf(favAlbum)
+            favoritesRepo.tracks.value = listOf(favTrack)
+            testScheduler.runCurrent()
+
+            assertFalse(viewModel.uiState.value.isEmpty)
+            assertEquals(listOf(favAlbum), viewModel.uiState.value.favoriteAlbums)
+            assertEquals(listOf(favTrack), viewModel.uiState.value.favoriteTracks)
+        }
+
     private class FakeQueryRepo : CatalogQueryRepository {
         val albums = MutableStateFlow<List<Album>>(emptyList())
         val playlists = MutableStateFlow<List<ServerPlaylist>>(emptyList())
@@ -208,5 +240,22 @@ class HomeViewModelTest {
         override fun observeQuickResume(limit: Int): Flow<List<QuickResumeItem>> = quickResume
 
         override suspend fun clearAll() = Unit
+    }
+
+    private class FakeFavoritesRepo : FavoritesRepository {
+        val tracks = MutableStateFlow<List<Track>>(emptyList())
+        val albums = MutableStateFlow<List<Album>>(emptyList())
+
+        override fun observeFavoriteTracks(limit: Int): Flow<List<Track>> = tracks
+
+        override fun observeFavoriteAlbums(limit: Int): Flow<List<Album>> = albums
+
+        override fun observeFavoriteTrackIds(): Flow<Set<String>> = flowOf(emptySet())
+
+        override suspend fun toggleTrackFavorite(trackId: String): AppResult<Boolean> = AppResult.Success(true)
+
+        override suspend fun toggleAlbumFavorite(albumId: String): AppResult<Boolean> = AppResult.Success(true)
+
+        override suspend fun flushPendingFavorites(): AppResult<Int> = AppResult.Success(0)
     }
 }

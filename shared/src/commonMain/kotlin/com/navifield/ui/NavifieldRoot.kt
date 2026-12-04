@@ -205,7 +205,7 @@ fun NavifieldRoot(
                         state = miniPlayerState,
                         onExpand = { isNowPlayingExpanded = true },
                         onTogglePlayPause = playerViewModel::togglePlayPause,
-                        onToggleFavorite = null,
+                        onToggleFavorite = playerViewModel::toggleCurrentTrackFavorite,
                     )
                 }
             } else {
@@ -293,6 +293,8 @@ fun NavifieldRoot(
                         containerContext = PlaybackContainerContext(albumId, QuickResumeType.ALBUM),
                     )
                 },
+                onToggleAlbumFavorite = playerViewModel::toggleAlbumFavorite,
+                onToggleTrackFavorite = { track -> playerViewModel.toggleTrackFavorite(track.id) },
                 onPlayNext = playerViewModel::playNext,
                 onAddToQueue = playerViewModel::addToQueue,
             )
@@ -311,6 +313,7 @@ fun NavifieldRoot(
                 onPlayTracks = { tracks, startIndex, shuffle ->
                     playerViewModel.playTracks(tracks, startIndex, shuffle, sourceKey = sourceKey)
                 },
+                onToggleTrackFavorite = { track -> playerViewModel.toggleTrackFavorite(track.id) },
                 onPlayNext = playerViewModel::playNext,
                 onAddToQueue = playerViewModel::addToQueue,
             )
@@ -334,6 +337,7 @@ fun NavifieldRoot(
                         containerContext = PlaybackContainerContext(playlistId, QuickResumeType.SERVER_PLAYLIST),
                     )
                 },
+                onToggleTrackFavorite = { track -> playerViewModel.toggleTrackFavorite(track.id) },
                 onPlayNext = playerViewModel::playNext,
                 onAddToQueue = playerViewModel::addToQueue,
             )
@@ -355,6 +359,7 @@ fun NavifieldRoot(
                 onScrubChange = playerViewModel::onScrubChange,
                 onScrubFinish = playerViewModel::onScrubFinish,
                 onScrubCancel = playerViewModel::onScrubCancel,
+                onToggleFavorite = playerViewModel::toggleCurrentTrackFavorite,
                 onOpenQueue = { isQueueSheetOpen = true },
                 snackbarHost = {
                     if (!isQueueSheetOpen) {

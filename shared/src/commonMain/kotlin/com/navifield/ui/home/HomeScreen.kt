@@ -295,7 +295,36 @@ fun HomeScreenContent(
                             }
                         }
 
-                        favoritesSlot?.invoke()
+                        if (favoritesSlot != null) {
+                            favoritesSlot.invoke()
+                        } else if (state.favoriteAlbums.isNotEmpty() || state.favoriteTracks.isNotEmpty()) {
+                            Text(
+                                text = "Favorites",
+                                style = typography.titleSection,
+                                color = colors.textPrimary,
+                            )
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(spacing.spaceMD),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                items(state.favoriteAlbums, key = { "fav_album_${it.id}" }) { album ->
+                                    AlbumCard(
+                                        album = album,
+                                        onClick = { onOpenAlbum(album.id) },
+                                    )
+                                }
+                                items(state.favoriteTracks, key = { "fav_track_${it.id}" }) { track ->
+                                    TrackCard(
+                                        track = track,
+                                        isActive = track.id == activeTrackId,
+                                        isOffline = state.isOffline,
+                                        isLocallyAvailable = false,
+                                        onClick = onPlayTrack?.let { play -> { play(track) } },
+                                        onOverflowClick = overflowClickFor(track),
+                                    )
+                                }
+                            }
+                        }
 
                         if (state.serverPlaylists.isNotEmpty()) {
                             Text(

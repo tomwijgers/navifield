@@ -268,12 +268,8 @@ class DefaultCatalogSyncRepository(
             activePlaylistIds = activePlaylistIds,
         )
 
-        val starred =
-            when (val starredResult = catalogApi.getStarred2(config, password)) {
-                is AppResult.Success -> starredResult.value
-                is AppResult.Failure -> return failWith(starredResult.error)
-            }
-        localStore.applyStarred(starred)
+        val starredError = fetchAndApplyStarred(config, password)
+        if (starredError != null) return failWith(starredError)
 
         val syncedAt = nowProvider()
         val persistedLastScan =
@@ -319,12 +315,27 @@ class DefaultCatalogSyncRepository(
             activePlaylistIds = activePlaylistIds,
         )
 
-        val starred =
-            when (val starredResult = catalogApi.getStarred2(config, password)) {
-                is AppResult.Success -> starredResult.value
-                is AppResult.Failure -> return starredResult.error
+        return fetchAndApplyStarred(config, password)
+    }
+
+    private suspend fun fetchAndApplyStarred(
+        config: ServerConfig,
+        password: String,
+    ): DomainError? {
+        repeat(MAX_STARRED_SYNC_ATTEMPTS) {
+            val epochBefore = preSyncFavoritesHook.currentMutationEpoch()
+            val starred =
+                when (val starredResult = catalogApi.getStarred2(config, password)) {
+                    is AppResult.Success -> starredResult.value
+                    is AppResult.Failure -> return starredResult.error
+                }
+            val merged = preSyncFavoritesHook.applyPendingOverrides(starred)
+            if (preSyncFavoritesHook.currentMutationEpoch() == epochBefore) {
+                localStore.applyStarred(merged)
+                return null
             }
-        localStore.applyStarred(starred)
+            preSyncFavoritesHook.flushBeforeSync()
+        }
         return null
     }
 
@@ -365,5 +376,9 @@ class DefaultCatalogSyncRepository(
     private fun failWith(error: DomainError): AppResult.Failure {
         _syncStatus.value = SyncStatus.Error(error)
         return AppResult.Failure(error)
+    }
+
+    private companion object {
+        const val MAX_STARRED_SYNC_ATTEMPTS = 3
     }
 }

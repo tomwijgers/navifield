@@ -52,4 +52,6 @@ data class TrackEntity(
     val createdAt: Instant?,
     @ColumnInfo(name = "is_starred")
     val isStarred: Boolean,
+    @ColumnInfo(name = "starred_at_ms")
+    val starredAtMs: Long? = null,
 )
