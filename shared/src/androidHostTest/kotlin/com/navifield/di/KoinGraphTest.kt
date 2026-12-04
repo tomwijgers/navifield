@@ -4,8 +4,13 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
 import com.navifield.data.local.NavifieldDatabase
+import com.navifield.data.local.dao.OfflineSyncQueueDao
 import com.navifield.data.local.dao.SchemaMetaDao
+import com.navifield.data.network.NavidromeFeedbackApi
+import com.navifield.data.repository.OfflineQueueFlusher
+import com.navifield.data.repository.ReconnectSyncFlusher
 import com.navifield.data.telemetry.PlaybackTelemetryObserver
+import com.navifield.data.telemetry.ScrobbleTelemetryHook
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.playback.PlaybackController
 import com.navifield.domain.playback.PlaybackSourceResolver
@@ -21,6 +26,7 @@ import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PlaybackSettingsRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.domain.repository.QueueRepository
+import com.navifield.domain.repository.ScrobbleRepository
 import com.navifield.domain.repository.SecretStore
 import com.navifield.domain.repository.TelemetryRepository
 import com.navifield.ui.detail.AlbumDetailViewModel
@@ -91,6 +97,12 @@ class KoinGraphTest {
         val queueRepository = koin.get<QueueRepository>()
         val telemetryRepository = koin.get<TelemetryRepository>()
         val telemetryObserver = koin.get<PlaybackTelemetryObserver>()
+        val offlineSyncQueueDao = koin.get<OfflineSyncQueueDao>()
+        val feedbackApi = koin.get<NavidromeFeedbackApi>()
+        val scrobbleRepository = koin.get<ScrobbleRepository>()
+        val scrobbleTelemetryHook = koin.get<ScrobbleTelemetryHook>()
+        val reconnectSyncFlusher = koin.get<ReconnectSyncFlusher>()
+        val queueFlushers = koin.getAll<OfflineQueueFlusher>()
         val imageLoader = koin.get<ImageLoader>()
         val authRepository = koin.get<AuthRepository>()
         val cleaners = koin.getAll<DisconnectCleaner>()
@@ -122,6 +134,12 @@ class KoinGraphTest {
         assertNotNull(queueRepository)
         assertNotNull(telemetryRepository)
         assertNotNull(telemetryObserver)
+        assertNotNull(offlineSyncQueueDao)
+        assertNotNull(feedbackApi)
+        assertNotNull(scrobbleRepository)
+        assertNotNull(scrobbleTelemetryHook)
+        assertNotNull(reconnectSyncFlusher)
+        assertTrue(queueFlushers.isNotEmpty())
         assertNotNull(homeVm)
         assertNotNull(imageLoader)
         assertNotNull(authRepository)

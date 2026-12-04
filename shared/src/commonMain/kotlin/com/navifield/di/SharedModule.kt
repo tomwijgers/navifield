@@ -9,12 +9,16 @@ import com.navifield.data.dispatchers.DefaultAppDispatchers
 import com.navifield.data.network.HttpClientFactory
 import com.navifield.data.network.NavidromeAuthApi
 import com.navifield.data.network.NavidromeCatalogApi
+import com.navifield.data.network.NavidromeFeedbackApi
 import com.navifield.data.playback.DefaultStreamUrlBuilder
 import com.navifield.data.playback.RemoteOnlyPlaybackSourceResolver
 import com.navifield.data.preferences.DataStoreAppPreferencesRepository
 import com.navifield.data.preferences.DataStorePlaybackSettingsRepository
 import com.navifield.data.repository.DefaultAuthRepository
 import com.navifield.data.repository.DefaultQueueRepository
+import com.navifield.data.repository.DefaultScrobbleRepository
+import com.navifield.data.repository.OfflineQueueFlusher
+import com.navifield.data.repository.ReconnectSyncFlusher
 import com.navifield.data.repository.RoomCatalogDetailRepository
 import com.navifield.data.repository.RoomCatalogQueryRepository
 import com.navifield.data.sync.CatalogLocalStore
@@ -30,6 +34,7 @@ import com.navifield.domain.auth.SubsonicAuthSigner
 import com.navifield.data.telemetry.PlaybackTelemetryHook
 import com.navifield.data.telemetry.PlaybackTelemetryObserver
 import com.navifield.data.telemetry.RoomTelemetryRepository
+import com.navifield.data.telemetry.ScrobbleTelemetryHook
 import com.navifield.domain.dispatchers.AppDispatchers
 import com.navifield.domain.playback.PlaybackSourceResolver
 import com.navifield.domain.playback.StreamUrlBuilder
@@ -43,6 +48,7 @@ import com.navifield.domain.repository.DisconnectCleaner
 import com.navifield.domain.repository.PlaybackSettingsRepository
 import com.navifield.domain.repository.PostAuthSyncTrigger
 import com.navifield.domain.repository.QueueRepository
+import com.navifield.domain.repository.ScrobbleRepository
 import com.navifield.domain.repository.TelemetryRepository
 import com.navifield.ui.detail.AlbumDetailViewModel
 import com.navifield.ui.detail.ArtistDetailViewModel
@@ -82,6 +88,7 @@ val sharedCoreModule: Module =
         single<HttpClient> { HttpClientFactory.create() }
         single { NavidromeAuthApi(httpClient = get(), authSigner = get()) }
         single { NavidromeCatalogApi(httpClient = get(), authSigner = get()) }
+        single { NavidromeFeedbackApi(httpClient = get(), authSigner = get()) }
         single<AppPreferencesRepository> {
             DataStoreAppPreferencesRepository(
                 dataStore = get(PREFERENCES_DATASTORE_QUALIFIER),
@@ -168,10 +175,33 @@ val sharedCoreModule: Module =
             )
         }
         single {
+            DefaultScrobbleRepository(
+                feedbackApi = get(),
+                offlineSyncQueueDao = get(),
+                preferencesDataStore = get(PREFERENCES_DATASTORE_QUALIFIER),
+                preferencesRepository = get(),
+                secretStore = get(),
+                connectivityObserver = get(),
+            )
+        } binds arrayOf(ScrobbleRepository::class, OfflineQueueFlusher::class, DisconnectCleaner::class)
+        single {
+            ScrobbleTelemetryHook(
+                scrobbleRepository = get(),
+                scrobbleScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
+            )
+        } bind PlaybackTelemetryHook::class
+        single {
             PlaybackTelemetryObserver(
                 playbackController = get(),
                 telemetryRepository = get(),
                 hooks = getAll<PlaybackTelemetryHook>(),
+                observerScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
+            )
+        } bind DisconnectCleaner::class
+        single {
+            ReconnectSyncFlusher(
+                connectivityObserver = get(),
+                flushers = getAll<OfflineQueueFlusher>(),
                 observerScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
             )
         } bind DisconnectCleaner::class
@@ -199,6 +229,7 @@ val sharedCoreModule: Module =
                 dispatchers = get(),
                 syncScope = get(APP_BACKGROUND_SCOPE_QUALIFIER),
                 playbackSettingsRepository = get(),
+                scrobbleRepository = get(),
             )
         }
         viewModel {

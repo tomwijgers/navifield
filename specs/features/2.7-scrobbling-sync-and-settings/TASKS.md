@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.7-01: Upgrade `NavifieldDatabase` to v5 (`MIGRATION_4_5`) and implement `NavidromeFeedbackApi`**
+- [x] **T-2.7-01: Upgrade `NavifieldDatabase` to v5 (`MIGRATION_4_5`) and implement `NavidromeFeedbackApi`**
   * **Commit unit:** Single commit on branch `feat/2.7-scrobbling-sync-and-settings` (chained from `2.6`).
   * **Tests First:**
     * Add saved JSON fixtures `scrobble_ok.json` and `star_ok.json` under `shared/src/commonTest/resources/fixtures/`.
@@ -20,7 +20,7 @@
   * **Acceptance Criteria Covered:** `FR-2.7-01`, `AC-2.7-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.7-02: Implement `DefaultScrobbleRepository`, `ScrobbleTelemetryHook`, and `ReconnectSyncFlusher`**
+- [x] **T-2.7-02: Implement `DefaultScrobbleRepository`, `ScrobbleTelemetryHook`, and `ReconnectSyncFlusher`**
   * **Commit unit:** Single commit after `T-2.7-01`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/repository/DefaultScrobbleRepositoryTest.kt` verifying:
@@ -35,7 +35,7 @@
   * **Acceptance Criteria Covered:** `FR-2.7-01`, `BR-2.7-01`, `BR-2.7-02`, `BR-2.7-03`, `BR-2.7-04`, `AC-2.7-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.7-03: Implement `ScrobblingSettingsSection` and Settings integration**
+- [x] **T-2.7-03: Implement `ScrobblingSettingsSection` and Settings integration**
   * **Commit unit:** Single commit after `T-2.7-02`.
   * **Tests First:**
     * Update `SettingsViewModelTest.kt` and `KoinGraphTest.kt` for `ScrobbleRepository` integration.
@@ -53,7 +53,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-2.7-01` through `T-2.7-03` completed with one commit per task.
-- [ ] Confirmed Room v5 schema (`5.json`) is exported/committed and `OfflineSyncQueueDao.clearAll()` runs on Disconnect.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-2.7-01` through `T-2.7-03` completed with one commit per task.
+- [x] Confirmed Room v5 schema (`5.json`) is exported/committed and `OfflineSyncQueueDao.clearAll()` runs on Disconnect.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
