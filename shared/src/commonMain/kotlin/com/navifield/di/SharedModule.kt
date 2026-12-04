@@ -46,6 +46,7 @@ import com.navifield.ui.detail.PlaylistDetailViewModel
 import com.navifield.ui.home.HomeViewModel
 import com.navifield.ui.library.LibraryViewModel
 import com.navifield.ui.onboarding.OnboardingViewModel
+import com.navifield.ui.player.PlayerViewModel
 import com.navifield.ui.search.SearchViewModel
 import com.navifield.ui.settings.SettingsViewModel
 import io.ktor.client.HttpClient
@@ -226,6 +227,13 @@ val sharedCoreModule: Module =
                 playlistId = playlistId,
                 catalogDetailRepository = get(),
                 connectivityObserver = get(),
+                dispatchers = get(),
+            )
+        }
+        viewModel {
+            PlayerViewModel(
+                playbackController = get(),
+                queueRepository = get(),
                 dispatchers = get(),
             )
         }

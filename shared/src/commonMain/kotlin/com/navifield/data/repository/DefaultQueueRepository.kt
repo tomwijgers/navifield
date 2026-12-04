@@ -232,17 +232,28 @@ class DefaultQueueRepository(
 
     override suspend fun setShuffle(enabled: Boolean) {
         queueMutex.withLock {
-            val state = stateMachine.setShuffle(enabled)
-            _queueState.value = state
-            if (state.items.isNotEmpty()) {
-                persistQueueAndStateLocked(state, positionMs = lastPersistedPositionMs)
-                playbackController.syncQueue(
-                    tracks = state.items.map { it.track },
-                    currentIndex = state.currentIndex,
-                    startPositionMs = null,
-                    autoPlay = null,
-                )
-            }
+            applyShuffleLocked(enabled)
+        }
+    }
+
+    override suspend fun toggleShuffle(): Boolean =
+        queueMutex.withLock {
+            val nextEnabled = !stateMachine.currentState().shuffleEnabled
+            applyShuffleLocked(nextEnabled)
+            nextEnabled
+        }
+
+    private suspend fun applyShuffleLocked(enabled: Boolean) {
+        val state = stateMachine.setShuffle(enabled)
+        _queueState.value = state
+        if (state.items.isNotEmpty()) {
+            persistQueueAndStateLocked(state, positionMs = lastPersistedPositionMs)
+            playbackController.syncQueue(
+                tracks = state.items.map { it.track },
+                currentIndex = state.currentIndex,
+                startPositionMs = null,
+                autoPlay = null,
+            )
         }
     }
 

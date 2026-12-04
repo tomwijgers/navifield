@@ -195,4 +195,40 @@ class SearchScreenUiTest {
             .performClick()
         assertEquals(null, openedAlbumId)
     }
+
+    @Test
+    fun trackTapInvokesOnPlayTrackInsteadOfNavigatingToAlbumWhenProvided() {
+        var playedTrackId: String? = null
+        var openedAlbumId: String? = null
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                SearchScreenContent(
+                    state =
+                        SearchUiState(
+                            query = "Math",
+                            result =
+                                CatalogSearchResult(
+                                    tracks =
+                                        listOf(
+                                            Track("tr-1", "al-1", "ar-1", "Music Is Math", "Boards of Canada", "Geogaddi", 321, 2, 1, "Electronic", 2002, 945, "flac", 1024L, null, null, false),
+                                        ),
+                                ),
+                        ),
+                    onQueryChanged = {},
+                    onGenreSelected = {},
+                    onClearFilters = {},
+                    onOpenAlbum = { openedAlbumId = it },
+                    onOpenArtist = {},
+                    onOpenPlaylist = {},
+                    onPlayTrack = { playedTrackId = it.id },
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("search_results_list").performScrollToNode(hasText("Music Is Math"))
+        composeRule.onNodeWithText("Music Is Math").performClick()
+        assertEquals("tr-1", playedTrackId)
+        assertEquals(null, openedAlbumId)
+    }
 }

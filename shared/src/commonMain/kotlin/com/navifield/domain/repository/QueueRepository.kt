@@ -38,6 +38,8 @@ interface QueueRepository {
 
     suspend fun setShuffle(enabled: Boolean)
 
+    suspend fun toggleShuffle(): Boolean
+
     suspend fun cycleRepeat(): RepeatMode
 
     suspend fun savePosition(positionMs: Long)

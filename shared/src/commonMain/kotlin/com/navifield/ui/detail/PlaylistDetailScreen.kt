@@ -11,8 +11,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -32,29 +32,40 @@ import com.navifield.ui.theme.NavifieldTheme
 fun PlaylistDetailScreen(
     viewModel: PlaylistDetailViewModel,
     onNavigateBack: () -> Unit,
+    activeTrackId: String? = null,
+    activeTrackIndex: Int? = null,
+    onPlayTracks: ((tracks: List<Track>, startIndex: Int, shuffle: Boolean) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val playlistTracks = (state as? PlaylistDetailUiState.Content)?.detail?.tracks.orEmpty()
 
     PlaylistDetailScreenContent(
         state = state,
+        activeTrackId = activeTrackId,
+        activeTrackIndex = activeTrackIndex,
         onNavigateBack = onNavigateBack,
+        onPlay = onPlayTracks?.let { play -> { if (playlistTracks.isNotEmpty()) play(playlistTracks, 0, false) } },
+        onShuffle = onPlayTracks?.let { play -> { if (playlistTracks.isNotEmpty()) play(playlistTracks, 0, true) } },
+        onTrackClick = onPlayTracks?.let { play -> { index, _ -> if (playlistTracks.isNotEmpty()) play(playlistTracks, index, false) } },
         modifier = modifier,
     )
 }
 
 /**
- * Stateless Playlist detail UI obeying [NavifieldTheme] tokens, disabled Milestone 1 action slots,
+ * Stateless Playlist detail UI obeying [NavifieldTheme] tokens, Play/Shuffle/track playback hooks,
  * and duplicate-safe track keys.
  */
 @Composable
 fun PlaylistDetailScreenContent(
     state: PlaylistDetailUiState,
     onNavigateBack: () -> Unit,
+    activeTrackId: String? = null,
+    activeTrackIndex: Int? = null,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onDownloadOffline: (() -> Unit)? = null,
-    onTrackClick: ((Track) -> Unit)? = null,
+    onTrackClick: ((Int, Track) -> Unit)? = null,
     onToggleTrackFavorite: ((Track) -> Unit)? = null,
     onTrackOverflowClick: ((Track) -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -127,8 +138,8 @@ fun PlaylistDetailScreenContent(
                                 textAlign = TextAlign.Center,
                             )
                             DetailActionRow(
-                                onPlay = onPlay,
-                                onShuffle = onShuffle,
+                                onPlay = onPlay?.takeIf { detail.tracks.isNotEmpty() },
+                                onShuffle = onShuffle?.takeIf { detail.tracks.isNotEmpty() },
                                 onDownloadOffline = onDownloadOffline,
                             )
                         }
@@ -139,6 +150,8 @@ fun PlaylistDetailScreenContent(
                         keyPrefix = "playlist_track",
                         useTrackNumberLabel = false,
                         isOffline = state.isOffline,
+                        activeTrackId = activeTrackId,
+                        activeTrackIndex = activeTrackIndex,
                         onTrackClick = onTrackClick,
                         onToggleTrackFavorite = onToggleTrackFavorite,
                         onTrackOverflowClick = onTrackOverflowClick,

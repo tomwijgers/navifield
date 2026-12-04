@@ -24,6 +24,7 @@ import com.navifield.domain.repository.SecretStore
 import com.navifield.ui.detail.AlbumDetailViewModel
 import com.navifield.ui.detail.ArtistDetailViewModel
 import com.navifield.ui.detail.PlaylistDetailViewModel
+import com.navifield.ui.player.PlayerViewModel
 import com.navifield.ui.settings.SettingsViewModel
 import org.junit.After
 import org.junit.Assert.assertNotNull
@@ -90,6 +91,7 @@ class KoinGraphTest {
         val albumVm = koin.get<AlbumDetailViewModel> { parametersOf("al-1") }
         val artistVm = koin.get<ArtistDetailViewModel> { parametersOf("ar-1") }
         val playlistVm = koin.get<PlaylistDetailViewModel> { parametersOf("pl-1") }
+        val playerVm = koin.get<PlayerViewModel>()
         val settingsVm = koin.get<SettingsViewModel>()
 
         assertNotNull(dispatchers.io)
@@ -124,6 +126,7 @@ class KoinGraphTest {
         assertNotNull(albumVm)
         assertNotNull(artistVm)
         assertNotNull(playlistVm)
+        assertNotNull(playerVm)
         assertNotNull(settingsVm)
         imageLoader.shutdown()
     }

@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import com.navifield.domain.model.Track
 import com.navifield.ui.components.AlbumListRow
 import com.navifield.ui.components.ArtistRow
 import com.navifield.ui.components.EmptyState
@@ -43,6 +44,7 @@ fun SearchScreen(
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    onPlayTrack: ((Track) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -55,6 +57,7 @@ fun SearchScreen(
         onOpenAlbum = onOpenAlbum,
         onOpenArtist = onOpenArtist,
         onOpenPlaylist = onOpenPlaylist,
+        onPlayTrack = onPlayTrack,
         modifier = modifier,
     )
 }
@@ -71,6 +74,7 @@ fun SearchScreenContent(
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
     onOpenPlaylist: (String) -> Unit,
+    onPlayTrack: ((Track) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = NavifieldTheme.colors
@@ -206,9 +210,15 @@ fun SearchScreenContent(
                             )
                         }
                         items(state.result.tracks, key = { "tr_${it.id}" }) { track ->
+                            val rowClick: (() -> Unit)? =
+                                when {
+                                    onPlayTrack != null -> ({ onPlayTrack(track) })
+                                    track.albumId.isNotBlank() -> ({ onOpenAlbum(track.albumId) })
+                                    else -> null
+                                }
                             TrackSearchRow(
                                 track = track,
-                                onClick = if (track.albumId.isNotBlank()) ({ onOpenAlbum(track.albumId) }) else null,
+                                onClick = rowClick,
                             )
                         }
                     }

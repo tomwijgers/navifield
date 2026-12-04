@@ -23,6 +23,7 @@ fun NavifieldApp(
     syncProgress: Float? = null,
     isSyncing: Boolean = false,
     miniPlayerSlot: (@Composable () -> Unit)? = null,
+    snackbarHost: @Composable () -> Unit = {},
     onboardingContent: @Composable (isEditMode: Boolean, onConnected: () -> Unit, onNavigateBack: (() -> Unit)?) -> Unit =
         { _, _, _ ->
             EmptyState(
@@ -104,6 +105,7 @@ fun NavifieldApp(
             syncProgress = syncProgress,
             onSelectTab = { tab -> navController.navigateToTopLevel(tab) },
             miniPlayerSlot = miniPlayerSlot,
+            snackbarHost = snackbarHost,
         ) {
             NavifieldNavHost(
                 navController = navController,

@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.4-01: Add `formatDurationMs` and implement `PlayerUiState` + `PlayerViewModel`**
+- [x] **T-2.4-01: Add `formatDurationMs` and implement `PlayerUiState` + `PlayerViewModel`**
   * **Commit unit:** Single commit on branch `feat/2.4-mini-player-and-now-playing-ui` (chained from `2.3`).
   * **Tests First:**
     * Update `shared/src/commonTest/kotlin/com/navifield/ui/components/DurationFormatterTest.kt` to test `formatDurationMs` (`0ms`, sub-minute, hours, negative clamping).
@@ -22,7 +22,7 @@
   * **Acceptance Criteria Covered:** `FR-2.4-01`, `FR-2.4-02`, `FR-2.4-04`, `BR-2.4-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.4-02: Build `MiniPlayerBar` and `NowPlayingSheet` with `tnum` typography & accessibility tests**
+- [x] **T-2.4-02: Build `MiniPlayerBar` and `NowPlayingSheet` with `tnum` typography & accessibility tests**
   * **Commit unit:** Single commit after `T-2.4-01`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/ui/player/MiniPlayerBarUiTest.kt` verifying `40.dp` art, `2.dp` top progress, `>= 48.dp` buttons, disabled Heart slot (`BR-2.4-03`), and clean ellipsizing at `fontScale = 2.0f`.
@@ -32,7 +32,7 @@
   * **Acceptance Criteria Covered:** `FR-2.4-01`, `FR-2.4-02`, `BR-2.4-01`, `BR-2.4-02`, `BR-2.4-03`, `AC-2.4-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.4-03: Wire `MiniPlayerBar`, `NowPlayingSheet`, cold-start restore, and Play/Shuffle/indexed Track-tap across screens**
+- [x] **T-2.4-03: Wire `MiniPlayerBar`, `NowPlayingSheet`, cold-start restore, and Play/Shuffle/indexed Track-tap across screens**
   * **Commit unit:** Single commit after `T-2.4-02`.
   * **Tests First:**
     * Update `DetailScreensUiTest.kt` (and `KoinGraphTest.kt`) to verify Play, Shuffle, index-aware `onTrackClick(index, track)` (including duplicate track IDs in playlists, `BR-2.4-04`), empty-track Play/Shuffle disabling, and `activeTrackId` `AccentPrimary` highlighting.
@@ -51,7 +51,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-2.4-01` through `T-2.4-03` completed with one commit per task.
-- [ ] Confirmed zero raw color/spacing literals and `>= 48.dp` touch bounds across `MiniPlayerBar` and `NowPlayingSheet`.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-2.4-01` through `T-2.4-03` completed with one commit per task.
+- [x] Confirmed zero raw color/spacing literals and `>= 48.dp` touch bounds across `MiniPlayerBar` and `NowPlayingSheet`.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
