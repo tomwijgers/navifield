@@ -55,22 +55,30 @@ interface CatalogQueryDao {
     @Query("SELECT * FROM artists ORDER BY name COLLATE NOCASE ASC")
     fun observeArtistsByAlpha(): Flow<List<ArtistEntity>>
 
-    @Query("SELECT * FROM albums WHERE is_starred = 1 ORDER BY created_at_ms DESC, title COLLATE NOCASE ASC")
+    @Query(
+        "SELECT * FROM albums WHERE is_starred = 1 ORDER BY (starred_at_ms IS NOT NULL) DESC, starred_at_ms DESC, created_at_ms DESC, title COLLATE NOCASE ASC",
+    )
     fun observeStarredAlbumsByRecents(): Flow<List<AlbumEntity>>
 
     @Query("SELECT * FROM albums WHERE is_starred = 1 ORDER BY title COLLATE NOCASE ASC")
     fun observeStarredAlbumsByAlpha(): Flow<List<AlbumEntity>>
 
-    @Query("SELECT * FROM tracks WHERE is_starred = 1 ORDER BY created_at_ms DESC, title COLLATE NOCASE ASC")
+    @Query(
+        "SELECT * FROM tracks WHERE is_starred = 1 ORDER BY (starred_at_ms IS NOT NULL) DESC, starred_at_ms DESC, created_at_ms DESC, title COLLATE NOCASE ASC",
+    )
     fun observeStarredTracksByRecents(): Flow<List<TrackEntity>>
 
     @Query("SELECT * FROM tracks WHERE is_starred = 1 ORDER BY title COLLATE NOCASE ASC")
     fun observeStarredTracksByAlpha(): Flow<List<TrackEntity>>
 
-    @Query("SELECT * FROM tracks WHERE is_starred = 1 ORDER BY created_at_ms DESC, title COLLATE NOCASE ASC LIMIT :limit")
+    @Query(
+        "SELECT * FROM tracks WHERE is_starred = 1 ORDER BY (starred_at_ms IS NOT NULL) DESC, starred_at_ms DESC, created_at_ms DESC, title COLLATE NOCASE ASC LIMIT :limit",
+    )
     fun observeFavoriteTracks(limit: Int): Flow<List<TrackEntity>>
 
-    @Query("SELECT * FROM albums WHERE is_starred = 1 ORDER BY created_at_ms DESC, title COLLATE NOCASE ASC LIMIT :limit")
+    @Query(
+        "SELECT * FROM albums WHERE is_starred = 1 ORDER BY (starred_at_ms IS NOT NULL) DESC, starred_at_ms DESC, created_at_ms DESC, title COLLATE NOCASE ASC LIMIT :limit",
+    )
     fun observeFavoriteAlbums(limit: Int): Flow<List<AlbumEntity>>
 
     @Query("SELECT name FROM genres ORDER BY name COLLATE NOCASE ASC")

@@ -16,13 +16,14 @@ import com.navifield.domain.model.ServerPlaylistTrack
 import com.navifield.domain.model.SyncState
 import com.navifield.domain.model.Track
 
-fun Artist.toEntity(): ArtistEntity =
+fun Artist.toEntity(starredAtMs: Long? = null): ArtistEntity =
     ArtistEntity(
         id = id,
         name = name,
         albumCount = albumCount,
         coverArtId = coverArtId,
         isStarred = isStarred,
+        starredAtMs = starredAtMs,
     )
 
 fun ArtistEntity.toDomain(): Artist =
@@ -34,7 +35,7 @@ fun ArtistEntity.toDomain(): Artist =
         isStarred = isStarred,
     )
 
-fun Album.toEntity(): AlbumEntity =
+fun Album.toEntity(starredAtMs: Long? = null): AlbumEntity =
     AlbumEntity(
         id = id,
         artistId = artistId,
@@ -47,6 +48,7 @@ fun Album.toEntity(): AlbumEntity =
         coverArtId = coverArtId,
         createdAt = createdAt,
         isStarred = isStarred,
+        starredAtMs = starredAtMs,
     )
 
 fun AlbumEntity.toDomain(): Album =
@@ -64,7 +66,7 @@ fun AlbumEntity.toDomain(): Album =
         isStarred = isStarred,
     )
 
-fun Track.toEntity(): TrackEntity =
+fun Track.toEntity(starredAtMs: Long? = null): TrackEntity =
     TrackEntity(
         id = id,
         albumId = albumId,
@@ -83,6 +85,7 @@ fun Track.toEntity(): TrackEntity =
         coverArtId = coverArtId,
         createdAt = createdAt,
         isStarred = isStarred,
+        starredAtMs = starredAtMs,
     )
 
 fun TrackEntity.toDomain(): Track =

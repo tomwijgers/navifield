@@ -92,7 +92,7 @@ class OfflineSyncQueueMigrationTest {
                         stmt.getInt(0)
                     }
                 }
-            assertEquals(5, version)
+            assertEquals(NavifieldDatabase.CURRENT_VERSION, version)
             assertEquals(3, db.telemetryDao().getAllTelemetry().single().playCount)
 
             val queueDao = db.offlineSyncQueueDao()

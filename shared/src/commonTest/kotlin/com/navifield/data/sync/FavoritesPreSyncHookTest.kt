@@ -27,7 +27,17 @@ class FavoritesPreSyncHookTest {
             queueDao.upsertStarMutation(PendingStarMutationEntity(StarItemType.ALBUM.name, "al-local-star", true, 300L))
             queueDao.upsertStarMutation(PendingStarMutationEntity(StarItemType.ALBUM.name, "al-local-unstar", false, 400L))
 
-            val hook = FavoritesPreSyncHook(favoritesRepository = favoritesRepo, offlineSyncQueueDao = queueDao)
+            var epoch = 7L
+            val hook =
+                FavoritesPreSyncHook(
+                    favoritesRepository = favoritesRepo,
+                    offlineSyncQueueDao = queueDao,
+                    mutationEpochProvider = FavoritesMutationEpochProvider { epoch },
+                )
+
+            assertEquals(7L, hook.currentMutationEpoch())
+            epoch = 9L
+            assertEquals(9L, hook.currentMutationEpoch())
 
             hook.flushBeforeSync()
             assertEquals(1, favoritesRepo.flushCalls)
@@ -66,6 +76,7 @@ class FavoritesPreSyncHookTest {
         override suspend fun insertScrobble(entity: PendingScrobbleEntity): Long = 1L
         override fun observePendingScrobbleCount(): Flow<Int> = flowOf(0)
         override suspend fun getPendingScrobblesChronological(): List<PendingScrobbleEntity> = emptyList()
+        override suspend fun incrementScrobbleRetryCount(id: Long) = Unit
         override suspend fun deleteScrobbleById(id: Long) = Unit
 
         override suspend fun upsertStarMutation(entity: PendingStarMutationEntity) {

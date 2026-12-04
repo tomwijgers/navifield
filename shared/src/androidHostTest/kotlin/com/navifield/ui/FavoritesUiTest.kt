@@ -1,8 +1,11 @@
 package com.navifield.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import com.navifield.domain.model.Album
 import com.navifield.domain.model.AlbumDetail
@@ -266,6 +270,57 @@ class FavoritesUiTest {
                 .fetchSemanticsNode()
                 .config[SemanticsProperties.StateDescription]
         assertEquals("Unavailable offline", offlineDesc)
+    }
+
+    @Test
+    fun homeFavoritesTrackCardsHighlightActiveTrackAndExposeOverflowActions() {
+        val favTrack = sampleTrack("tr-fav-1", isStarred = true)
+        var playedTrack: Track? = null
+        var playNextTrack: Track? = null
+        var addToQueueTrack: Track? = null
+        var expectedAccent = Color.Unspecified
+
+        composeRule.setContent {
+            NavifieldTheme(themeMode = ThemeMode.DARK) {
+                expectedAccent = NavifieldTheme.colors.accentPrimary
+                HomeScreenContent(
+                    state =
+                        HomeUiState(
+                            favoriteTracks = listOf(favTrack),
+                            isOffline = false,
+                            isLoading = false,
+                        ),
+                    onSyncNow = {},
+                    onOpenSettings = {},
+                    onOpenAlbum = {},
+                    onOpenPlaylist = {},
+                    activeTrackId = "tr-fav-1",
+                    onPlayTrack = { playedTrack = it },
+                    onPlayNext = { playNextTrack = it },
+                    onAddToQueue = { addToQueueTrack = it },
+                )
+            }
+        }
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithTag("track_card_title_tr-fav-1", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals(expectedAccent, layouts.single().layoutInput.style.color)
+
+        composeRule.onNodeWithTag("track_card_tr-fav-1").performClick()
+        assertEquals(favTrack, playedTrack)
+
+        composeRule.onNodeWithTag("track_card_overflow_tr-fav-1")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Add to Queue").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(1_000L)
+        composeRule.waitForIdle()
+        assertEquals(favTrack, addToQueueTrack)
+        assertEquals(null, playNextTrack)
     }
 
     private fun sampleAlbum(

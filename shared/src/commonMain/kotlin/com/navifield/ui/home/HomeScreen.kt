@@ -316,9 +316,11 @@ fun HomeScreenContent(
                                 items(state.favoriteTracks, key = { "fav_track_${it.id}" }) { track ->
                                     TrackCard(
                                         track = track,
+                                        isActive = track.id == activeTrackId,
                                         isOffline = state.isOffline,
                                         isLocallyAvailable = false,
                                         onClick = onPlayTrack?.let { play -> { play(track) } },
+                                        onOverflowClick = overflowClickFor(track),
                                     )
                                 }
                             }

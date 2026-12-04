@@ -681,6 +681,124 @@ class DefaultCatalogSyncRepositoryTest {
             assertEquals(false, localStore.tracks["tr-2"]?.isStarred)
         }
 
+    @Test
+    fun midSyncFavoriteMutationDuringGetStarred2TriggersFlushAndRefetchWithoutRevertingLocalStar() =
+        runTest {
+            val localStore = InMemoryCatalogLocalStore()
+            var epoch = 0L
+            var flushCalls = 0
+            var starredFetchCalls = 0
+            var flushedMidSyncMutation = false
+            val hook =
+                object : PreSyncFavoritesHook {
+                    override suspend fun flushBeforeSync() {
+                        flushCalls++
+                        if (epoch > 0L) {
+                            flushedMidSyncMutation = true
+                        }
+                    }
+
+                    override suspend fun currentMutationEpoch(): Long = epoch
+
+                    override suspend fun applyPendingOverrides(
+                        serverStarred: com.navifield.data.network.mapper.StarredIds,
+                    ): com.navifield.data.network.mapper.StarredIds = serverStarred
+                }
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/rest/getScanStatus" -> jsonOk(scanStatusJson(scanning = false, count = 1, lastScan = "2026-02-01T00:00:00Z"))
+                        "/rest/getArtists" -> jsonOk(artistsJson(listOf("ar-1" to "Artist 1")))
+                        "/rest/getAlbumList2" -> jsonOk(albumListJson(listOf(sampleAlbumJson("al-1", 1, "2025-10-01T00:00:00Z"))))
+                        "/rest/getAlbum" -> jsonOk(albumDetailJson("al-1", "ar-1", listOf("tr-1")))
+                        "/rest/getGenres" -> jsonOk(genresJson("Ambient", 1, 1))
+                        "/rest/getPlaylists" -> jsonOk("""{"subsonic-response":{"status":"ok","playlists":{"playlist":[]}}}""")
+                        "/rest/getStarred2" -> {
+                            starredFetchCalls++
+                            if (starredFetchCalls == 1) {
+                                // Simulate concurrent online Heart tap completing after fetch #1 began:
+                                // local store is starred, epoch advances, and pending queue was already flushed.
+                                epoch = 1L
+                                localStore.tracks["tr-1"] = localStore.tracks["tr-1"]!!.copy(isStarred = true)
+                                jsonOk(starredJson(emptyList(), emptyList(), emptyList()))
+                            } else {
+                                assertTrue(flushedMidSyncMutation)
+                                jsonOk(starredJson(emptyList(), emptyList(), listOf("tr-1")))
+                            }
+                        }
+                        else -> error("Unexpected ${request.url.encodedPath}")
+                    }
+                }
+            val repo =
+                DefaultCatalogSyncRepository(
+                    catalogApi = NavidromeCatalogApi(HttpClientFactory.create(engine), fixedSigner),
+                    localStore = localStore,
+                    preferencesRepository = FakePrefsRepository(serverConfig),
+                    secretStore = FakeSecretStore("pw"),
+                    connectivityObserver = FakeConnectivityObserver(true),
+                    preSyncFavoritesHook = hook,
+                    nowProvider = { fixedNow },
+                    albumPageSize = 500,
+                )
+
+            assertIs<AppResult.Success<*>>(repo.syncCatalog())
+            assertEquals(2, starredFetchCalls)
+            assertEquals(2, flushCalls)
+            assertEquals(true, localStore.tracks["tr-1"]?.isStarred)
+        }
+
+    @Test
+    fun continuousMidSyncFavoriteMutationsAcrossRetryBudgetSkipStaleApplyStarredInsteadOfReverting() =
+        runTest {
+            val localStore = InMemoryCatalogLocalStore()
+            var epoch = 0L
+            var applyStarredCalls = 0
+            val trackedStore =
+                object : InMemoryCatalogLocalStore() {
+                    override suspend fun applyStarred(starred: com.navifield.data.network.mapper.StarredIds) {
+                        applyStarredCalls++
+                        super.applyStarred(starred)
+                    }
+                }
+            val hook =
+                object : PreSyncFavoritesHook {
+                    override suspend fun flushBeforeSync() = Unit
+                    override suspend fun currentMutationEpoch(): Long = epoch
+                }
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        "/rest/getScanStatus" -> jsonOk(scanStatusJson(scanning = false, count = 1, lastScan = "2026-02-01T00:00:00Z"))
+                        "/rest/getArtists" -> jsonOk(artistsJson(listOf("ar-1" to "Artist 1")))
+                        "/rest/getAlbumList2" -> jsonOk(albumListJson(listOf(sampleAlbumJson("al-1", 1, "2025-10-01T00:00:00Z"))))
+                        "/rest/getAlbum" -> jsonOk(albumDetailJson("al-1", "ar-1", listOf("tr-1")))
+                        "/rest/getGenres" -> jsonOk(genresJson("Ambient", 1, 1))
+                        "/rest/getPlaylists" -> jsonOk("""{"subsonic-response":{"status":"ok","playlists":{"playlist":[]}}}""")
+                        "/rest/getStarred2" -> {
+                            epoch += 1L
+                            trackedStore.tracks["tr-1"] = trackedStore.tracks["tr-1"]!!.copy(isStarred = true)
+                            jsonOk(starredJson(emptyList(), emptyList(), emptyList()))
+                        }
+                        else -> error("Unexpected ${request.url.encodedPath}")
+                    }
+                }
+            val repo =
+                DefaultCatalogSyncRepository(
+                    catalogApi = NavidromeCatalogApi(HttpClientFactory.create(engine), fixedSigner),
+                    localStore = trackedStore,
+                    preferencesRepository = FakePrefsRepository(serverConfig),
+                    secretStore = FakeSecretStore("pw"),
+                    connectivityObserver = FakeConnectivityObserver(true),
+                    preSyncFavoritesHook = hook,
+                    nowProvider = { fixedNow },
+                    albumPageSize = 500,
+                )
+
+            assertIs<AppResult.Success<*>>(repo.syncCatalog())
+            assertEquals(0, applyStarredCalls)
+            assertEquals(true, trackedStore.tracks["tr-1"]?.isStarred)
+        }
+
     private fun createRepo(
         engine: MockEngine,
         localStore: InMemoryCatalogLocalStore,

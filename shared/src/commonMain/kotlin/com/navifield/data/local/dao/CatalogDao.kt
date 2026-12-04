@@ -25,6 +25,13 @@ data class AlbumSyncSnapshot(
     val actualTrackCount: Int = 0,
 )
 
+data class StarredTimestampRow(
+    @ColumnInfo(name = "id")
+    val id: String,
+    @ColumnInfo(name = "starred_at_ms")
+    val starredAtMs: Long?,
+)
+
 @Dao
 interface CatalogDao {
     @Upsert
@@ -82,6 +89,15 @@ interface CatalogDao {
     @Query("SELECT id FROM tracks WHERE is_starred = 1")
     suspend fun selectStarredTrackIds(): List<String>
 
+    @Query("SELECT id, starred_at_ms FROM artists WHERE is_starred = 1")
+    suspend fun selectStarredArtistTimestamps(): List<StarredTimestampRow>
+
+    @Query("SELECT id, starred_at_ms FROM albums WHERE is_starred = 1")
+    suspend fun selectStarredAlbumTimestamps(): List<StarredTimestampRow>
+
+    @Query("SELECT id, starred_at_ms FROM tracks WHERE is_starred = 1")
+    suspend fun selectStarredTrackTimestamps(): List<StarredTimestampRow>
+
     @Query("SELECT name FROM genres")
     suspend fun selectAllGenreNames(): List<String>
 
@@ -118,17 +134,44 @@ interface CatalogDao {
     @Query("UPDATE artists SET is_starred = 1 WHERE id IN (:ids)")
     suspend fun markArtistsStarred(ids: List<String>)
 
+    @Query("UPDATE artists SET is_starred = 1, starred_at_ms = COALESCE(starred_at_ms, :starredAtMs) WHERE id IN (:ids)")
+    suspend fun markArtistsStarredWithTimestamp(
+        ids: List<String>,
+        starredAtMs: Long,
+    )
+
+    @Query("UPDATE artists SET starred_at_ms = NULL WHERE is_starred = 0 AND starred_at_ms IS NOT NULL")
+    suspend fun clearUnstarredArtistTimestamps()
+
     @Query("UPDATE albums SET is_starred = 0")
     suspend fun clearAllAlbumStars()
 
     @Query("UPDATE albums SET is_starred = 1 WHERE id IN (:ids)")
     suspend fun markAlbumsStarred(ids: List<String>)
 
+    @Query("UPDATE albums SET is_starred = 1, starred_at_ms = COALESCE(starred_at_ms, :starredAtMs) WHERE id IN (:ids)")
+    suspend fun markAlbumsStarredWithTimestamp(
+        ids: List<String>,
+        starredAtMs: Long,
+    )
+
+    @Query("UPDATE albums SET starred_at_ms = NULL WHERE is_starred = 0 AND starred_at_ms IS NOT NULL")
+    suspend fun clearUnstarredAlbumTimestamps()
+
     @Query("UPDATE tracks SET is_starred = 0")
     suspend fun clearAllTrackStars()
 
     @Query("UPDATE tracks SET is_starred = 1 WHERE id IN (:ids)")
     suspend fun markTracksStarred(ids: List<String>)
+
+    @Query("UPDATE tracks SET is_starred = 1, starred_at_ms = COALESCE(starred_at_ms, :starredAtMs) WHERE id IN (:ids)")
+    suspend fun markTracksStarredWithTimestamp(
+        ids: List<String>,
+        starredAtMs: Long,
+    )
+
+    @Query("UPDATE tracks SET starred_at_ms = NULL WHERE is_starred = 0 AND starred_at_ms IS NOT NULL")
+    suspend fun clearUnstarredTrackTimestamps()
 
     @Query("SELECT * FROM sync_state WHERE id = :id LIMIT 1")
     suspend fun getSyncState(id: Int = SyncStateEntity.SINGLETON_ID): SyncStateEntity?
@@ -151,19 +194,21 @@ interface CatalogDao {
     @Query("SELECT is_starred FROM tracks WHERE id = :trackId LIMIT 1")
     suspend fun isTrackStarred(trackId: String): Boolean?
 
-    @Query("UPDATE tracks SET is_starred = :isStarred WHERE id = :trackId")
+    @Query("UPDATE tracks SET is_starred = :isStarred, starred_at_ms = :starredAtMs WHERE id = :trackId")
     suspend fun setTrackStarred(
         trackId: String,
         isStarred: Boolean,
+        starredAtMs: Long? = null,
     )
 
     @Query("SELECT is_starred FROM albums WHERE id = :albumId LIMIT 1")
     suspend fun isAlbumStarred(albumId: String): Boolean?
 
-    @Query("UPDATE albums SET is_starred = :isStarred WHERE id = :albumId")
+    @Query("UPDATE albums SET is_starred = :isStarred, starred_at_ms = :starredAtMs WHERE id = :albumId")
     suspend fun setAlbumStarred(
         albumId: String,
         isStarred: Boolean,
+        starredAtMs: Long? = null,
     )
 
     @Query("SELECT id FROM tracks WHERE is_starred = 1")

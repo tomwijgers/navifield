@@ -15,6 +15,8 @@ import com.navifield.domain.model.ServerPlaylist
 import com.navifield.domain.model.ServerPlaylistTrack
 import com.navifield.domain.model.SyncState
 import com.navifield.domain.model.Track
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
 
 private const val SQLITE_IN_CHUNK_SIZE = 500
 
@@ -24,6 +26,7 @@ private const val SQLITE_IN_CHUNK_SIZE = 500
 class RoomCatalogLocalStore(
     private val database: NavifieldDatabase,
     private val catalogDao: CatalogDao,
+    private val nowProvider: () -> Instant = { Clock.System.now() },
 ) : CatalogLocalStore {
     override suspend fun getSyncState(): SyncState? = catalogDao.getSyncState()?.toDomain()
 
@@ -47,10 +50,11 @@ class RoomCatalogLocalStore(
         if (artists.isEmpty()) return
         database.useWriterConnection { writer ->
             writer.immediateTransaction {
-                val starredIds = catalogDao.selectStarredArtistIds().toHashSet()
+                val starredTimestamps = catalogDao.selectStarredArtistTimestamps().associate { it.id to it.starredAtMs }
                 catalogDao.upsertArtists(
                     artists.map { artist ->
-                        artist.copy(isStarred = artist.isStarred || artist.id in starredIds).toEntity()
+                        artist.copy(isStarred = artist.isStarred || artist.id in starredTimestamps)
+                            .toEntity(starredAtMs = starredTimestamps[artist.id])
                     },
                 )
             }
@@ -61,10 +65,11 @@ class RoomCatalogLocalStore(
         if (albums.isEmpty()) return
         database.useWriterConnection { writer ->
             writer.immediateTransaction {
-                val starredIds = catalogDao.selectStarredAlbumIds().toHashSet()
+                val starredTimestamps = catalogDao.selectStarredAlbumTimestamps().associate { it.id to it.starredAtMs }
                 catalogDao.upsertAlbums(
                     albums.map { album ->
-                        album.copy(isStarred = album.isStarred || album.id in starredIds).toEntity()
+                        album.copy(isStarred = album.isStarred || album.id in starredTimestamps)
+                            .toEntity(starredAtMs = starredTimestamps[album.id])
                     },
                 )
             }
@@ -77,9 +82,12 @@ class RoomCatalogLocalStore(
     ) {
         database.useWriterConnection { writer ->
             writer.immediateTransaction {
-                val starredAlbumIds = catalogDao.selectStarredAlbumIds().toHashSet()
+                val starredAlbumTimestamps = catalogDao.selectStarredAlbumTimestamps().associate { it.id to it.starredAtMs }
                 catalogDao.upsertAlbums(
-                    listOf(album.copy(isStarred = album.isStarred || album.id in starredAlbumIds).toEntity()),
+                    listOf(
+                        album.copy(isStarred = album.isStarred || album.id in starredAlbumTimestamps)
+                            .toEntity(starredAtMs = starredAlbumTimestamps[album.id]),
+                    ),
                 )
                 val existingTrackIds = catalogDao.selectTrackIdsForAlbum(album.id)
                 val incomingTrackIds = tracks.mapTo(hashSetOf()) { it.id }
@@ -88,10 +96,11 @@ class RoomCatalogLocalStore(
                     catalogDao.deleteTracksByIds(chunk)
                 }
                 if (tracks.isNotEmpty()) {
-                    val starredTrackIds = catalogDao.selectStarredTrackIds().toHashSet()
+                    val starredTrackTimestamps = catalogDao.selectStarredTrackTimestamps().associate { it.id to it.starredAtMs }
                     catalogDao.upsertTracks(
                         tracks.map { track ->
-                            track.copy(isStarred = track.isStarred || track.id in starredTrackIds).toEntity()
+                            track.copy(isStarred = track.isStarred || track.id in starredTrackTimestamps)
+                                .toEntity(starredAtMs = starredTrackTimestamps[track.id])
                         },
                     )
                 }
@@ -126,24 +135,59 @@ class RoomCatalogLocalStore(
     }
 
     override suspend fun applyStarred(starred: StarredIds) {
+        val syncStarredAtMs = nowProvider().toEpochMilliseconds()
         database.useWriterConnection { writer ->
             writer.immediateTransaction {
-                catalogDao.clearAllArtistStars()
-                starred.artistIds.chunked(SQLITE_IN_CHUNK_SIZE).forEach { chunk ->
-                    catalogDao.markArtistsStarred(chunk)
-                }
-
-                catalogDao.clearAllAlbumStars()
-                starred.albumIds.chunked(SQLITE_IN_CHUNK_SIZE).forEach { chunk ->
-                    catalogDao.markAlbumsStarred(chunk)
-                }
-
-                catalogDao.clearAllTrackStars()
-                starred.trackIds.chunked(SQLITE_IN_CHUNK_SIZE).forEach { chunk ->
-                    catalogDao.markTracksStarred(chunk)
-                }
+                applyStarredType(
+                    incomingIds = starred.artistIds,
+                    syncStarredAtMs = syncStarredAtMs,
+                    selectExistingStarredIds = { catalogDao.selectStarredArtistIds() },
+                    clearAll = { catalogDao.clearAllArtistStars() },
+                    markExisting = { catalogDao.markArtistsStarred(it) },
+                    markNewlyStarred = { chunk, ts -> catalogDao.markArtistsStarredWithTimestamp(chunk, ts) },
+                    clearUnstarredTimestamps = { catalogDao.clearUnstarredArtistTimestamps() },
+                )
+                applyStarredType(
+                    incomingIds = starred.albumIds,
+                    syncStarredAtMs = syncStarredAtMs,
+                    selectExistingStarredIds = { catalogDao.selectStarredAlbumIds() },
+                    clearAll = { catalogDao.clearAllAlbumStars() },
+                    markExisting = { catalogDao.markAlbumsStarred(it) },
+                    markNewlyStarred = { chunk, ts -> catalogDao.markAlbumsStarredWithTimestamp(chunk, ts) },
+                    clearUnstarredTimestamps = { catalogDao.clearUnstarredAlbumTimestamps() },
+                )
+                applyStarredType(
+                    incomingIds = starred.trackIds,
+                    syncStarredAtMs = syncStarredAtMs,
+                    selectExistingStarredIds = { catalogDao.selectStarredTrackIds() },
+                    clearAll = { catalogDao.clearAllTrackStars() },
+                    markExisting = { catalogDao.markTracksStarred(it) },
+                    markNewlyStarred = { chunk, ts -> catalogDao.markTracksStarredWithTimestamp(chunk, ts) },
+                    clearUnstarredTimestamps = { catalogDao.clearUnstarredTrackTimestamps() },
+                )
             }
         }
+    }
+
+    private suspend inline fun applyStarredType(
+        incomingIds: Set<String>,
+        syncStarredAtMs: Long,
+        selectExistingStarredIds: () -> List<String>,
+        clearAll: () -> Unit,
+        markExisting: (List<String>) -> Unit,
+        markNewlyStarred: (List<String>, Long) -> Unit,
+        clearUnstarredTimestamps: () -> Unit,
+    ) {
+        val previouslyStarred = selectExistingStarredIds().toHashSet()
+        clearAll()
+        val (existing, newlyStarred) = incomingIds.partition { it in previouslyStarred }
+        existing.chunked(SQLITE_IN_CHUNK_SIZE).forEach { chunk ->
+            markExisting(chunk)
+        }
+        newlyStarred.chunked(SQLITE_IN_CHUNK_SIZE).forEach { chunk ->
+            markNewlyStarred(chunk, syncStarredAtMs)
+        }
+        clearUnstarredTimestamps()
     }
 
     override suspend fun pruneMissing(

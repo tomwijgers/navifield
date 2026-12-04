@@ -7,6 +7,7 @@ import com.navifield.data.local.dao.OfflineSyncQueueDao
 import com.navifield.data.local.entity.PendingStarMutationEntity
 import com.navifield.data.local.mapper.toDomain
 import com.navifield.data.network.NavidromeFeedbackApi
+import com.navifield.data.sync.FavoritesMutationEpochProvider
 import com.navifield.domain.model.Album
 import com.navifield.domain.model.AppResult
 import com.navifield.domain.model.DomainError
@@ -47,7 +48,7 @@ class DefaultFavoritesRepository(
     private val secretStore: SecretStore,
     private val connectivityObserver: ConnectivityObserver,
     private val clock: () -> Instant = { Clock.System.now() },
-) : FavoritesRepository, OfflineQueueFlusher, DisconnectCleaner {
+) : FavoritesRepository, OfflineQueueFlusher, DisconnectCleaner, FavoritesMutationEpochProvider {
     /**
      * Cancels in-flight star/unstar calls cleanly after controllers/telemetry drain (`10`) and
      * before Room tables/secrets wipe (`100`).
@@ -63,6 +64,11 @@ class DefaultFavoritesRepository(
 
     @Volatile
     private var clearGeneration: Long = 0L
+
+    @Volatile
+    private var mutationEpoch: Long = 0L
+
+    override fun currentMutationEpoch(): Long = mutationEpoch
 
     override fun observeFavoriteTracks(limit: Int): Flow<List<Track>> =
         catalogQueryDao.observeFavoriteTracks(limit).map { items -> items.map { it.toDomain() } }
@@ -149,6 +155,7 @@ class DefaultFavoritesRepository(
 
     override suspend fun clearLocalData() {
         clearGeneration += 1L
+        mutationEpoch += 1L
         val currentJob = currentCoroutineContext()[Job]
         while (true) {
             val jobs =
@@ -161,6 +168,7 @@ class DefaultFavoritesRepository(
         flushMutex.withLock {
             toggleMutex.withLock {
                 clearGeneration += 1L
+                mutationEpoch += 1L
                 offlineSyncQueueDao.clearStarMutations()
             }
         }
@@ -172,7 +180,6 @@ class DefaultFavoritesRepository(
     ): AppResult<Boolean> {
         val startGeneration = clearGeneration
         var desiredStarred = false
-        var updatedAtMs = 0L
 
         val found =
             try {
@@ -190,10 +197,11 @@ class DefaultFavoritesRepository(
                             return@runImmediate false
                         }
                         desiredStarred = !current
-                        updatedAtMs = nextMonotonicTimestampMs()
+                        val updatedAtMs = nextMonotonicTimestampMs()
+                        val starredAtMs = if (desiredStarred) updatedAtMs else null
                         when (itemType) {
-                            StarItemType.TRACK -> catalogDao.setTrackStarred(itemId, desiredStarred)
-                            StarItemType.ALBUM -> catalogDao.setAlbumStarred(itemId, desiredStarred)
+                            StarItemType.TRACK -> catalogDao.setTrackStarred(itemId, desiredStarred, starredAtMs)
+                            StarItemType.ALBUM -> catalogDao.setAlbumStarred(itemId, desiredStarred, starredAtMs)
                         }
                         offlineSyncQueueDao.upsertStarMutation(
                             PendingStarMutationEntity(
@@ -203,6 +211,7 @@ class DefaultFavoritesRepository(
                                 updatedAtMs = updatedAtMs,
                             ),
                         )
+                        mutationEpoch += 1L
                         true
                     }
                 }
@@ -220,38 +229,11 @@ class DefaultFavoritesRepository(
             return AppResult.Failure(DomainError.Unauthorized)
         }
 
-        try {
-            if (connectivityObserver.isCurrentlyOnline()) {
-                val (config, password) = resolveCredentials() ?: return AppResult.Success(desiredStarred)
-                if (clearGeneration != startGeneration) {
-                    return AppResult.Failure(DomainError.Unauthorized)
-                }
-                val result =
-                    trackActiveJob {
-                        sendMutation(
-                            config = config,
-                            password = password,
-                            itemType = itemType,
-                            itemId = itemId,
-                            desiredStarred = desiredStarred,
-                        )
-                    }
-                if (clearGeneration != startGeneration) {
-                    return AppResult.Failure(DomainError.Unauthorized)
-                }
-                val serverCode = (result as? AppResult.Failure)?.let { (it.error as? DomainError.ServerError)?.code }
-                if (result is AppResult.Success || serverCode == SUBSONIC_DATA_NOT_FOUND_CODE) {
-                    offlineSyncQueueDao.deleteMutationIfTimestampMatches(
-                        itemType = itemType.name,
-                        itemId = itemId,
-                        expectedUpdatedAtMs = updatedAtMs,
-                    )
-                }
+        if (connectivityObserver.isCurrentlyOnline()) {
+            flushPendingFavorites()
+            if (clearGeneration != startGeneration) {
+                return AppResult.Failure(DomainError.Unauthorized)
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            // Local optimistic mutation already persisted safely; leave queued for reconnect/sync flush.
         }
 
         return AppResult.Success(desiredStarred)

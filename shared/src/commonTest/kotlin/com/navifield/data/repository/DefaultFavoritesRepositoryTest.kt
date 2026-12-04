@@ -6,6 +6,7 @@ import com.navifield.data.local.dao.AlbumSyncSnapshot
 import com.navifield.data.local.dao.CatalogDao
 import com.navifield.data.local.dao.CatalogQueryDao
 import com.navifield.data.local.dao.OfflineSyncQueueDao
+import com.navifield.data.local.dao.StarredTimestampRow
 import com.navifield.data.local.entity.AlbumEntity
 import com.navifield.data.local.entity.ArtistEntity
 import com.navifield.data.local.entity.GenreEntity
@@ -292,6 +293,69 @@ class DefaultFavoritesRepositoryTest {
             assertIs<DomainError.ServerError>(flushFailure.error)
         }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun rapidOnlineTogglesSerializeThroughFlushPendingFavoritesAndTrackStarredAtMsAndEpoch() =
+        runTest {
+            val catalogDao = FakeCatalogDao()
+            val queryDao = FakeCatalogQueryDao(catalogDao)
+            val queueDao = FakeOfflineSyncQueueDao()
+            val connectivity = FakeConnectivity(online = true)
+            catalogDao.upsertTracks(listOf(sampleTrackEntity("tr-1", isStarred = false)))
+
+            val starStarted = CompletableDeferred<Unit>()
+            val releaseStar = CompletableDeferred<Unit>()
+            var starFinished = false
+            val recordedRequests = mutableListOf<String>()
+            val engine =
+                MockEngine { request ->
+                    val endpoint = request.url.encodedPath.substringAfterLast('/')
+                    val id = request.url.parameters["id"]
+                    recordedRequests += "$endpoint:$id"
+                    if (recordedRequests.size == 1) {
+                        starStarted.complete(Unit)
+                        releaseStar.await()
+                        starFinished = true
+                    } else {
+                        assertTrue(starFinished, "Second online toggle HTTP call must wait for flushMutex")
+                    }
+                    respond(loadFixture("star_ok.json"), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                }
+            var nowMs = 5_000L
+            val repo = createRepo(catalogDao, queryDao, queueDao, connectivity, engine, clock = { Instant.fromEpochMilliseconds(nowMs) })
+            assertEquals(0L, repo.currentMutationEpoch())
+
+            val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+            val firstTap = scope.async { repo.toggleTrackFavorite("tr-1") }
+            runCurrent()
+            starStarted.await()
+
+            assertEquals(1L, repo.currentMutationEpoch())
+            assertEquals(5_000L, catalogDao.tracks.value["tr-1"]?.starredAtMs)
+
+            // Tap 2 while online & Tap 1's /rest/star is still in flight: optimistic Room unstar commits
+            // immediately, epoch increments, and /rest/unstar waits behind flushMutex.
+            nowMs = 6_000L
+            val secondTap = scope.async { repo.toggleTrackFavorite("tr-1") }
+            runCurrent()
+
+            assertEquals(2L, repo.currentMutationEpoch())
+            assertEquals(false, catalogDao.isTrackStarred("tr-1"))
+            assertEquals(null, catalogDao.tracks.value["tr-1"]?.starredAtMs)
+            assertEquals(listOf("star:tr-1"), recordedRequests)
+
+            releaseStar.complete(Unit)
+            assertEquals(AppResult.Success(true), firstTap.await())
+            assertEquals(AppResult.Success(false), secondTap.await())
+            runCurrent()
+
+            assertEquals(listOf("star:tr-1", "unstar:tr-1"), recordedRequests)
+            assertTrue(queueDao.getPendingStarMutationsChronological().isEmpty())
+            assertEquals(false, catalogDao.isTrackStarred("tr-1"))
+
+            scope.cancel()
+        }
+
     private fun createRepo(
         catalogDao: FakeCatalogDao,
         queryDao: FakeCatalogQueryDao,
@@ -350,6 +414,7 @@ class DefaultFavoritesRepositoryTest {
         override suspend fun insertScrobble(entity: PendingScrobbleEntity): Long = 1L
         override fun observePendingScrobbleCount(): Flow<Int> = flowOf(0)
         override suspend fun getPendingScrobblesChronological(): List<PendingScrobbleEntity> = emptyList()
+        override suspend fun incrementScrobbleRetryCount(id: Long) = Unit
         override suspend fun deleteScrobbleById(id: Long) = Unit
 
         override suspend fun upsertStarMutation(entity: PendingStarMutationEntity) {
@@ -407,6 +472,11 @@ class DefaultFavoritesRepositoryTest {
         override suspend fun selectStarredArtistIds(): List<String> = emptyList()
         override suspend fun selectStarredAlbumIds(): List<String> = albums.value.values.filter { it.isStarred }.map { it.id }
         override suspend fun selectStarredTrackIds(): List<String> = tracks.value.values.filter { it.isStarred }.map { it.id }
+        override suspend fun selectStarredArtistTimestamps(): List<StarredTimestampRow> = emptyList()
+        override suspend fun selectStarredAlbumTimestamps(): List<StarredTimestampRow> =
+            albums.value.values.filter { it.isStarred }.map { StarredTimestampRow(it.id, it.starredAtMs) }
+        override suspend fun selectStarredTrackTimestamps(): List<StarredTimestampRow> =
+            tracks.value.values.filter { it.isStarred }.map { StarredTimestampRow(it.id, it.starredAtMs) }
         override suspend fun selectAllGenreNames(): List<String> = emptyList()
         override suspend fun selectAllPlaylistIds(): List<String> = emptyList()
         override suspend fun getPlaylistById(playlistId: String): ServerPlaylistEntity? = null
@@ -419,10 +489,16 @@ class DefaultFavoritesRepositoryTest {
         override suspend fun deletePlaylistTracks(playlistId: String) = Unit
         override suspend fun clearAllArtistStars() = Unit
         override suspend fun markArtistsStarred(ids: List<String>) = Unit
+        override suspend fun markArtistsStarredWithTimestamp(ids: List<String>, starredAtMs: Long) = Unit
+        override suspend fun clearUnstarredArtistTimestamps() = Unit
         override suspend fun clearAllAlbumStars() = Unit
         override suspend fun markAlbumsStarred(ids: List<String>) = Unit
+        override suspend fun markAlbumsStarredWithTimestamp(ids: List<String>, starredAtMs: Long) = Unit
+        override suspend fun clearUnstarredAlbumTimestamps() = Unit
         override suspend fun clearAllTrackStars() = Unit
         override suspend fun markTracksStarred(ids: List<String>) = Unit
+        override suspend fun markTracksStarredWithTimestamp(ids: List<String>, starredAtMs: Long) = Unit
+        override suspend fun clearUnstarredTrackTimestamps() = Unit
         override suspend fun getSyncState(id: Int): SyncStateEntity? = null
         override suspend fun countArtists(): Int = 0
         override suspend fun countAlbums(): Int = albums.value.size
@@ -435,9 +511,10 @@ class DefaultFavoritesRepositoryTest {
         override suspend fun setTrackStarred(
             trackId: String,
             isStarred: Boolean,
+            starredAtMs: Long?,
         ) {
             val current = tracks.value[trackId] ?: return
-            tracks.value = tracks.value + (trackId to current.copy(isStarred = isStarred))
+            tracks.value = tracks.value + (trackId to current.copy(isStarred = isStarred, starredAtMs = starredAtMs))
         }
 
         override suspend fun isAlbumStarred(albumId: String): Boolean? = albums.value[albumId]?.isStarred
@@ -445,9 +522,10 @@ class DefaultFavoritesRepositoryTest {
         override suspend fun setAlbumStarred(
             albumId: String,
             isStarred: Boolean,
+            starredAtMs: Long?,
         ) {
             val current = albums.value[albumId] ?: return
-            albums.value = albums.value + (albumId to current.copy(isStarred = isStarred))
+            albums.value = albums.value + (albumId to current.copy(isStarred = isStarred, starredAtMs = starredAtMs))
         }
 
         override fun observeStarredTrackIds(): Flow<List<String>> =

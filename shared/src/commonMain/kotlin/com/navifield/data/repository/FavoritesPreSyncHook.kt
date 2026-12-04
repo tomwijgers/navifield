@@ -2,6 +2,7 @@ package com.navifield.data.repository
 
 import com.navifield.data.local.dao.OfflineSyncQueueDao
 import com.navifield.data.network.mapper.StarredIds
+import com.navifield.data.sync.FavoritesMutationEpochProvider
 import com.navifield.data.sync.PreSyncFavoritesHook
 import com.navifield.domain.model.StarItemType
 import com.navifield.domain.repository.FavoritesRepository
@@ -13,7 +14,10 @@ import com.navifield.domain.repository.FavoritesRepository
 class FavoritesPreSyncHook(
     private val favoritesRepository: FavoritesRepository,
     private val offlineSyncQueueDao: OfflineSyncQueueDao,
+    private val mutationEpochProvider: FavoritesMutationEpochProvider? = favoritesRepository as? FavoritesMutationEpochProvider,
 ) : PreSyncFavoritesHook {
+    override suspend fun currentMutationEpoch(): Long = mutationEpochProvider?.currentMutationEpoch() ?: 0L
+
     override suspend fun flushBeforeSync() {
         favoritesRepository.flushPendingFavorites()
     }

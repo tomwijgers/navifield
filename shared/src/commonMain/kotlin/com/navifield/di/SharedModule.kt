@@ -28,6 +28,7 @@ import com.navifield.data.repository.RoomCatalogQueryRepository
 import com.navifield.data.sync.CatalogLocalStore
 import com.navifield.data.sync.CatalogPostAuthSyncTrigger
 import com.navifield.data.sync.DefaultCatalogSyncRepository
+import com.navifield.data.sync.FavoritesMutationEpochProvider
 import com.navifield.data.sync.NoOpPostSyncDownloadReconciler
 import com.navifield.data.sync.PostSyncDownloadReconciler
 import com.navifield.data.sync.PreSyncFavoritesHook
@@ -128,6 +129,7 @@ val sharedCoreModule: Module =
             FavoritesPreSyncHook(
                 favoritesRepository = get(),
                 offlineSyncQueueDao = get(),
+                mutationEpochProvider = get(),
             )
         }
         single<PostSyncDownloadReconciler> { NoOpPostSyncDownloadReconciler() }
@@ -195,7 +197,12 @@ val sharedCoreModule: Module =
                 secretStore = get(),
                 connectivityObserver = get(),
             )
-        } binds arrayOf(FavoritesRepository::class, OfflineQueueFlusher::class, DisconnectCleaner::class)
+        } binds arrayOf(
+            FavoritesRepository::class,
+            OfflineQueueFlusher::class,
+            DisconnectCleaner::class,
+            FavoritesMutationEpochProvider::class,
+        )
         single {
             DefaultScrobbleRepository(
                 feedbackApi = get(),
