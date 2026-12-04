@@ -64,7 +64,7 @@ class CatalogDatabaseMigrationAndUpsertTest {
                     name = dbFile.absolutePath,
                 )
                     .setDriver(driver)
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(*ALL_NAVIFIELD_MIGRATIONS)
                     .setQueryCoroutineContext(Dispatchers.IO)
                     .build()
             openDb = migratedDb

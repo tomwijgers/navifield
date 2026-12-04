@@ -8,7 +8,7 @@
 
 ---
 
-- [ ] **T-2.3-01: Implement pure-Kotlin `QueueStateMachine` (mutations, reorder guard, reversible shuffle, repeat)**
+- [x] **T-2.3-01: Implement pure-Kotlin `QueueStateMachine` (mutations, reorder guard, reversible shuffle, repeat)**
   * **Commit unit:** Single commit on branch `feat/2.3-queue-engine-and-persistence` (chained from `2.2`).
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/domain/model/QueueStateMachineTest.kt` testing:
@@ -22,7 +22,7 @@
   * **Acceptance Criteria Covered:** `FR-2.3-01`, `FR-2.3-02`, `BR-2.3-01`, `BR-2.3-03`, `AC-2.3-01`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.3-02: Upgrade `NavifieldDatabase` to v3 with queue persistence entities, DAOs, and `MIGRATION_2_3`**
+- [x] **T-2.3-02: Upgrade `NavifieldDatabase` to v3 with queue persistence entities, DAOs, and `MIGRATION_2_3`**
   * **Commit unit:** Single commit after `T-2.3-01`.
   * **Tests First:**
     * Create `shared/src/androidHostTest/kotlin/com/navifield/data/local/QueuePersistenceMigrationTest.kt` (Robolectric + Room) verifying:
@@ -34,7 +34,7 @@
   * **Acceptance Criteria Covered:** `FR-2.3-03`, `AC-2.3-02`.
   * **Verification Gate:** `./gradlew :shared:testAndroidHostTest`
 
-- [ ] **T-2.3-03: Implement `DefaultQueueRepository` with `PlaybackController` sync, 5s debounce, idempotent restore, and `DisconnectCleaner`**
+- [x] **T-2.3-03: Implement `DefaultQueueRepository` with `PlaybackController` sync, 5s debounce, idempotent restore, and `DisconnectCleaner`**
   * **Commit unit:** Single commit after `T-2.3-02`.
   * **Tests First:**
     * Create `shared/src/commonTest/kotlin/com/navifield/data/repository/DefaultQueueRepositoryTest.kt` (fake `PlaybackController` + fake `QueuePersistenceDao` + virtual time) verifying:
@@ -56,7 +56,7 @@
 ---
 
 ## Feature Completion Checklist
-- [ ] All tasks `T-2.3-01` through `T-2.3-03` completed with one commit per task.
-- [ ] Verified `DomainLayerIsolationTest` passes, reversible shuffle preserves `linearOrder`, `BR-2.3-03` prevents displacing active track, and `3.json` schema is committed.
-- [ ] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
-- [ ] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).
+- [x] All tasks `T-2.3-01` through `T-2.3-03` completed with one commit per task.
+- [x] Verified `DomainLayerIsolationTest` passes, reversible shuffle preserves `linearOrder`, `BR-2.3-03` prevents displacing active track, and `3.json` schema is committed.
+- [x] Full verification gate passes: `./gradlew :shared:testAndroidHostTest :androidApp:testDebugUnitTest`, `./gradlew :androidApp:lintDebug :shared:lintAnalyzeAndroidHostTest`, `./gradlew :androidApp:assembleDebug`.
+- [x] Adversarial code review completed (obvious issues fixed & committed; design decisions noted for PR comment).

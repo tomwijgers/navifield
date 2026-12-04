@@ -19,7 +19,7 @@ fun createNavifieldDatabase(
         context = appContext,
         name = dbFile.absolutePath,
     )
-        .addMigrations(MIGRATION_1_2)
+        .addMigrations(*ALL_NAVIFIELD_MIGRATIONS)
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(appDispatchers.io)
         .build()
